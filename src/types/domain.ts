@@ -1,0 +1,113 @@
+/**
+ * Tipos de dominio.
+ *
+ * Todo valor monetario e `string`, nao `number`: e o formato que o driver do
+ * Postgres devolve para colunas `numeric` e o unico que preserva a precisao
+ * exata ate a camada de apresentacao. Ver regra 9 em CLAUDE.md.
+ */
+
+/** Valor monetario exato, como vem de uma coluna `numeric`. Ex.: `"249196.00"`. */
+export type Decimal = string;
+
+/** Instante em UTC, ISO 8601. A conversao de fuso acontece na apresentacao. */
+export type Timestamp = string;
+
+// ------------------------------------------------------- sentimento do mercado
+
+export type MarketSentiment = {
+  /** 0 a 100. */
+  score: number;
+  /** Frase curta ancorada no canto inferior direito do card. */
+  interpretation: string;
+};
+
+// ------------------------------------------------------ performance da carteira
+
+export const PERFORMANCE_RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
+export type PerformanceRange = (typeof PERFORMANCE_RANGES)[number];
+
+export type PerformancePoint = {
+  at: Timestamp;
+  value: Decimal;
+};
+
+export type PerformanceSeries = {
+  range: PerformanceRange;
+  points: PerformancePoint[];
+};
+
+// -------------------------------------------------------------------- portfolio
+
+export const ASSET_CLASSES = ["stocks", "etf", "reit", "fixed", "crypto"] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
+
+export type AllocationSlice = {
+  assetClass: AssetClass;
+  label: string;
+  /** Pontos percentuais, 0 a 100. */
+  share: number;
+  value: Decimal;
+};
+
+export type Portfolio = {
+  totalValue: Decimal;
+  /** Pontos percentuais. */
+  returnPercent: number;
+  returnLabel: string;
+  /** Série curta do sparkline, já na ordem cronológica. */
+  sparkline: Decimal[];
+  allocation: AllocationSlice[];
+};
+
+// -------------------------------------------------------- proteção patrimonial
+
+export type AssetProtection = {
+  active: boolean;
+  statusLabel: string;
+  headline: string[];
+  description: string;
+  ctaLabel: string;
+};
+
+// ------------------------------------------------------ atividade de negociação
+
+export type TradingDay = {
+  date: Timestamp;
+  trades: number;
+  /** 0 a 6 — índice na escala de sete níveis do heatmap. */
+  level: number;
+};
+
+export type TradingActivity = {
+  rows: number;
+  columns: number;
+  /** `rows * columns` células, em ordem de coluna. */
+  days: TradingDay[];
+  /** Abreviações distribuídas sob o grid, com a coluna onde cada mês começa. */
+  monthLabels: { label: string; column: number }[];
+};
+
+// ------------------------------------------------------- destaques do mercado
+
+export type MarketHighlight = {
+  symbol: string;
+  name: string;
+  value: number;
+  unit: "points" | "currency";
+  /** Pontos percentuais. */
+  changePercent: number;
+  /** Emoji usado como avatar enquanto não há logo real. */
+  avatar: string;
+};
+
+// -------------------------------------------------------- últimas atividades
+
+export type ActivityEntry = {
+  id: string;
+  symbol: string;
+  description: string;
+  /** Assinado: negativo é saída. */
+  amount: Decimal;
+  occurredAt: Timestamp;
+  avatar: string;
+};

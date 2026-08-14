@@ -68,7 +68,7 @@ Fase 1 (interface, dados mockados). Progresso em
 - [x] **Etapa 1** — Fundação: tokens, fonte, reset, privacidade
 - [x] **Etapa 2** — Casca: header, dock, bento grid
 - [x] **Etapa 3** — Primitivos de UI e formatadores
-- [ ] **Etapa 4** — Camada de dados (TanStack Query + mocks)
+- [x] **Etapa 4** — Camada de dados (TanStack Query + mocks)
 - [ ] **Etapa 5** — Widgets simples
 - [ ] **Etapa 6** — Widgets de gráfico
 - [ ] **Etapa 7** — Widgets compostos

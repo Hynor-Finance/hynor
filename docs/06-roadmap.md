@@ -55,12 +55,36 @@ UTC. Os primitivos foram conferidos numa página temporária, já removida.
   colunas onde o texto preto interrompe o branco. Ao medir região pequena no
   mockup, baixe o limiar e confira se o resultado é contíguo.
 
-## Etapa 4 — Camada de dados
+## Etapa 4 — Camada de dados ✅
 
 `query-keys.ts`, provider do TanStack Query, mocks em `lib/api/` retornando o
-envelope `{ data, meta }` com latência de 300–800ms, e os 8 hooks.
+envelope `{ data, meta }` com latência de 300–800ms, e os 7 hooks. (Sete, não
+oito: Ações rápidas é configuração estática, não tem dado a buscar.)
 
-*Verificação:* hooks retornam dado tipado; skeletons aparecem de verdade no load.
+*Verificação:* 26 testes novos sobre os geradores de mock, e uma página temporária
+que exercitou os 7 hooks — skeletons no carregamento, dado tipado depois, com os
+valores do mockup até nas últimas atividades. Página já removida.
+
+**Onde está o ponto de troca da fase 2.** Só em `lib/api/transport.ts`. Os módulos
+de recurso chamam `request("/portfolio")` e recebem `T` desembrulhado; o mock monta
+o envelope e o desembrulha exatamente como o `fetch` vai fazer. Nenhum outro
+arquivo precisa mudar.
+
+**Registrado:**
+
+- **Os mocks usam PRNG semeado, nunca `Math.random` direto.** Série que muda a cada
+  refetch inviabiliza comparar duas capturas de tela, e o heatmap piscaria a cada
+  revalidação do TanStack Query.
+- **`retry` ignora 4xx.** Repetir um pedido malformado é desperdício: vai continuar
+  errado. Só 5xx e falha de rede tentam de novo.
+- **O `QueryClient` nasce em `useState`, não em constante de módulo** — no servidor,
+  um client compartilhado vazaria cache entre requisições de usuários diferentes.
+- **`usePerformance` usa `placeholderData: (previous) => previous`**, senão cada
+  troca de período pisca para o skeleton e o gráfico salta.
+- Um teste da distribuição do heatmap falhou por margem apertada, não por defeito:
+  a teoria de `floor(r^2.1 · 7)` dá 14,8% nos níveis 5–6 e a asserção era `< 15%`.
+  Com 210 amostras o desvio padrão de cada fatia beira 2,5pp — asserção sobre
+  amostra aleatória precisa de folga explícita.
 
 ## Etapa 5 — Widgets simples
 

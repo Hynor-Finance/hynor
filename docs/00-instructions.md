@@ -70,16 +70,21 @@ src/
 │   │   └── RecentActivity/
 │   └── ui/
 │       ├── Card.tsx            # superfície base: bg, borda, raio, padding
-│       ├── Pill.tsx            # variação %, badges, botões pill
+│       ├── Pill.tsx            # forma arredondada, sem cor própria
+│       ├── Variation.tsx       # seta + valor + cor + rótulo acessível
 │       ├── SegmentedControl.tsx# trilho afundado 1D/7D/1M/1Y/Tudo
 │       ├── Skeleton.tsx
-│       ├── EmptyState.tsx
-│       └── ErrorState.tsx
-├── hooks/                      # useMarketSentiment, usePortfolio, ...
+│       └── StatusState.tsx     # EmptyState e ErrorState, mesma estrutura
+├── hooks/
+│   └── queries.ts              # os 7 hooks, num arquivo só
 ├── lib/
 │   ├── query-keys.ts           # chaves centralizadas do TanStack Query
 │   ├── format.ts               # moeda, percentual, data relativa pt-BR
-│   └── api/                    # fase 1: mocks | fase 2: fetch real
+│   └── api/
+│       ├── envelope.ts         # { data, meta } e erros RFC 7807
+│       ├── transport.ts        # O ÚNICO arquivo que a fase 2 substitui
+│       ├── resources.ts        # uma função de busca por recurso
+│       └── mock.ts             # geradores semeados da fase 1
 ├── stores/
 │   ├── layout-store.ts         # ordem dos widgets
 │   └── privacy-store.ts        # modo privacidade

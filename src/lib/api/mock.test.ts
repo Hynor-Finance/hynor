@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  mockMarketHighlights,
+  mockMarketSentiment,
+  mockPerformance,
+  mockPortfolio,
+  mockRecentActivity,
+  mockTradingActivity,
+} from "./mock.ts";
+
+describe("mockPortfolio", () => {
+  it("as fatias somam exatamente o patrimônio total", () => {
+    const portfolio = mockPortfolio();
+    const soma = portfolio.allocation.reduce((total, slice) => total + Number(slice.value), 0);
+
+    // Comparação em centavos: somar floats e comparar com === falharia por
+    // representação binária, que é exatamente o motivo de o valor ser string.
+    assert.equal(Math.round(soma * 100), Math.round(Number(portfolio.totalValue) * 100));
+  });
+
+  it("os percentuais somam 100", () => {
+    const soma = mockPortfolio().allocation.reduce((total, slice) => total + slice.share, 0);
+    assert.equal(soma, 100);
+  });
+
+  it("cobre as cinco classes de ativo, sem repetir", () => {
+    const classes = mockPortfolio().allocation.map((slice) => slice.assetClass);
+    assert.deepEqual([...classes].sort(), ["crypto", "etf", "fixed", "reit", "stocks"]);
+  });
+
+  it("é determinístico — duas chamadas produzem o mesmo sparkline", () => {
+    assert.deepEqual(mockPortfolio().sparkline, mockPortfolio().sparkline);
+  });
+
+  it("todo valor monetário tem duas casas decimais", () => {
+    const portfolio = mockPortfolio();
+    for (const value of [portfolio.totalValue, ...portfolio.allocation.map((s) => s.value)]) {
+      assert.match(value, /^-?\d+\.\d{2}$/, `valor fora do formato numeric: ${value}`);
+    }
+  });
+});
+
+describe("mockPerformance", () => {
+  it("entrega ~120 amostras em 1M, densidade suficiente para o ruído virar textura", () => {
+    assert.equal(mockPerformance("1m").points.length, 120);
+  });
+
+  it("cada período tem sua própria densidade", () => {
+    assert.equal(mockPerformance("1d").points.length, 96);
+    assert.equal(mockPerformance("1y").points.length, 250);
+    assert.equal(mockPerformance("all").points.length, 300);
+  });
+
+  it("os pontos vêm em ordem cronológica", () => {
+    const points = mockPerformance("1m").points;
+    for (let i = 1; i < points.length; i += 1) {
+      assert.ok(
+        Date.parse(points[i].at) > Date.parse(points[i - 1].at),
+        `ponto ${i} não é posterior ao anterior`,
+      );
+    }
+  });
+
+  it("termina no patrimônio atual", () => {
+    const points = mockPerformance("1m").points;
+    assert.equal(Number(points[points.length - 1].value), 249196);
+  });
+
+  it("é determinístico por período", () => {
+    assert.deepEqual(
+      mockPerformance("1m").points.map((p) => p.value),
+      mockPerformance("1m").points.map((p) => p.value),
+    );
+  });
+
+  it("períodos diferentes produzem séries diferentes", () => {
+    assert.notDeepEqual(
+      mockPerformance("1m").points.map((p) => p.value),
+      mockPerformance("1y").points.map((p) => p.value),
+    );
+  });
+
+  it("a série tem variação real, não é uma linha reta", () => {
+    const valores = mockPerformance("1m").points.map((p) => Number(p.value));
+    const amplitude = Math.max(...valores) - Math.min(...valores);
+    assert.ok(amplitude > 1000, `amplitude pequena demais: ${amplitude}`);
+  });
+});
+
+describe("mockTradingActivity", () => {
+  it("monta 7 linhas por 30 colunas", () => {
+    const activity = mockTradingActivity();
+    assert.equal(activity.rows, 7);
+    assert.equal(activity.columns, 30);
+    assert.equal(activity.days.length, 210);
+  });
+
+  it("todo nível cai na escala de sete tons", () => {
+    for (const day of mockTradingActivity().days) {
+      assert.ok(day.level >= 0 && day.level <= 6, `nível fora da escala: ${day.level}`);
+      assert.ok(Number.isInteger(day.level));
+    }
+  });
+
+  /**
+   * A distribuição é enviesada por uma potência de 2,1 justamente para
+   * reproduzir o comportamento real: muitos dias vazios, poucos intensos. Uma
+   * distribuição uniforme daria ~14,3% em cada nível e um retângulo morto.
+   *
+   * Para `floor(r^2.1 · 7)` a teoria dá 39,6% no nível 0 e 7,1% no nível 6. As
+   * margens abaixo são folgadas de propósito: com 210 amostras o desvio padrão
+   * de cada fatia beira 2,5 pontos percentuais, e um teste colado na média
+   * teórica falha por ruído, não por defeito.
+   */
+  it("a distribuição é enviesada para baixo, não uniforme", () => {
+    const days = mockTradingActivity().days;
+    const share = (predicate: (level: number) => boolean) =>
+      days.filter((d) => predicate(d.level)).length / days.length;
+
+    const vazios = share((l) => l === 0);
+    const intensos = share((l) => l === 6);
+
+    assert.ok(vazios > 0.28, `poucos dias vazios: ${(vazios * 100).toFixed(1)}%`);
+    assert.ok(
+      vazios > intensos * 2,
+      `esperava nível 0 dominando o nível 6, obtive ${(vazios * 100).toFixed(1)}% vs ${(intensos * 100).toFixed(1)}%`,
+    );
+    assert.ok(share((l) => l <= 1) > 0.45, "metade dos dias deveria ser fraca");
+  });
+
+  it("dia sem nível é dia sem operação", () => {
+    for (const day of mockTradingActivity().days) {
+      if (day.level === 0) assert.equal(day.trades, 0);
+      else assert.ok(day.trades > 0);
+    }
+  });
+
+  it("os dias são consecutivos e terminam hoje", () => {
+    const days = mockTradingActivity().days;
+    const ultimo = new Date(days[days.length - 1].date);
+    const hoje = new Date();
+    assert.equal(ultimo.toDateString(), hoje.toDateString());
+
+    for (let i = 1; i < days.length; i += 1) {
+      const delta = Date.parse(days[i].date) - Date.parse(days[i - 1].date);
+      assert.ok(delta > 0 && delta <= 2 * 86_400_000, `salto de dia no índice ${i}`);
+    }
+  });
+
+  it("rotula os sete meses cobertos pelo grid", () => {
+    const labels = mockTradingActivity().monthLabels;
+    assert.ok(labels.length >= 7 && labels.length <= 8, `rótulos: ${labels.length}`);
+    for (const label of labels) {
+      assert.ok(label.column >= 0 && label.column < 30);
+    }
+  });
+
+  it("é determinístico", () => {
+    assert.deepEqual(
+      mockTradingActivity().days.map((d) => d.level),
+      mockTradingActivity().days.map((d) => d.level),
+    );
+  });
+});
+
+describe("mockMarketHighlights", () => {
+  it("traz as quatro linhas do mockup", () => {
+    const highlights = mockMarketHighlights();
+    assert.equal(highlights.length, 4);
+    assert.deepEqual(
+      highlights.map((h) => h.symbol),
+      ["IBOV", "DÓLAR", "IFIX", "S&P 500"],
+    );
+  });
+
+  it("carrega altas e baixas, para exercitar as duas cores", () => {
+    const changes = mockMarketHighlights().map((h) => h.changePercent);
+    assert.ok(changes.some((c) => c > 0));
+    assert.ok(changes.some((c) => c < 0));
+  });
+});
+
+describe("mockRecentActivity", () => {
+  it("respeita o limite pedido", () => {
+    assert.equal(mockRecentActivity(2).length, 2);
+    assert.equal(mockRecentActivity(4).length, 4);
+  });
+
+  it("cobre entrada e saída", () => {
+    const valores = mockRecentActivity(4).map((e) => Number(e.amount));
+    assert.ok(valores.some((v) => v > 0));
+    assert.ok(valores.some((v) => v < 0));
+  });
+
+  /** Exercita os três ramos de `formatRelativeDateTime`: hoje, ontem e absoluto. */
+  it("cobre hoje, ontem e uma data antiga", () => {
+    const entries = mockRecentActivity(4);
+    const hoje = new Date().toDateString();
+    const ontem = new Date(Date.now() - 86_400_000).toDateString();
+
+    assert.ok(entries.some((e) => new Date(e.occurredAt).toDateString() === hoje));
+    assert.ok(entries.some((e) => new Date(e.occurredAt).toDateString() === ontem));
+    assert.ok(entries.some((e) => Date.now() - Date.parse(e.occurredAt) > 30 * 86_400_000));
+  });
+
+  it("os instantes são ISO em UTC", () => {
+    for (const entry of mockRecentActivity(4)) {
+      assert.match(entry.occurredAt, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
+    }
+  });
+});
+
+describe("mockMarketSentiment", () => {
+  it("devolve o valor do mockup dentro da escala", () => {
+    const sentiment = mockMarketSentiment();
+    assert.equal(sentiment.score, 68);
+    assert.ok(sentiment.score >= 0 && sentiment.score <= 100);
+    assert.ok(sentiment.interpretation.length > 0);
+  });
+});
