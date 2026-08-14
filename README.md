@@ -71,7 +71,7 @@ Fase 1 (interface, dados mockados). Progresso em
 - [x] **Etapa 4** — Camada de dados (TanStack Query + mocks)
 - [x] **Etapa 5** — Widgets simples
 - [x] **Etapa 6** — Widgets de gráfico
-- [ ] **Etapa 7** — Widgets compostos
+- [x] **Etapa 7** — Widgets compostos
 - [ ] **Etapa 8** — Proteção patrimonial
 - [ ] **Etapa 9** — Drag & drop, privacidade, responsividade
 

@@ -142,10 +142,31 @@ negava.
 - `SegmentedControl` calibrado: trilho 199 × 27px, pill ativa 36 × 23px — a
   pendência que ficou da Etapa 3.
 
-## Etapa 7 — Widgets compostos
+## Etapa 7 — Widgets compostos ✅
 
-Meu portfólio (sparkline, barra de alocação segmentada, legenda) e Atividade de
-negociação (heatmap 7×30, escala de 7 níveis, hover, modal com tabela alternativa).
+Meu portfólio e Atividade de negociação.
+
+*Verificação:* alturas do grid intactas (328/268/219 e 529/302 na coluna direita),
+grid do heatmap medido em 30 × 13px com gap 3. Modal conferido via CDP: abre,
+prende o foco, fecha com Esc, e a tabela traz 121 linhas com `<caption>`.
+
+**A geometria do heatmap não fechava nem pela especificação nem pelo mockup** —
+536px e 500px numa área de 489px. Ver `03-widgets.md`.
+
+**Registrado:**
+
+- **O reset do Tailwind quebra a centralização do `<dialog>` nativo.** O
+  user-agent centraliza por `margin: auto`, e o preflight zera a margem de todo
+  elemento — o modal encostava no canto superior esquerdo. `m-auto` resolve.
+- **Sem `<YAxis>` explícito o Recharts ancora o domínio em zero.** O sparkline de
+  valores na casa dos 200 mil virava uma linha reta colada no topo. Precisa de
+  `domain={["dataMin", "dataMax"]}`.
+- **Sparkline usa `monotone` e poucos pontos; o gráfico de performance usa
+  `linear` e muitos.** São objetivos opostos: um resume a tendência, o outro
+  mostra o ruído. Com 40 amostras a curva suave ainda saía serrilhada; 16 dão a
+  onda do mockup.
+- **A barra de alocação do mockup tem 4 segmentos e a legenda 5 classes.**
+  Implementamos 5 — ver `03-widgets.md`.
 
 ## Etapa 8 — Proteção patrimonial
 

@@ -126,8 +126,16 @@ export function mockPortfolio(): Portfolio {
   const sparkline: Decimal[] = [];
   let level = 0.82;
 
-  for (let i = 0; i < 40; i += 1) {
-    level += (random() - 0.42) * 0.02;
+  /**
+   * Poucos pontos, de propósito.
+   *
+   * O sparkline resume a tendência; com 40 amostras a interpolação suave ainda
+   * mostra cada solavanco e a curva sai serrilhada. Dezesseis pontos dão a onda
+   * de poucas inflexões que o mockup exibe. O gráfico de performance é o
+   * oposto: lá o ruído é o conteúdo.
+   */
+  for (let i = 0; i < 16; i += 1) {
+    level += (random() - 0.42) * 0.035;
     sparkline.push(toDecimal(TOTAL_VALUE * level));
   }
 

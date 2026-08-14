@@ -1,6 +1,8 @@
 import { MarketHighlights } from "@/components/widgets/MarketHighlights";
 import { MarketSentiment } from "@/components/widgets/MarketSentiment";
+import { PortfolioCard } from "@/components/widgets/PortfolioCard";
 import { PortfolioPerformance } from "@/components/widgets/PortfolioPerformance";
+import { TradingActivity } from "@/components/widgets/TradingActivity";
 import { QuickActions } from "@/components/widgets/QuickActions";
 import { RecentActivity } from "@/components/widgets/RecentActivity";
 import { Card } from "@/components/ui/Card";
@@ -62,6 +64,7 @@ const LEFT_AND_CENTER: Slot[] = [
     note: "Heatmap 7 × 30 · Etapa 7",
     area: "lg:col-start-4 lg:col-span-4 lg:row-start-2",
     minHeight: "lg:min-h-[268px]",
+    render: TradingActivity,
   },
   {
     id: "quick-actions",
@@ -114,11 +117,7 @@ export function BentoGrid() {
 
           Provisorio: nas Etapas 5 e 7 o conteudo real passa a ditar as alturas.
         */}
-        <PlaceholderCard
-          title="Meu portfólio"
-          note="Sparkline + barra de alocação · Etapa 7"
-          className="min-h-[280px] lg:min-h-0 lg:basis-0 lg:[flex-grow:191]"
-        />
+        <PortfolioCard className="min-h-[280px] lg:min-h-0 lg:basis-0 lg:[flex-grow:191]" />
         <RecentActivity className="min-h-[220px] lg:min-h-0 lg:basis-0 lg:[flex-grow:100]" />
       </div>
 

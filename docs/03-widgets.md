@@ -133,8 +133,30 @@ gravado como dispensado no `layout-store`.
 Heatmap de **7 linhas × 30 colunas** = 210 células, materializando sete meses de
 operações.
 
-**Célula.** 14×14px, `--radius-cell` (3px), gap de **4px**. Cada uma é um `<button>`
-real — não `<div>` — com rótulo acessível: `"12 de março de 2026, 4 operações"`.
+**Célula.** **13×13px**, `--radius-cell` (3px), gap de **3px**. Cada uma é um
+`<button>` real — não `<div>` — com rótulo acessível:
+`"12 de março de 2026, 4 operações"`.
+
+> **Correção da especificação original — e do mockup.** Nenhum dos dois fechava.
+>
+> | Geometria | Largura | Cabe em 489px? | Janela |
+> | --- | --- | --- | --- |
+> | Texto original: 30 × 14px, gap 4 | 536px | **não** | 7 meses |
+> | Mockup: 21 × 20px, gap 4 | 500px | **não** | 4,8 meses |
+> | **Adotado: 30 × 13px, gap 3** | **477px** | sim | 7 meses |
+>
+> Num heatmap de contribuição as sete linhas são os dias da semana, então cada
+> coluna é uma semana e sete meses exigem 30 colunas. O mockup desenhou 21
+> colunas — 21 semanas, menos de cinco meses — mas rotulou sete meses embaixo.
+> Preservamos a janela que o texto e os próprios rótulos do mockup afirmam; o
+> que cedeu foi o tamanho da célula.
+
+Com 13px o grid ocupa 109px de altura numa área de ~160px. O bloco é
+**centralizado verticalmente** — esticar as células perderia o formato quadrado.
+
+**Rótulos de mês.** Numa grade com o mesmo `grid-template-columns` do heatmap,
+cada rótulo começando na coluna em que o mês começa. Distribuí-los com
+`justify-between` os faria apontar para o mês errado.
 
 **Cor.** Escala de 7 níveis de `01-design-tokens.md`.
 
@@ -225,9 +247,15 @@ Ordem vertical dos elementos:
 3. **Rótulo de contexto** — 12px `--color-text-muted`: "Rentabilidade no mês".
 4. **Sparkline** — linha branca, altura **70px**, sem eixos, com um ponto circular
    marcando a posição atual.
-5. **Barra de alocação** — altura **6px**, segmentos proporcionais **totalmente
+5. **Barra de alocação** — altura **8px**, segmentos proporcionais **totalmente
    arredondados** e separados por gap de **3px**. A barra segmentada lê muito mais
    limpo que uma contínua; não a substitua por um stack sem gap.
+
+   > **O mockup desenha 4 segmentos, mas a legenda ao lado lista 5 classes** — o
+   > azul dos ETFs não aparece na barra, e as larguras batem com 30/25/25/5
+   > normalizados. É erro do comp: implementamos os 5 segmentos proporcionais,
+   > cada um na cor da bolinha correspondente da legenda. Segmento e bolinha
+   > precisam ter a mesma cor, senão a legenda deixa de explicar a barra.
 6. **Legenda vertical** — uma linha por classe:
    - bolinha de **8px** na cor da classe;
    - nome em 14px peso 500;
