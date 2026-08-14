@@ -32,13 +32,28 @@ coluna direita é flex independente, não `row-span`; o `Logo` virou Client
 Component porque o id fixo do gradiente quebrava quando duas instâncias coexistiam
 com uma em `display:none` (ver `07-marca.md`).
 
-## Etapa 3 — Primitivos de UI
+## Etapa 3 — Primitivos de UI ✅
 
-`Card`, `Pill`, `SegmentedControl`, `Skeleton`, `EmptyState`, `ErrorState`,
-`lib/format.ts` (moeda, percentual com sinal e seta, data relativa pt-BR).
+`Card`, `Pill`, `Variation`, `SegmentedControl`, `Skeleton`, `EmptyState`,
+`ErrorState`, `lib/format.ts`.
 
-*Verificação:* formatadores cobertos por testes — `formatRelativeDateTime` precisa
-acertar "Hoje", "Ontem" e a virada de fuso.
+*Verificação:* 29 testes em `src/lib/format.test.ts`, todos passando.
+`formatRelativeDateTime` cobre "Hoje", "Ontem", virada de mês, virada de ano,
+meia-noite e — o caso que importa — a decisão de dia no fuso do usuário em vez de
+UTC. Os primitivos foram conferidos numa página temporária, já removida.
+
+**Registrado:**
+
+- **A comparação de dia tem que ser feita no fuso alvo.** `2026-08-15T02:00Z` é dia
+  14 em São Paulo e dia 15 em UTC — o mesmo instante rende "Hoje, 23:00" ou
+  "15 Ago, 02:00" conforme o fuso. Qualquer implementação que use os campos UTC do
+  `Date` erra a virada do dia. `calendarParts()` resolve via `Intl.formatToParts`.
+- **Percentuais levam só a seta, não seta + sinal** — ver `05-estados-a11y.md`.
+- **Alvos do `SegmentedControl` medidos no mockup:** pill ativa 35 × 23px, trilho
+  ~285px. O padding atual é aproximado; calibrar na Etapa 6 com o card montado.
+- Uma primeira medição da pill deu 29px porque o limiar de brilho descartava as
+  colunas onde o texto preto interrompe o branco. Ao medir região pequena no
+  mockup, baixe o limiar e confira se o resultado é contíguo.
 
 ## Etapa 4 — Camada de dados
 

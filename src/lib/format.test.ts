@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  describeDate,
+  describeVariation,
+  formatAxisDate,
+  formatCurrency,
+  formatMonthAbbr,
+  formatPercent,
+  formatPoints,
+  formatQuantity,
+  formatRelativeDateTime,
+  formatShare,
+  formatSignedCurrency,
+  formatSignedPercent,
+  trendOf,
+} from "./format.ts";
+
+/** `Intl` separa "R$" do número com espaço inquebrável, não espaço comum. */
+const NB = " ";
+/** Sinal de menos tipográfico U+2212. */
+const MINUS = "−";
+
+const SP = "America/Sao_Paulo";
+
+describe("formatCurrency", () => {
+  it("formata no padrão pt-BR com duas casas", () => {
+    assert.equal(formatCurrency(249196), `R$${NB}249.196,00`);
+    assert.equal(formatCurrency(74758.8), `R$${NB}74.758,80`);
+    assert.equal(formatCurrency(0), `R$${NB}0,00`);
+  });
+
+  it("aceita string decimal, que é como o Postgres devolve numeric", () => {
+    assert.equal(formatCurrency("249196.00"), `R$${NB}249.196,00`);
+    assert.equal(formatCurrency("12449.60"), `R$${NB}12.449,60`);
+  });
+
+  it("usa o sinal de menos tipográfico, não o hífen do ASCII", () => {
+    const negativo = formatCurrency(-980);
+    assert.ok(negativo.startsWith(MINUS), `esperava U+2212, recebi ${JSON.stringify(negativo)}`);
+    assert.ok(!negativo.includes("-"));
+  });
+
+  it("rejeita entrada inválida em vez de renderizar NaN", () => {
+    assert.throws(() => formatCurrency("abc"), TypeError);
+    assert.throws(() => formatCurrency(Number.NaN), TypeError);
+    assert.throws(() => formatCurrency(Number.POSITIVE_INFINITY), TypeError);
+  });
+});
+
+describe("formatSignedCurrency", () => {
+  it("põe o sinal antes do símbolo da moeda", () => {
+    assert.equal(formatSignedCurrency(1250), `+R$${NB}1.250,00`);
+    assert.equal(formatSignedCurrency(-980), `${MINUS}R$${NB}980,00`);
+  });
+
+  it("não coloca sinal em zero", () => {
+    assert.equal(formatSignedCurrency(0), `R$${NB}0,00`);
+  });
+});
+
+describe("formatPercent", () => {
+  it("usa vírgula decimal e duas casas", () => {
+    assert.equal(formatPercent(17.85), "17,85%");
+    assert.equal(formatPercent(1.25), "1,25%");
+    assert.equal(formatPercent(0.7), "0,70%");
+  });
+
+  it("descarta o sinal, porque a seta direcional já carrega a direção", () => {
+    assert.equal(formatPercent(-0.35), "0,35%");
+  });
+});
+
+describe("formatSignedPercent", () => {
+  it("aplica sinal explícito nos dois sentidos", () => {
+    assert.equal(formatSignedPercent(17.85), "+17,85%");
+    assert.equal(formatSignedPercent(-0.35), `${MINUS}0,35%`);
+    assert.equal(formatSignedPercent(0), "0,00%");
+  });
+});
+
+describe("formatShare e formatPoints", () => {
+  it("proporções da barra de alocação saem sem casas decimais", () => {
+    assert.equal(formatShare(30), "30%");
+    assert.equal(formatShare(5), "5%");
+  });
+
+  it("índices levam separador de milhar e sufixo", () => {
+    assert.equal(formatPoints(126102), `126.102${NB}pts`);
+    assert.equal(formatPoints(3267), `3.267${NB}pts`);
+  });
+});
+
+describe("formatQuantity", () => {
+  it("preserva as 8 casas que cripto exige", () => {
+    assert.equal(formatQuantity(0.00123456), "0,00123456");
+    assert.equal(formatQuantity("1.5"), "1,5");
+  });
+
+  it("não force casas decimais em quantidades inteiras", () => {
+    assert.equal(formatQuantity(100), "100");
+  });
+});
+
+describe("trendOf", () => {
+  it("classifica direção incluindo o caso estável", () => {
+    assert.equal(trendOf(1.25), "up");
+    assert.equal(trendOf(-0.35), "down");
+    assert.equal(trendOf(0), "flat");
+  });
+});
+
+describe("describeVariation", () => {
+  it("diz a direção por extenso, porque leitor de tela não anuncia seta", () => {
+    assert.equal(describeVariation(1.25), "alta de 1,25 por cento");
+    assert.equal(describeVariation(-0.35), "baixa de 0,35 por cento");
+    assert.equal(describeVariation(0), "estável em 0,00 por cento");
+  });
+
+  it("aceita unidade monetária", () => {
+    assert.equal(describeVariation(1250, "currency"), `alta de R$${NB}1.250,00`);
+  });
+});
+
+describe("formatRelativeDateTime", () => {
+  // 14/08/2026 às 18:00 em São Paulo (UTC-3) = 21:00Z.
+  const now = new Date("2026-08-14T21:00:00Z");
+
+  it("rotula o dia corrente como Hoje", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-08-14T13:35:00Z", { now, timeZone: SP }),
+      "Hoje, 10:35",
+    );
+  });
+
+  it("rotula o dia anterior como Ontem", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-08-13T17:22:00Z", { now, timeZone: SP }),
+      "Ontem, 14:22",
+    );
+  });
+
+  it("cai para dia e mês abreviado a partir de dois dias", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-05-23T19:45:00Z", { now, timeZone: SP }),
+      "23 Mai, 16:45",
+    );
+  });
+
+  it("zera o dia à esquerda para manter a coluna alinhada", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-05-03T19:45:00Z", { now, timeZone: SP }),
+      "03 Mai, 16:45",
+    );
+  });
+
+  /**
+   * O caso que quebra qualquer implementação que compare campos UTC: às 02:00Z
+   * do dia 15, São Paulo ainda está no dia 14 — o mesmo dia do `now`. Lido em
+   * UTC o mesmo instante já é o dia 15, um dia à frente do `now`, e sai como
+   * data absoluta. Mesmo instante, rótulos diferentes: é o fuso que decide.
+   */
+  it("decide Hoje/Ontem no fuso do usuário, não em UTC", () => {
+    const madrugada = "2026-08-15T02:00:00Z";
+    assert.equal(formatRelativeDateTime(madrugada, { now, timeZone: SP }), "Hoje, 23:00");
+    assert.equal(formatRelativeDateTime(madrugada, { now, timeZone: "UTC" }), "15 Ago, 02:00");
+  });
+
+  it("mostra data absoluta para instantes no futuro, sem inventar rótulo", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-08-20T15:00:00Z", { now, timeZone: SP }),
+      "20 Ago, 12:00",
+    );
+  });
+
+  it("trata a virada do mês sem escorregar para o mês errado", () => {
+    const virada = new Date("2026-09-01T15:00:00Z");
+    assert.equal(
+      formatRelativeDateTime("2026-08-31T15:00:00Z", { now: virada, timeZone: SP }),
+      "Ontem, 12:00",
+    );
+  });
+
+  it("trata a virada do ano", () => {
+    const anoNovo = new Date("2027-01-01T15:00:00Z");
+    assert.equal(
+      formatRelativeDateTime("2026-12-31T15:00:00Z", { now: anoNovo, timeZone: SP }),
+      "Ontem, 12:00",
+    );
+  });
+
+  it("mostra meia-noite como 00, nunca 24", () => {
+    assert.equal(
+      formatRelativeDateTime("2026-08-14T03:00:00Z", { now, timeZone: SP }),
+      "Hoje, 00:00",
+    );
+  });
+
+  it("rejeita data inválida", () => {
+    assert.throws(() => formatRelativeDateTime("não é data"), TypeError);
+  });
+});
+
+describe("formatAxisDate e formatMonthAbbr", () => {
+  it("produz os rótulos do eixo como no mockup", () => {
+    assert.equal(formatAxisDate("2026-04-12T12:00:00Z", { timeZone: SP }), "12 Abr");
+    assert.equal(formatAxisDate("2026-05-03T12:00:00Z", { timeZone: SP }), "03 Mai");
+  });
+
+  it("abrevia mês capitalizado e sem ponto, diferente do Intl", () => {
+    assert.equal(formatMonthAbbr("2026-05-10T12:00:00Z", { timeZone: SP }), "Mai");
+    assert.equal(formatMonthAbbr("2026-12-10T12:00:00Z", { timeZone: SP }), "Dez");
+  });
+});
+
+describe("describeDate", () => {
+  it("escreve a data por extenso para o rótulo do heatmap", () => {
+    assert.equal(describeDate("2026-03-12T15:00:00Z", { timeZone: SP }), "12 de março de 2026");
+  });
+});

@@ -48,9 +48,23 @@ tentativa que chama `refetch()` do TanStack Query.
 
 ## Acessibilidade
 
-**Cor nunca carrega informação sozinha.** Toda variação percentual vem acompanhada
-de seta direcional **e** sinal aritmético: `↑ +1,25%`, `↓ −0,35%`. Um daltônico
-protanope não distingue `#22C55E` de `#F04438`.
+**Cor nunca carrega informação sozinha.** Um daltônico protanope não distingue
+`#22C55E` de `#F04438`, então a direção precisa de um segundo canal.
+
+> **Correção da especificação original.** O texto inicial pedia seta **e** sinal
+> aritmético (`↑ +1,25%`). O mockup mostra só a seta (`↑ 1,25%`) nos percentuais,
+> e a seta sozinha já satisfaz o requisito — o sinal é redundante. Seguimos o
+> mockup. Valores **monetários** mantêm o sinal explícito (`+R$ 1.250,00`,
+> `−R$ 980,00`), também como no mockup.
+>
+> A seta resolve para quem enxerga, mas leitor de tela não anuncia glifo de seta de
+> forma confiável — pode ler "seta para cima" ou simplesmente pular. Por isso o
+> componente `Variation` insere a direção por extenso num `sr-only`: o resultado
+> lido é "alta de 1,25%".
+
+O sinal de menos é **U+2212**, não o hífen-menos do ASCII. Em Inter ele tem a
+largura dos dígitos tabulares; o hífen é mais estreito e desalinha a coluna de
+valores — exatamente o defeito que `tabular-nums` existe para evitar.
 
 **Gauge.** `role="img"` com rótulo descritivo completo, incluindo o número e a frase
 interpretativa.

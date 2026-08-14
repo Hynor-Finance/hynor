@@ -27,6 +27,12 @@ depois disso o custo de troca cresce rápido.
 | Gráfico de linha | **Recharts** | Performance da carteira e sparkline do portfólio |
 | Gauge / heatmap | **SVG puro** | Recharts não entrega o arco com halo gaussiano nem o grid de 210 células |
 | Ícones | **lucide-react** | Cobre todos os glifos do mockup |
+| Testes | **`node --test`** | Node 24 roda `.ts` direto por type-stripping; nenhuma dependência, nenhum arquivo de config |
+
+Sobre os testes: o runner nativo exige a extensão `.ts` explícita no import, o que
+obriga `allowImportingTsExtensions` no `tsconfig.json` — seguro, porque nada aqui é
+emitido. Se algum dia for preciso testar componente React, aí sim entra Vitest; para
+funções puras, adicionar 30 pacotes não se justifica.
 
 Versões instaladas: Next 16.3.1, React 19.2.8, Tailwind 4, TypeScript 5. **O Next 16
 tem breaking changes em relação ao 15** — antes de escrever código de framework,

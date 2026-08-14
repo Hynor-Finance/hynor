@@ -11,6 +11,9 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // Os testes rodam no runner nativo do Node, cujo type-stripping exige a
+    // extensão ".ts" explícita no import. Seguro porque nada aqui é emitido.
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [

@@ -53,6 +53,8 @@ npm run dev        # desenvolvimento em :3000
 npm run build      # build de produção
 npm run lint       # eslint
 npm run typecheck  # tsc --noEmit
+npm test           # runner nativo do Node, sem dependência extra
+npm run check      # typecheck + lint + test + build
 ```
 
-Antes de dar qualquer tarefa por concluída: `npm run typecheck && npm run lint && npm run build`.
+Antes de dar qualquer tarefa por concluída: `npm run check`.

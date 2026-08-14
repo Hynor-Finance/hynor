@@ -1,0 +1,273 @@
+/**
+ * Formatacao de numeros e datas — ponto unico de mudanca.
+ *
+ * Nenhum componente chama `toLocaleString` direto: a fase 2 troca a origem dos
+ * dados e precisa de um so lugar para ajustar.
+ */
+
+/**
+ * Entrada monetaria. `string` e o formato que o driver do Postgres devolve para
+ * colunas `numeric`, preservando a precisao exata — e o que a API da fase 2 vai
+ * mandar. `number` esta em reais, nao em centavos.
+ *
+ * Converter para `number` aqui e seguro porque formatar nao acumula erro: um
+ * double representa exatamente qualquer valor com 2 casas ate ~90 trilhoes. O
+ * que nao pode virar float e a ARITMETICA — ver regra 9 em CLAUDE.md.
+ */
+export type MoneyInput = number | string;
+
+export type Trend = "up" | "down" | "flat";
+
+/**
+ * Sinal de menos tipografico (U+2212), nao o hifen-menos do ASCII. Em Inter ele
+ * tem a mesma largura dos digitos tabulares; o hifen e mais estreito e desalinha
+ * a coluna de valores.
+ */
+const MINUS = "−";
+
+/** Espaco fino inquebravel entre o simbolo e o numero. */
+const NBSP = " ";
+
+const LOCALE = "pt-BR";
+
+/**
+ * Abreviacoes de mes escritas a mao. `Intl` devolve "mai." com ponto final e em
+ * minuscula, e o mockup usa "Mai" — capitalizado e sem ponto.
+ */
+const MONTHS_ABBR = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+] as const;
+
+function toNumber(value: MoneyInput): number {
+  const parsed = typeof value === "string" ? Number(value) : value;
+  if (!Number.isFinite(parsed)) {
+    throw new TypeError(`Valor monetário inválido: ${JSON.stringify(value)}`);
+  }
+  return parsed;
+}
+
+/** Troca o hifen-menos que o `Intl` produz pelo sinal tipografico. */
+function withTypographicMinus(text: string): string {
+  return text.replace(/-/g, MINUS);
+}
+
+// ---------------------------------------------------------------- monetario
+
+const currencyFormatter = new Intl.NumberFormat(LOCALE, {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** `249196` -> `"R$ 249.196,00"` */
+export function formatCurrency(value: MoneyInput): string {
+  return withTypographicMinus(currencyFormatter.format(toNumber(value)));
+}
+
+/**
+ * `1250` -> `"+R$ 1.250,00"` · `-980` -> `"−R$ 980,00"`
+ *
+ * O sinal vem antes do simbolo da moeda, como no mockup, e nao entre ele e o
+ * numero. Zero nao recebe sinal.
+ */
+export function formatSignedCurrency(value: MoneyInput): string {
+  const amount = toNumber(value);
+  const formatted = currencyFormatter.format(Math.abs(amount));
+  if (amount > 0) return `+${formatted}`;
+  if (amount < 0) return `${MINUS}${formatted}`;
+  return formatted;
+}
+
+// -------------------------------------------------------------- percentual
+
+const percentFormatter = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Recebe pontos percentuais, nao fracao: `17.85` -> `"17,85%"`.
+ *
+ * Sem sinal, porque no mockup a seta direcional ja carrega a direcao. Use
+ * `formatSignedPercent` onde a seta nao estiver presente.
+ */
+export function formatPercent(value: number): string {
+  return `${withTypographicMinus(percentFormatter.format(Math.abs(value)))}%`;
+}
+
+/** `1.25` -> `"+1,25%"` · `-0.35` -> `"−0,35%"` */
+export function formatSignedPercent(value: number): string {
+  const magnitude = `${percentFormatter.format(Math.abs(value))}%`;
+  if (value > 0) return `+${magnitude}`;
+  if (value < 0) return `${MINUS}${magnitude}`;
+  return magnitude;
+}
+
+/** `30` -> `"30%"` — proporcoes inteiras da barra de alocacao. */
+export function formatShare(value: number): string {
+  return `${new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(value)}%`;
+}
+
+// -------------------------------------------------------------------- indices
+
+const pointsFormatter = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+/** `126102` -> `"126.102 pts"` */
+export function formatPoints(value: number): string {
+  return `${withTypographicMinus(pointsFormatter.format(value))}${NBSP}pts`;
+}
+
+/** Quantidades de ativo. Cripto exige 8 casas; acoes normalmente nao tem casas. */
+export function formatQuantity(value: MoneyInput, maximumFractionDigits = 8): string {
+  return withTypographicMinus(
+    new Intl.NumberFormat(LOCALE, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits,
+    }).format(toNumber(value)),
+  );
+}
+
+// -------------------------------------------------------------------- direcao
+
+export function trendOf(value: number): Trend {
+  if (value > 0) return "up";
+  if (value < 0) return "down";
+  return "flat";
+}
+
+export const TREND_ARROW: Record<Trend, string> = {
+  up: "↑",
+  down: "↓",
+  flat: "→",
+};
+
+/**
+ * Rotulo acessivel para uma variacao.
+ *
+ * A seta e o sinal resolvem a regra de "cor nunca sozinha" para quem enxerga,
+ * mas leitor de tela nao anuncia glifo de seta de forma confiavel — por isso a
+ * direcao vai por extenso.
+ */
+export function describeVariation(value: number, unit: "percent" | "currency" = "percent"): string {
+  const direction = value > 0 ? "alta" : value < 0 ? "baixa" : "estável";
+  const magnitude =
+    unit === "percent"
+      ? `${percentFormatter.format(Math.abs(value))} por cento`
+      : currencyFormatter.format(Math.abs(toNumber(value)));
+
+  if (value === 0) return `estável em ${magnitude}`;
+  return `${direction} de ${magnitude}`;
+}
+
+// ----------------------------------------------------------------------- datas
+
+type DateInput = Date | string | number;
+
+export type DateFormatOptions = {
+  /** Injetavel para teste. Padrao: agora. */
+  now?: Date;
+  /** Fuso de apresentacao. Padrao: o do dispositivo. */
+  timeZone?: string;
+};
+
+function toDate(value: DateInput): Date {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new TypeError(`Data inválida: ${JSON.stringify(value)}`);
+  }
+  return date;
+}
+
+type CalendarParts = { year: number; month: number; day: number; hour: string; minute: string };
+
+/**
+ * Quebra um instante nas partes do calendario **do fuso alvo**.
+ *
+ * E o passo que nao pode ser pulado: comparar "hoje" usando os campos UTC do
+ * `Date` erra a virada do dia. 2026-08-14T02:00Z e dia 13 em São Paulo, entao
+ * seria rotulado "Hoje" quando o usuario le "Ontem".
+ */
+function calendarParts(date: Date, timeZone?: string): CalendarParts {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const lookup = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return {
+    year: Number(lookup("year")),
+    month: Number(lookup("month")),
+    day: Number(lookup("day")),
+    // `hour12: false` produz "24" a meia-noite em alguns runtimes.
+    hour: lookup("hour") === "24" ? "00" : lookup("hour"),
+    minute: lookup("minute"),
+  };
+}
+
+/** Dias inteiros entre duas datas de calendario, ignorando horario. */
+function dayDifference(a: CalendarParts, b: CalendarParts): number {
+  const toUtcDay = (p: CalendarParts) => Date.UTC(p.year, p.month - 1, p.day);
+  return Math.round((toUtcDay(b) - toUtcDay(a)) / 86_400_000);
+}
+
+/**
+ * `"Hoje, 10:35"` · `"Ontem, 14:22"` · `"23 Mai, 16:45"`
+ *
+ * O instante chega em UTC e e convertido para o fuso do usuario **aqui**, na
+ * camada de apresentacao — nunca no armazenamento.
+ */
+export function formatRelativeDateTime(value: DateInput, options: DateFormatOptions = {}): string {
+  const { now = new Date(), timeZone } = options;
+  const target = calendarParts(toDate(value), timeZone);
+  const today = calendarParts(now, timeZone);
+  const time = `${target.hour}:${target.minute}`;
+  const delta = dayDifference(target, today);
+
+  if (delta === 0) return `Hoje, ${time}`;
+  if (delta === 1) return `Ontem, ${time}`;
+
+  return `${String(target.day).padStart(2, "0")} ${MONTHS_ABBR[target.month - 1]}, ${time}`;
+}
+
+/** `"12 Abr"` — rotulos do eixo X do grafico de performance. */
+export function formatAxisDate(value: DateInput, options: DateFormatOptions = {}): string {
+  const parts = calendarParts(toDate(value), options.timeZone);
+  return `${String(parts.day).padStart(2, "0")} ${MONTHS_ABBR[parts.month - 1]}`;
+}
+
+/** `"Mai"` — abreviacoes sob o heatmap. */
+export function formatMonthAbbr(value: DateInput, options: DateFormatOptions = {}): string {
+  return MONTHS_ABBR[calendarParts(toDate(value), options.timeZone).month - 1];
+}
+
+/** Data por extenso, para `aria-label` de celula do heatmap. */
+export function describeDate(value: DateInput, options: DateFormatOptions = {}): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    timeZone: options.timeZone,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(toDate(value));
+}

@@ -35,9 +35,10 @@ npm run dev        # desenvolvimento em http://localhost:3000
 | `npm run start` | Serve o build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Testes no runner nativo do Node |
+| `npm run check` | typecheck + lint + test + build |
 
-Antes de dar qualquer tarefa por concluída:
-`npm run typecheck && npm run lint && npm run build`.
+Antes de dar qualquer tarefa por concluída: `npm run check`.
 
 ## Documentação
 
@@ -66,7 +67,7 @@ Fase 1 (interface, dados mockados). Progresso em
 
 - [x] **Etapa 1** — Fundação: tokens, fonte, reset, privacidade
 - [x] **Etapa 2** — Casca: header, dock, bento grid
-- [ ] **Etapa 3** — Primitivos de UI e formatadores
+- [x] **Etapa 3** — Primitivos de UI e formatadores
 - [ ] **Etapa 4** — Camada de dados (TanStack Query + mocks)
 - [ ] **Etapa 5** — Widgets simples
 - [ ] **Etapa 6** — Widgets de gráfico
