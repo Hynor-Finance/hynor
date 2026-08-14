@@ -1,3 +1,6 @@
+import { MarketHighlights } from "@/components/widgets/MarketHighlights";
+import { QuickActions } from "@/components/widgets/QuickActions";
+import { RecentActivity } from "@/components/widgets/RecentActivity";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/cn";
 
@@ -16,16 +19,18 @@ import { cn } from "@/lib/cn";
  * Etapa 2: placeholders. Cada um e substituido pelo widget real nas Etapas 5-8.
  */
 
-type Placeholder = {
+type Slot = {
   id: string;
   title: string;
   note: string;
   /** Posicionamento a partir de `lg`. Abaixo disso o card apenas flui. */
   area: string;
   minHeight: string;
+  /** Widget real. Ausente = ainda é placeholder. */
+  render?: React.ComponentType<{ className?: string }>;
 };
 
-const LEFT_AND_CENTER: Placeholder[] = [
+const LEFT_AND_CENTER: Slot[] = [
   {
     id: "sentiment",
     title: "Sentimento do mercado",
@@ -60,6 +65,7 @@ const LEFT_AND_CENTER: Placeholder[] = [
     note: "4 tiles quadrados · Etapa 5",
     area: "lg:col-start-1 lg:col-span-3 lg:row-start-3",
     minHeight: "lg:min-h-[219px]",
+    render: QuickActions,
   },
   {
     id: "market-highlights",
@@ -67,6 +73,7 @@ const LEFT_AND_CENTER: Placeholder[] = [
     note: "4 linhas com divisores · Etapa 5",
     area: "lg:col-start-4 lg:col-span-4 lg:row-start-3",
     minHeight: "lg:min-h-[219px]",
+    render: MarketHighlights,
   },
 ];
 
@@ -108,21 +115,24 @@ export function BentoGrid() {
           note="Sparkline + barra de alocação · Etapa 7"
           className="min-h-[280px] lg:min-h-0 lg:basis-0 lg:[flex-grow:191]"
         />
-        <PlaceholderCard
-          title="Últimas atividades"
-          note="Avatares 38px + timestamps · Etapa 5"
-          className="min-h-[220px] lg:min-h-0 lg:basis-0 lg:[flex-grow:100]"
-        />
+        <RecentActivity className="min-h-[220px] lg:min-h-0 lg:basis-0 lg:[flex-grow:100]" />
       </div>
 
-      {LEFT_AND_CENTER.map((item) => (
-        <PlaceholderCard
-          key={item.id}
-          title={item.title}
-          note={item.note}
-          className={cn("min-h-[200px]", item.area, item.minHeight)}
-        />
-      ))}
+      {LEFT_AND_CENTER.map((item) =>
+        item.render ? (
+          <item.render
+            key={item.id}
+            className={cn("min-h-[200px]", item.area, item.minHeight)}
+          />
+        ) : (
+          <PlaceholderCard
+            key={item.id}
+            title={item.title}
+            note={item.note}
+            className={cn("min-h-[200px]", item.area, item.minHeight)}
+          />
+        ),
+      )}
     </div>
   );
 }

@@ -127,8 +127,15 @@ ao dado para quem não enxerga o grid.
 
 Linha de **4 tiles** de proporção quadrada, `--radius-tile` (20px).
 
-**Tile.** Fundo na cor da própria categoria a **10%** de opacidade, borda 1px na
-mesma cor a **18%**, ícone de **26px** centralizado na cor plena.
+**Tile.** ~80 × 80px, fundo na cor da própria categoria a **10%** de opacidade,
+borda 1px na mesma cor a **20%**.
+
+**Disco.** Entre o tile e o ícone há um **círculo de 44px** na cor da categoria,
+com opacidade maior que a do tile. A especificação original omitia esse disco; ele
+está claramente presente nos quatro tiles do mockup e é o que dá peso ao ícone.
+
+**Ícone.** 26px na cor plena da categoria, com halo — no mockup o traço tem bloom
+que satura para quase branco no núcleo. Reproduzido com `drop-shadow` na mesma cor.
 
 **Rótulo.** 13px branco, **fora** do tile, centralizado abaixo, com 10px de gap.
 
@@ -148,12 +155,25 @@ mesma cor a **18%**, ícone de **26px** centralizado na cor plena.
 Lista de **4 linhas** separadas por divisores de 1px `--color-border` — **sem borda
 na primeira linha**.
 
-Cada linha, da esquerda para a direita:
+Uma grade de quatro colunas — `32px / 1fr / 150px / 84px` — compartilhada pela
+lista e pelo esqueleto:
 
 1. avatar circular de **32px** (bandeira ou logo do ativo);
 2. símbolo em 14px peso 500;
-3. valor alinhado à direita numa **coluna fixa de 110px**;
-4. pill de variação numa **coluna de 84px**, com seta direcional e sinal.
+3. valor em 14px;
+4. variação com seta, em 14px.
+
+> **Correção da especificação original.** O texto pedia o valor "alinhado à
+> direita". No mockup, valor e variação são **alinhados à esquerda** dentro de
+> colunas fixas — é por isso que "126.102 pts" e "R$ 5,12" começam no mesmo x e as
+> quatro setas se empilham, apesar das larguras muito diferentes. Alinhar à direita
+> desalinharia as setas.
+
+As linhas usam `flex-1` sem padding vertical próprio. Padding fixo (`py-3`) somado
+à altura do avatar empurrava o card de 219px para 318px e deformava o grid inteiro.
+
+**O valor de índice não leva `data-sensitive`**: é cotação pública, não patrimônio
+do usuário. Borrá-lo no modo privacidade seria errado.
 
 Link "Ver todos" no cabeçalho conduz a `/mercado`.
 

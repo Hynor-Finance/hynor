@@ -9,9 +9,13 @@ import { cn } from "@/lib/cn";
  *
  * `aria-hidden` de proposito — quem anuncia o carregamento e a regiao
  * `aria-busy` do widget, nao cada retangulo.
+ *
+ * Sem raio padrao: um `rounded-full` na base venceria o `rounded-avatar` de
+ * quem chama, porque a disputa se resolve pela ordem no CSS gerado e nao pela
+ * ordem no atributo `class`. Cada uso declara a forma que precisa.
  */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("skeleton rounded-full", className)} />;
+  return <div aria-hidden className={cn("skeleton", className)} />;
 }
 
 /**

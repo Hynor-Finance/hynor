@@ -17,6 +17,8 @@ type VariationProps = {
    * `plain` = só texto colorido, usada nas linhas de destaques do mercado.
    */
   tone?: "tinted" | "plain";
+  /** `md` iguala o corpo da linha nos destaques do mercado. */
+  size?: "sm" | "md";
   className?: string;
 };
 
@@ -47,7 +49,13 @@ const TREND_WORD: Record<ReturnType<typeof trendOf>, string> = {
  * seta de forma confiavel, a direcao tambem vai por extenso num `sr-only` —
  * o resultado lido e "alta de 1,25%", nao "seta para cima 1,25%".
  */
-export function Variation({ value, unit = "percent", tone = "plain", className }: VariationProps) {
+export function Variation({
+  value,
+  unit = "percent",
+  tone = "plain",
+  size = "sm",
+  className,
+}: VariationProps) {
   const trend = trendOf(value);
   const magnitude = unit === "percent" ? formatPercent(value) : formatSignedCurrency(value);
 
@@ -64,7 +72,8 @@ export function Variation({ value, unit = "percent", tone = "plain", className }
       <span
         data-sensitive
         className={cn(
-          "text-13 inline-flex items-center gap-1 font-medium whitespace-nowrap",
+          "inline-flex items-center gap-1 font-medium whitespace-nowrap",
+          size === "md" ? "text-14" : "text-13",
           TREND_TEXT[trend],
           className,
         )}

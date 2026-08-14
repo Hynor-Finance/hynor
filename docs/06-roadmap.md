@@ -86,10 +86,31 @@ arquivo precisa mudar.
   Com 210 amostras o desvio padrão de cada fatia beira 2,5pp — asserção sobre
   amostra aleatória precisa de folga explícita.
 
-## Etapa 5 — Widgets simples
+## Etapa 5 — Widgets simples ✅
 
-Ações rápidas, Destaques do mercado, Últimas atividades. São os três de menor risco
-e validam os primitivos da etapa 3 antes dos widgets caros.
+Ações rápidas, Destaques do mercado, Últimas atividades.
+
+*Verificação:* recorte lado a lado com o mockup nas três regiões, mais captura do
+estado de carregamento. As alturas do grid voltaram a bater exatamente com o
+mockup — 328 / 268 / 219.
+
+**Registrado:**
+
+- **Conteúdo de widget pode deformar o grid inteiro.** `py-3` nas linhas dos
+  destaques somado ao avatar de 32px empurrou o card de 219 para **318px**, e como
+  a altura da linha do grid é `auto` com `min-height`, todos os cards da faixa
+  cresceram junto. Ao terminar um widget, meça a altura do card, não só o conteúdo.
+- **Valor e variação são alinhados à esquerda** em colunas fixas, não à direita —
+  ver `03-widgets.md`.
+- **Os tiles de ação rápida têm um disco atrás do ícone**, que a especificação
+  original omitia.
+- **`Skeleton` não define raio.** Um `rounded-full` na base vencia o
+  `rounded-avatar` de quem chama, porque a disputa se resolve pela ordem no CSS
+  gerado, não pela ordem no atributo `class`. O esqueleto das atividades saía
+  circular enquanto o conteúdo era quadrado.
+- Os avatares são emoji por enquanto: o mockup traz logos de marca que ainda não
+  existem como asset. Forma e tamanho já estão certos, então trocar por `<Image>`
+  não mexe no layout.
 
 ## Etapa 6 — Widgets de gráfico
 
