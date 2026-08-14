@@ -50,7 +50,7 @@ UTC. Os primitivos foram conferidos numa página temporária, já removida.
   `Date` erra a virada do dia. `calendarParts()` resolve via `Intl.formatToParts`.
 - **Percentuais levam só a seta, não seta + sinal** — ver `05-estados-a11y.md`.
 - **Alvos do `SegmentedControl` medidos no mockup:** pill ativa 35 × 23px, trilho
-  ~285px. O padding atual é aproximado; calibrar na Etapa 6 com o card montado.
+  ~285px (revisado para 199px na Etapa 6, com o card montado ao lado).
 - Uma primeira medição da pill deu 29px porque o limiar de brilho descartava as
   colunas onde o texto preto interrompe o branco. Ao medir região pequena no
   mockup, baixe o limiar e confira se o resultado é contíguo.
@@ -112,13 +112,35 @@ mockup — 328 / 268 / 219.
   existem como asset. Forma e tamanho já estão certos, então trocar por `<Image>`
   não mexe no layout.
 
-## Etapa 6 — Widgets de gráfico
+## Etapa 6 — Widgets de gráfico ✅
 
-Sentimento do mercado (SVG: arco, halo gaussiano, marcador, animação de
-`stroke-dashoffset`) e Performance da carteira (Recharts: linha 1.5px, ~120 pontos,
-interpolação linear, tooltip pill + linha tracejada + destaque do rótulo de data).
+Sentimento do mercado (SVG puro) e Performance da carteira (Recharts).
 
-Os dois mais caros do projeto. Não os agrupe com outra coisa na mesma sessão.
+*Verificação:* arco medido contra o mockup — verde em x 40–340, y 240–419 contra
+43–331, 240–421. Tooltip, linha tracejada e foco progressivo do eixo conferidos
+com hover simulado via CDP. Alturas do grid intactas.
+
+**Três números da especificação estavam errados**, corrigidos por ajuste de círculo
+aos pixels: varredura 158° e não 180°, traço 36px e não 16, marcador r=21 e não 11.
+Ver `03-widgets.md`. O gráfico também **tem** preenchimento de área, que o texto
+negava.
+
+**Registrado:**
+
+- **O `--screenshot` do Brave headless serve página em cache.** Passei tempo
+  depurando um arco "invisível" que o DOM mostrava correto: capturas sucessivas
+  vinham byte a byte idênticas mesmo após recompilar. Capture via CDP
+  (`Page.captureScreenshot`) quando o resultado tiver que refletir código recém-
+  alterado.
+- **`TooltipContentProps` do Recharts v3 não fecha com o que `content` espera.**
+  Passar o componente como *elemento* (`content={<X />}`) contorna a checagem e
+  deixa o Recharts injetar as props.
+- **Rótulos de eixo nos índices 0 e n−1 são cortados** quando a série sangra até a
+  borda. Recuar 4,5% de cada ponta resolve.
+- O passeio aleatório do mock tinha viés de alta e produzia uma rampa quase
+  monotônica; sem viés a série vagueia, que é a textura do mockup.
+- `SegmentedControl` calibrado: trilho 199 × 27px, pill ativa 36 × 23px — a
+  pendência que ficou da Etapa 3.
 
 ## Etapa 7 — Widgets compostos
 

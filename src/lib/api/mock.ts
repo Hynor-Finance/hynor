@@ -89,12 +89,18 @@ export function mockPerformance(range: PerformanceRange): PerformanceSeries {
   const end = Date.now();
   const span = days * DAY_MS;
 
-  // Passeio aleatório com leve tendência de alta, depois reescalado para
-  // terminar exatamente no patrimônio atual.
+  /**
+   * Passeio aleatório sem tendência, depois reescalado para terminar no
+   * patrimônio atual.
+   *
+   * O viés era de +0,04 por passo e produzia uma rampa quase monotônica. O
+   * mockup mostra uma série que vagueia — sobe, corrige, volta — e é esse
+   * vaivém que dá a textura de ruído real.
+   */
   const walk: number[] = [];
   let level = 0;
   for (let i = 0; i < points; i += 1) {
-    level += (random() - 0.46) * 0.018;
+    level += (random() - 0.5) * 0.02;
     walk.push(level);
   }
 

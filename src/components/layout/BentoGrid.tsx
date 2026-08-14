@@ -1,4 +1,6 @@
 import { MarketHighlights } from "@/components/widgets/MarketHighlights";
+import { MarketSentiment } from "@/components/widgets/MarketSentiment";
+import { PortfolioPerformance } from "@/components/widgets/PortfolioPerformance";
 import { QuickActions } from "@/components/widgets/QuickActions";
 import { RecentActivity } from "@/components/widgets/RecentActivity";
 import { Card } from "@/components/ui/Card";
@@ -37,6 +39,7 @@ const LEFT_AND_CENTER: Slot[] = [
     note: "Gauge SVG · Etapa 6",
     area: "lg:col-start-1 lg:col-span-3 lg:row-start-1",
     minHeight: "lg:min-h-[328px]",
+    render: MarketSentiment,
   },
   {
     id: "performance",
@@ -44,6 +47,7 @@ const LEFT_AND_CENTER: Slot[] = [
     note: "Linha de 1,5px · Etapa 6",
     area: "lg:col-start-4 lg:col-span-4 lg:row-start-1",
     minHeight: "lg:min-h-[328px]",
+    render: PortfolioPerformance,
   },
   {
     id: "protection",

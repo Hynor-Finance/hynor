@@ -10,28 +10,50 @@ mockup em `reference/mockup.png`.
 O elemento mais autoral do produto. SVG puro — nenhuma biblioteca de gráfico
 entrega o halo gaussiano nem o marcador de ponta.
 
-**Arco.** Semicírculo de 180°, espessura de traço **16px**, `stroke-linecap: round`.
+> **Correção da especificação original.** Três números estavam errados, todos
+> corrigidos por ajuste de círculo aos pixels do mockup:
+>
+> | | Texto original | Medido |
+> | --- | --- | --- |
+> | Varredura do arco | 180° | **158°**, de 191° a 349° |
+> | Espessura do traço | 16px | **36px** |
+> | Raio do marcador | 11px | **21px** |
+>
+> A varredura é o que mais importa: com 180° a ponta arredondada cai em
+> (39, 456) e atravessa a base do card. Com 191°/158° ela cai em (43, 421) —
+> exatamente o x mínimo e o y máximo dos pixels verdes do mockup.
+
+**Geometria.** Centro em (238, 438) nas coordenadas do mockup, raio **181**,
+traço de **36px**, `stroke-linecap: round`. O arco cobre **158°**, simétricos em
+torno da vertical.
+
+**O número não é central.** Fica no canto superior esquerdo, logo abaixo do
+título — não dentro do arco.
 
 **Trilha de fundo.** `--color-border`, tracejada com `stroke-dasharray: 2 7` — 2px
 de traço, 7px de espaço. Cria uma textura pontilhada sutil, não um traço contínuo
 esmaecido.
 
-**Arco ativo.** Gradiente que sai de verde-limão e converge para verde vibrante
-(`#A3E635` → `#22C55E`), atravessado por `<feGaussianBlur stdDeviation="9">` em uma
-camada duplicada por trás do traço nítido — é isso que produz o halo luminoso.
-A camada nítida vai por cima, sem filtro.
+**Arco ativo.** Medido, o traço é praticamente monocromático — (79, 206, 94) do
+começo ao fim. O gradiente lima → verde da especificação original não existe no
+mockup; sobrou só um clareado sutil na largada (`#4ADE80` → `#22C55E`), o
+suficiente para o arco não parecer chapado.
 
-**Marcador de ponta.** Círculo de raio **11px**, preenchido em verde escuríssimo
-(`#0B2E17`), contornado em **3px** de `--color-up`. Posicionado por trigonometria
-sobre o ângulo final do arco.
+O halo vem de `<feGaussianBlur stdDeviation="9">` numa camada duplicada por trás
+do traço nítido. A camada nítida vai por cima, sem filtro.
+
+**Marcador de ponta.** Círculo de raio **21px**, preenchido em verde escuríssimo
+(`#0B2E17`), contornado em **4px** de `--color-up`. Como o raio supera a metade da
+espessura do traço (18px), ele transborda de leve o arco — é assim no mockup.
 
 **Animação.** `stroke-dashoffset` do valor total até o valor final, duração
 **1100ms**, easing `cubic-bezier(0.16, 1, 0.3, 1)`. Sob `prefers-reduced-motion`,
 renderiza direto no estado final.
 
-**Número central.** 48px peso **300** — deliberadamente leve, para contrastar com a
-robustez do arco. O símbolo `%` aparece ao lado em 22px, **alinhado ao topo** do
-número (`align-items: flex-start`), não ao baseline.
+**Número.** 48px peso **300** — deliberadamente leve, para contrastar com a
+robustez do arco. Ancorado no canto superior esquerdo, abaixo do título. O símbolo
+`%` aparece ao lado em 22px, **alinhado ao topo** do número
+(`align-items: flex-start`), não ao baseline.
 
 **Frase interpretativa.** Curta, ancorada no canto **inferior direito** da área do
 card, 13px `--color-text-muted`, `max-width: 170px`, duas linhas. Ex.: "Mercado
@@ -44,12 +66,20 @@ caminhando para alta no curto prazo."
 
 ## 2. Performance da carteira
 
-Linha branca de **1,5px**, sem preenchimento de área, sem grid, sem eixo Y —
-apenas o traço e as datas no eixo X.
+Linha branca de **1,5px** com preenchimento de área sutil, sem grid e sem eixo Y —
+o traço, a área e as datas no eixo X.
 
 **Densidade.** Intencionalmente alta: ~**120 amostras** para o recorte de 1M. O
 ruído natural da série deve aparecer como textura visual, não como curva suavizada.
 Por isso `type="linear"` no Recharts — **nunca** `monotone`.
+
+> **Correção.** O texto dizia "sem preenchimento de área". Há sim: medindo acima e
+> abaixo do traço no mockup, o fundo passa de 13 para ~30 logo abaixo da linha e
+> decai até 14 em ~150px. É um gradiente vertical de branco a ~8% desaparecendo.
+
+**Rótulos do eixo.** Recuados 4,5% de cada ponta. A série sangra até a borda do
+card, mas rótulos nos índices 0 e n−1 ficam centrados na borda do plot e são
+cortados pela metade.
 
 **Seletor de período.** Pills `1D · 7D · 1M · 1Y · Tudo` num trilho afundado
 `--color-surface-sunken`, posicionado no topo do card à direita do título. O item
@@ -57,9 +87,10 @@ ativo **inverte completamente**: fundo branco, texto preto.
 
 **Tooltip (hover).**
 
-- Pill branca com texto preto e `--shadow-tooltip`, surgindo no **topo** do gráfico
-  (posição fixa vertical, não seguindo o ponto), exibindo o valor formatado;
-- linha vertical **tracejada** em `--color-focus` descendo do ponto até o eixo;
+- Pill branca com texto preto, bico apontando para baixo e `--shadow-tooltip`,
+  ancorada no **topo** do gráfico — só o eixo horizontal acompanha o cursor;
+- linha vertical **tracejada** em `--color-focus` cobrindo toda a altura do plot,
+  o que liga a tooltip ao ponto;
 - ponto circular branco sobre a linha na posição do cursor;
 - o rótulo de data correspondente muda de `--color-text-faint` para
   `--color-text` — foco progressivo ao longo da varredura horizontal.

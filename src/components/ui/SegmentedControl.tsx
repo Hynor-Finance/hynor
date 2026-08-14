@@ -48,7 +48,7 @@ export function SegmentedControl<T extends string>({
       className={cn(
         // `w-fit`: `inline-flex` sozinho ainda estica quando o pai é um flex
         // container, e o controle tem que ficar compacto como no mockup.
-        "bg-surface-sunken inline-flex w-fit items-center gap-2 rounded-full p-1",
+        "bg-surface-sunken inline-flex w-fit items-center gap-1 rounded-full p-0.5",
         className,
       )}
     >
@@ -65,10 +65,9 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
-              // Alvos medidos no mockup: pill ativa 35 × 23px, trilho ~285px
-              // de largura. O ajuste fino do padding e do gap fica para a
-              // Etapa 6, com o card de performance montado ao lado.
-              "text-13 h-6 rounded-full px-1.5 font-medium transition-colors",
+              // Calibrado na Etapa 6 contra o mockup: trilho 199 × 27px,
+              // pill ativa 36 × 23px.
+              "text-13 h-[23px] rounded-full px-1.5 font-medium transition-colors",
               active ? "bg-text text-bg" : "text-text-muted hover:text-text",
             )}
           >
