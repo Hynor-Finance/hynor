@@ -1,0 +1,58 @@
+# Madsen Capital — Dashboard
+
+Dashboard de gestão patrimonial. Interface dark-only, bento grid de widgets arrastáveis,
+fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`.
+
+## Documentos
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `docs/00-instructions.md` | Ponto de partida: stack, estrutura de pastas, convenções |
+| `docs/01-design-tokens.md` | Cores, tipografia, raios, sombras, espaçamento — valores exatos |
+| `docs/02-layout.md` | Header, dock flutuante, bento grid, drag & drop, responsividade |
+| `docs/03-widgets.md` | Especificação medida de cada um dos 8 widgets |
+| `docs/04-dados.md` | Camada de dados fase 1 (mock) e fase 2 (NestJS + Postgres) |
+| `docs/05-estados-a11y.md` | Loading / empty / error, modo privacidade, acessibilidade |
+| `docs/06-roadmap.md` | Ordem de implementação em etapas verificáveis |
+| `docs/07-marca.md` | Logo: assets, geometria, gradiente metálico, regras de uso |
+
+## Regras invioláveis
+
+Estas valem em **todo** commit. Não há exceção sem o usuário pedir explicitamente.
+
+1. **Nenhum valor hardcoded de cor, raio ou fonte no JSX.** Tudo vem dos tokens em
+   `src/styles/theme.css`. Um `#141414` solto em componente é bug.
+2. **100% dos números usam `tabular-nums`.** Sem isso valores monetários em lista
+   dançam horizontalmente a cada atualização de cotação. É a regra mais importante
+   do sistema visual.
+3. **Cards não têm sombra.** Hierarquia é feita por variação tonal e borda de 1px.
+   Sombra só onde há flutuação real: dock, tooltips, botão central da navegação,
+   cadeado 3D. Nesses casos, opacidade acima de 50%.
+4. **`#5E5E5E` nunca carrega informação essencial.** Contraste abaixo do mínimo.
+   Só eixos de gráfico, abreviações de mês no heatmap e timestamps relativos —
+   sempre redundantes com outro elemento visível.
+5. **Cor nunca carrega informação sozinha.** Toda variação percentual leva seta
+   direcional **e** sinal aritmético junto.
+6. **Nenhum componente importa mock diretamente.** Tudo consome hooks do TanStack
+   Query. A troca para a API real na fase 2 deve alterar só as funções de busca.
+7. **Toda animação respeita `prefers-reduced-motion`.**
+8. **Toda escrita de interface é pt-BR.** Código, nomes de arquivo, variáveis,
+   commits e comentários em inglês.
+9. **Dinheiro nunca é float.** No front, `Intl.NumberFormat('pt-BR')` sobre string
+   ou inteiro em centavos. No back, `numeric`. Nunca `number` para valor monetário
+   em cálculo.
+
+`AGENTS.md` na raiz é gerado pelo Next e avisa que esta versão (16) diverge do que
+você "sabe" sobre Next.js. Leia `node_modules/next/dist/docs/` antes de escrever
+código de framework.
+
+## Comandos
+
+```bash
+npm run dev        # desenvolvimento em :3000
+npm run build      # build de produção
+npm run lint       # eslint
+npm run typecheck  # tsc --noEmit
+```
+
+Antes de dar qualquer tarefa por concluída: `npm run typecheck && npm run lint && npm run build`.

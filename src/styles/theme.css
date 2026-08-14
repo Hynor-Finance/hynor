@@ -1,0 +1,136 @@
+/**
+ * Madsen Capital — design tokens.
+ *
+ * Fonte unica de verdade para cor, tipografia, raio, sombra e espacamento.
+ * Especificacao em `docs/01-design-tokens.md`. Nenhum destes valores deve
+ * aparecer literalmente em componente.
+ */
+
+/**
+ * `static` desliga o tree-shaking do Tailwind. Por padrao ele so emite a
+ * variavel que algum utilitario gerado referencia — e varios tokens daqui sao
+ * consumidos direto por `var()` dentro de SVG (paradas do gradiente do gauge,
+ * niveis do heatmap), onde nao existe utilitario para delatar o uso.
+ */
+@theme static {
+  /* ---------------------------------------------------------------- cores */
+
+  /* Superficies. Hierarquia por variacao tonal minima, nunca por sombra. */
+  --color-bg: #0a0a0a;
+  --color-surface: #141414;
+  --color-surface-sunken: #0f0f0f;
+  --color-surface-dock: #1c1c1c;
+  --color-border: #1f1f1f;
+  --color-focus: #3a3a3a;
+
+  /* Texto — tres degraus, sem quarto.
+     `text-faint` fica abaixo do contraste minimo: so eixos de grafico,
+     abreviacoes de mes no heatmap e timestamps relativos. */
+  --color-text: #fafafa;
+  --color-text-muted: #8a8a8a;
+  --color-text-faint: #5e5e5e;
+
+  /* Direcao de mercado. Clareados em relacao ao padrao Tailwind para
+     atingir AA sobre --color-surface. Nao trocar por green-500/red-500. */
+  --color-up: #22c55e;
+  --color-down: #f04438;
+
+  /* Classes de ativo — consistentes em todo o produto. */
+  --color-asset-stocks: #22c55e;
+  --color-asset-etf: #3b82f6;
+  --color-asset-reit: #eab308;
+  --color-asset-fixed: #8b5cf6;
+  --color-asset-crypto: #f43f5e;
+
+  /* Heatmap da atividade de negociacao — oliva escuro ao amarelo luminoso. */
+  --color-heat-0: #1c1c14;
+  --color-heat-1: #3a3a1e;
+  --color-heat-2: #5c5a26;
+  --color-heat-3: #85802f;
+  --color-heat-4: #ada53c;
+  --color-heat-5: #d6cc50;
+  --color-heat-6: #fae96b;
+
+  /* ------------------------------------------------------------ tipografia */
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Escala nomeada pelo tamanho em px, espelhando a tabela da especificacao.
+     Tudo acima de 20px ja carrega o tracking negativo — a regra vive no
+     token, nao na confianca de que cada componente vai lembrar dela. */
+  --text-11: 11px;
+  --text-11--line-height: 1.3;
+  --text-12: 12px;
+  --text-12--line-height: 1.35;
+  --text-13: 13px;
+  --text-13--line-height: 1.45;
+  --text-14: 14px;
+  --text-14--line-height: 1.4;
+  --text-16: 16px;
+  --text-16--line-height: 1.35;
+  --text-22: 22px;
+  --text-22--line-height: 1.1;
+  --text-22--letter-spacing: -0.025em;
+  --text-24: 24px;
+  --text-24--line-height: 1.2;
+  --text-24--letter-spacing: -0.025em;
+  --text-26: 26px;
+  --text-26--line-height: 1.15;
+  --text-26--letter-spacing: -0.025em;
+  --text-34: 34px;
+  --text-34--line-height: 1.1;
+  --text-34--letter-spacing: -0.03em;
+  --text-48: 48px;
+  --text-48--line-height: 1;
+  --text-48--letter-spacing: -0.03em;
+
+  /* ------------------------------------------------------------------ raio */
+
+  --radius-card: 24px;
+  --radius-tile: 20px;
+  --radius-avatar: 12px;
+  --radius-cell: 3px;
+
+  /* ---------------------------------------------------------------- sombra */
+
+  /* So existem onde ha flutuacao real. Cards nao recebem sombra: sobre
+     #0A0A0A ela desaparece e so adiciona peso. */
+  --shadow-dock: 0 8px 32px rgb(0 0 0 / 0.6);
+  --shadow-dock-fab: 0 6px 20px rgb(0 0 0 / 0.55);
+  --shadow-tooltip: 0 8px 24px rgb(0 0 0 / 0.65);
+  --shadow-object: 0 20px 40px rgb(0 0 0 / 0.7);
+
+  /* ----------------------------------------------------------- espacamento */
+
+  --spacing-card: 24px;
+  --spacing-gutter: 16px;
+  --container-shell: 1440px;
+
+  /* -------------------------------------------------------------- movimento */
+
+  --ease-out-expressive: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/**
+ * Valores fora dos namespaces do Tailwind. Nao geram utilitarios, mas sao
+ * emitidos como variaveis CSS e consumidos pelos utilitarios de `globals.css`.
+ */
+@theme static {
+  --gradient-protection: linear-gradient(135deg, #e8492b 0%, #b33018 100%);
+
+  /* Shimmer do skeleton. Jamais tons claros — sobre preto viram flash. */
+  --skeleton-from: #1a1a1a;
+  --skeleton-to: #242424;
+
+  /* Sentimento do mercado. */
+  --gauge-arc-from: #a3e635;
+  --gauge-arc-to: #22c55e;
+  --gauge-marker-fill: #0b2e17;
+
+  --duration-arc: 1100ms;
+  --duration-card-enter: 400ms;
+  --duration-hover: 160ms;
+  --duration-period-swap: 250ms;
+
+  --blur-privacy: 7px;
+}

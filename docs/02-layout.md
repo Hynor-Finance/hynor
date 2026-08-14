@@ -1,0 +1,161 @@
+# 02 — Estrutura e navegação
+
+O produto abandona a sidebar tradicional. Toda a navegação principal vive numa dock
+flutuante, e a área de conteúdo é um bento grid inteiramente arrastável.
+
+## Header
+
+Faixa superior, altura ~88px, sem borda inferior — a separação vem do gap para o
+grid.
+
+**Esquerda.** O lockup da marca — monograma "M" com gráfico de barras ascendentes no
+vão inferior, ao lado de "Madsen Capital" quebrado em duas linhas — renderizado por
+`<Logo className="h-11 w-auto" />` (SVG inline, nunca imagem raster). Altura 44px,
+alinhada aos botões circulares da direita. Ver `07-marca.md`.
+
+**Centro-esquerda.** Saudação personalizada — "Olá, Pedro 👋" em 24px peso 600 —
+com linha secundária de contexto em 13px `--color-text-muted`: "Aqui está o resumo
+do seu mercado hoje."
+
+**Direita.** Nesta ordem:
+
+1. Botão pill escuro "Adicionar widget" — fundo `--color-surface`, borda 1px
+   `--color-border`, altura 44px, padding horizontal 20px. **O ícone `+` vem depois
+   do texto**, com 8px de gap.
+2. Três botões circulares de 44px, mesmo fundo e borda:
+   - **Recompensas** (ícone de presente);
+   - **Notificações** (sino) — exibe ponto vermelho de 6px no canto superior direito
+     quando há pendências, posicionado com `top: 10px; right: 10px`;
+   - **Busca** (lupa) — tooltip revela o atalho `⌘K`.
+3. **Ícone de olho** para alternar o modo privacidade — mesmo formato circular,
+   documentado em `05-estados-a11y.md`.
+
+Em telas abaixo de 1024px o botão "Adicionar widget" se contrai para apenas o ícone.
+
+## Dock flutuante
+
+Ancorada 24px acima do rodapé, centralizada horizontalmente, `position: fixed`,
+`z-index` acima de todo o conteúdo.
+
+Contêiner totalmente arredondado em `--color-surface-dock` a 95% de opacidade com
+`backdrop-filter: blur(20px)` e `--shadow-dock`.
+
+Medidas do mockup: **962 × 80px**, centralizada. O espaçamento é muito maior do que
+o tamanho do glifo sugere — o **pitch entre ícones é de ~126px**, com 40px de
+padding nas pontas. Implementado como sete slots de largura fixa, não como ícones
+com gap. Abaixo de `lg` o slot encolhe para 64px.
+
+Sete itens, nesta ordem:
+
+| # | Item | Ícone | Rota |
+| --- | --- | --- | --- |
+| 1 | Início | `Home` | `/` |
+| 2 | Carteira | `PieChart` | `/carteira` |
+| 3 | Histórico | `Clock` | `/historico` |
+| 4 | **Central** | `LayoutGrid` | abre o seletor de widgets |
+| 5 | Mercado | `Wallet` | `/mercado` |
+| 6 | Relatórios | `Zap` | `/relatorios` |
+| 7 | Perfil | `CircleUser` | `/perfil` |
+
+O item central é um círculo de **86px** com `--shadow-dock-fab` própria — maior que
+a altura da dock (80px), então transborda por cima dela. É esse transbordo que
+produz a leitura de elemento elevado; um círculo menor que a dock não a tem.
+
+**Estados.** Ícone inativo em `--color-text-muted`, ganha `--color-text` no hover.
+O item ativo fica branco e exibe uma **bolinha de 4px** logo abaixo do glifo,
+centralizada, em `--color-text`.
+
+**Responsivo.** Abaixo de 640px a dock reduz para cinco ícones, escondendo Histórico
+e Relatórios — que migram para o menu de Perfil.
+
+## Bento grid
+
+**Dez colunas** com spans **3 / 4 / 3**, gap uniforme de 16px, container
+`max-width: 1440px` centralizado com padding lateral de 24px.
+
+> **Correção da especificação original.** O texto inicial pedia doze colunas com
+> spans 4 / 5 / 3. Medido no mockup, as colunas são de 411 / 537 / 393 px num comp
+> de 1448 — ou seja 30,6% / 40,0% / 29,3%. Um span de 3/12 daria só 24% à coluna
+> direita, 5pp a menos, e o card de portfólio não comportaria "R$ 249.196,00" em
+> 34px ao lado da pill de rentabilidade na mesma linha. Entre os sistemas de
+> colunas inteiras, 3/4/3 de dez é o que mais se aproxima: rende 406 / 548 / 406,
+> dentro de 3,3% do mockup em todas as três. Doze colunas 4/5/3 erra 18% na
+> direita.
+
+Três faixas verticais, reproduzindo o mockup:
+
+```
+┌─────────────────┬──────────────────────┬──────────────┐
+│ col 1–4         │ col 5–9              │ col 10–12    │
+├─────────────────┼──────────────────────┼──────────────┤
+│ Sentimento      │ Performance          │ Portfólio    │
+│ do mercado      │ da carteira          │ (row-span 2) │
+├─────────────────┼──────────────────────┤              │
+│ Proteção        │ Atividade            │              │
+│ patrimonial     │ de negociação        ├──────────────┤
+├─────────────────┼──────────────────────┤ Últimas      │
+│ Ações rápidas   │ Destaques do mercado │ atividades   │
+└─────────────────┴──────────────────────┴──────────────┘
+```
+
+| Coluna | Largura | Widgets |
+| --- | --- | --- |
+| Esquerda | 3 de 10 | Sentimento do mercado, Proteja seu patrimônio, Ações rápidas |
+| Central | 4 de 10 | Performance da carteira, Atividade de negociação, Destaques do mercado |
+| Direita | 3 de 10 | Meu portfólio, Últimas atividades |
+
+**As colunas esquerda e central compartilham as mesmas três linhas** — 328 / 268 /
+219 px no mockup — e por isso seus cards alinham horizontalmente. **A coluna da
+direita não segue essas linhas**: divide a altura total (847px) entre portfólio e
+atividades numa razão própria, 526 : 299. Forçar um `row-span-2` no portfólio o
+deixaria com 613px em vez de 530 e espremeria as atividades — visivelmente errado.
+Por isso a coluna direita é um contêiner flex independente, dissolvido com
+`display: contents` abaixo de `lg` para que os dois cards fluam no grid.
+
+Uma armadilha ao distribuir essa razão: com `box-sizing: border-box`,
+`flex-basis: 0` ainda reserva padding + borda (50px por card), e só a sobra é
+repartida pelo `flex-grow`. Os valores de grow que produzem 526 : 299 são
+**191 : 100**, não 526 : 299.
+
+## Drag & drop
+
+Cada widget é arrastável via **dnd-kit**.
+
+**Sensores.**
+
+```ts
+useSensors(
+  useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+  useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+)
+```
+
+Os 8px de deslocamento no `PointerSensor` são obrigatórios: sem eles, cliques em
+botões dentro dos cards (fechar proteção, trocar período, célula do heatmap) são
+capturados como início de arraste.
+
+**Teclado.** Reordenação por setas, ativação e confirmação pela barra de espaço.
+
+**Anúncios.** `DndContext` recebe `accessibility.announcements` com mensagens em
+pt-BR para `onDragStart`, `onDragOver`, `onDragEnd` e `onDragCancel`, publicadas em
+região `aria-live="assertive"`. Exemplo: `"Sentimento do mercado movido para a
+posição 3 de 8."`
+
+**Persistência.** A ordem resultante vive em `stores/layout-store.ts` (Zustand +
+`persist` no `localStorage`, chave `madsen:layout:v1`). Na fase 2, sincroniza com a
+coluna `layout` em JSONB no banco — o store expõe uma única função de escrita para
+que isso seja um ponto de mudança.
+
+O estado é um array de ids na ordem, nunca coordenadas. Widget novo desconhecido no
+array persistido entra ao final; id ausente do catálogo é descartado na leitura.
+
+## Responsividade
+
+| Breakpoint | Comportamento |
+| --- | --- |
+| ≥ 1024px | Bento de 12 colunas, layout completo |
+| 640–1023px | Grid colapsa para **2 colunas**; portfólio perde a altura dupla e distribui a legenda em duas colunas; heatmap ganha rolagem horizontal; gauge reduz para 220px; "Adicionar widget" vira só ícone |
+| < 640px | **Coluna única**; dock reduz a 5 ícones; demais ajustes de 640–1023 permanecem |
+
+O heatmap nunca comprime as células — sempre rolagem horizontal, com as células
+mantendo 14px. Comprimir destrói a legibilidade da escala de intensidade.

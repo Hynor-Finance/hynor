@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "../styles/theme.css";
+
+/* ---------------------------------------------------------------------- base */
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+
+    /* A regra mais inviolavel do sistema. Sem tabular-nums, valores
+       monetarios em lista vertical dancam horizontalmente a cada
+       atualizacao de cotacao e a percepcao de precisao se desfaz.
+
+       Deliberadamente `font-variant-numeric` sozinho, sem duplicar em
+       `font-feature-settings: "tnum"`: a segunda forma tem precedencia
+       maior e nao pode ser revertida por nenhum descendente, o que torna
+       impossivel ate demonstrar o defeito que a regra evita. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Branco puro seria agressivo sobre preto. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* O produto nao tem modo claro. Impede que o UA pinte controles nativos
+     com paleta clara caso o SO esteja em light. */
+  ::selection {
+    background-color: var(--color-focus);
+    color: var(--color-text);
+  }
+}
+
+/* ----------------------------------------------------------------- privacidade */
+
+/**
+ * Blur, nao mascara de pontos: preserva integralmente o layout e evita
+ * reflow visivel na alternancia. Todo no que exibe valor monetario ou
+ * percentual de patrimonio precisa de `data-sensitive`.
+ */
+html[data-privacy="on"] [data-sensitive] {
+  filter: blur(var(--blur-privacy));
+  user-select: none;
+  pointer-events: none;
+}
+
+/* -------------------------------------------------------------------- utilitarios */
+
+@utility bg-protection {
+  background-image: var(--gradient-protection);
+}
+
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-from) 0%,
+    var(--skeleton-to) 50%,
+    var(--skeleton-from) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* --------------------------------------------------------------- movimento reduzido */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

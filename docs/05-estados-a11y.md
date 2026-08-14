@@ -1,0 +1,82 @@
+# 05 — Estados, privacidade e acessibilidade
+
+## Modo privacidade
+
+Global, controlado por Zustand com persistência, alternável pelo atalho
+`⌘ Shift H` ou pelo ícone de olho no cabeçalho.
+
+Quando ativo, um atributo no elemento raiz aplica o efeito:
+
+```css
+html[data-privacy="on"] [data-sensitive] {
+  filter: blur(7px);
+  user-select: none;
+  pointer-events: none;
+}
+```
+
+**Por que blur e não máscara de pontos.** O blur preserva integralmente o layout,
+evitando reflow visível na alternância. Substituir valores por `••••` muda a largura
+do texto e faz a tela inteira saltar — inaceitável num produto financeiro.
+
+Todo nó que exibe valor monetário ou percentual de patrimônio precisa de
+`data-sensitive` **no momento em que é escrito**. Retrofitar isso depois exige
+varrer a árvore inteira.
+
+## Estados de carregamento
+
+**Nunca use spinner genérico.** Cada widget declara seu próprio skeleton, com a
+mesma geometria do conteúdo final — o arco do gauge vira um arco cinza, a lista de
+destaques vira quatro linhas com bloco circular e duas barras.
+
+Shimmer percorre de `--skeleton-from` (`#1A1A1A`) para `--skeleton-to` (`#242424`).
+Jamais tons claros: sobre preto produzem um flash agressivo.
+
+## Estados vazios
+
+Estrutura fixa, em `components/ui/EmptyState.tsx`:
+
+- ícone circular sobre fundo `--color-surface-sunken`;
+- título em 14px `--color-text`;
+- descrição em 13px `--color-text-muted`;
+- ação sugerida (botão pill).
+
+## Estados de erro
+
+Mesma estrutura do vazio, com ícone de alerta em `--color-down` e botão de nova
+tentativa que chama `refetch()` do TanStack Query.
+
+## Acessibilidade
+
+**Cor nunca carrega informação sozinha.** Toda variação percentual vem acompanhada
+de seta direcional **e** sinal aritmético: `↑ +1,25%`, `↓ −0,35%`. Um daltônico
+protanope não distingue `#22C55E` de `#F04438`.
+
+**Gauge.** `role="img"` com rótulo descritivo completo, incluindo o número e a frase
+interpretativa.
+
+**Heatmap.** Cada célula é `<button>` com `aria-label` contendo data e número de
+operações. O modal de expansão oferece **alternativa tabular** — `<table>` real com
+`<caption>` e cabeçalhos, não uma reimplementação visual do grid.
+
+**Foco visível.** Contorno de 2px em `--color-focus` com deslocamento:
+
+```css
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+```
+
+Branco puro seria agressivo sobre preto. `--color-focus` (`#3A3A3A`) é suficiente
+contra as superfícies do produto.
+
+**Drag & drop.** Reordenação por teclado obrigatória, com anúncios em `aria-live`
+(ver `02-layout.md`).
+
+**Movimento.** Todas as animações de desenho de arco e entrada de card ficam
+condicionadas à ausência de `prefers-reduced-motion: reduce`.
+
+**Contraste.** Alvo AA em todo texto que carrega informação. `--color-text-faint`
+é a única exceção deliberada, restrita aos três usos listados em
+`01-design-tokens.md`.

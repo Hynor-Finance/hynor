@@ -1,0 +1,211 @@
+# 03 — Widgets
+
+Oito widgets. Cada seção lista as medidas exatas; onde não houver medida, siga o
+mockup em `reference/mockup.png`.
+
+---
+
+## 1. Sentimento do mercado
+
+O elemento mais autoral do produto. SVG puro — nenhuma biblioteca de gráfico
+entrega o halo gaussiano nem o marcador de ponta.
+
+**Arco.** Semicírculo de 180°, espessura de traço **16px**, `stroke-linecap: round`.
+
+**Trilha de fundo.** `--color-border`, tracejada com `stroke-dasharray: 2 7` — 2px
+de traço, 7px de espaço. Cria uma textura pontilhada sutil, não um traço contínuo
+esmaecido.
+
+**Arco ativo.** Gradiente que sai de verde-limão e converge para verde vibrante
+(`#A3E635` → `#22C55E`), atravessado por `<feGaussianBlur stdDeviation="9">` em uma
+camada duplicada por trás do traço nítido — é isso que produz o halo luminoso.
+A camada nítida vai por cima, sem filtro.
+
+**Marcador de ponta.** Círculo de raio **11px**, preenchido em verde escuríssimo
+(`#0B2E17`), contornado em **3px** de `--color-up`. Posicionado por trigonometria
+sobre o ângulo final do arco.
+
+**Animação.** `stroke-dashoffset` do valor total até o valor final, duração
+**1100ms**, easing `cubic-bezier(0.16, 1, 0.3, 1)`. Sob `prefers-reduced-motion`,
+renderiza direto no estado final.
+
+**Número central.** 48px peso **300** — deliberadamente leve, para contrastar com a
+robustez do arco. O símbolo `%` aparece ao lado em 22px, **alinhado ao topo** do
+número (`align-items: flex-start`), não ao baseline.
+
+**Frase interpretativa.** Curta, ancorada no canto **inferior direito** da área do
+card, 13px `--color-text-muted`, `max-width: 170px`, duas linhas. Ex.: "Mercado
+caminhando para alta no curto prazo."
+
+**Acessibilidade.** `role="img"` com `aria-label` completo:
+`"Sentimento do mercado: 68 por cento. Mercado caminhando para alta no curto prazo."`
+
+---
+
+## 2. Performance da carteira
+
+Linha branca de **1,5px**, sem preenchimento de área, sem grid, sem eixo Y —
+apenas o traço e as datas no eixo X.
+
+**Densidade.** Intencionalmente alta: ~**120 amostras** para o recorte de 1M. O
+ruído natural da série deve aparecer como textura visual, não como curva suavizada.
+Por isso `type="linear"` no Recharts — **nunca** `monotone`.
+
+**Seletor de período.** Pills `1D · 7D · 1M · 1Y · Tudo` num trilho afundado
+`--color-surface-sunken`, posicionado no topo do card à direita do título. O item
+ativo **inverte completamente**: fundo branco, texto preto.
+
+**Tooltip (hover).**
+
+- Pill branca com texto preto e `--shadow-tooltip`, surgindo no **topo** do gráfico
+  (posição fixa vertical, não seguindo o ponto), exibindo o valor formatado;
+- linha vertical **tracejada** em `--color-focus` descendo do ponto até o eixo;
+- ponto circular branco sobre a linha na posição do cursor;
+- o rótulo de data correspondente muda de `--color-text-faint` para
+  `--color-text` — foco progressivo ao longo da varredura horizontal.
+
+**Eixo X.** 7 rótulos em `--color-text-faint`, formato `dd MMM` abreviado pt-BR
+("12 Abr", "19 Abr"…).
+
+---
+
+## 3. Proteja seu patrimônio
+
+Rompe o padrão cromático. Fundo `--gradient-protection`, sem borda.
+
+**Badge.** Pill translúcida em `rgba(0,0,0,0.28)` com `backdrop-filter: blur(8px)`,
+exibindo o status precedido por ícone de escudo: "Proteção: Ativa".
+
+**Título.** 26px peso 600, branco puro, quebrado **manualmente** em duas linhas
+("Proteja seu" / "patrimônio") para preservar a silhueta do mockup — não confie na
+quebra automática.
+
+**Parágrafo.** Branco a 82% de opacidade, 14px: "Ative a proteção da sua conta com
+criptografia de nível institucional."
+
+**CTA.** Pill de fundo branco puro com texto quase preto (`#0A0A0A`) e ícone de
+seta à direita: "Ativar proteção".
+
+**Objeto.** Render tridimensional de cadeado metálico, iluminado por fonte superior,
+**sangrando 12% para fora** dos limites do card à direita, com `--shadow-object`
+que o ancora visualmente. Requer `overflow: visible` no card e `z-index` controlado
+para não cobrir o card vizinho.
+
+**Dispensável.** Botão de fechar (`X`) no canto superior direito e menu de
+reticências para opções secundárias. Ao fechar, o widget sai do layout e o id é
+gravado como dispensado no `layout-store`.
+
+---
+
+## 4. Atividade de negociação
+
+Heatmap de **7 linhas × 30 colunas** = 210 células, materializando sete meses de
+operações.
+
+**Célula.** 14×14px, `--radius-cell` (3px), gap de **4px**. Cada uma é um `<button>`
+real — não `<div>` — com rótulo acessível: `"12 de março de 2026, 4 operações"`.
+
+**Cor.** Escala de 7 níveis de `01-design-tokens.md`.
+
+**Distribuição.** Enviesada para baixo por `Math.pow(Math.random(), 2.1)`, o que
+reproduz o comportamento real de um investidor: muitos dias vazios, poucos dias
+intensos. Uma distribuição uniforme produz um retângulo visualmente morto.
+
+**Hover.** `scale(1.25)` e anel branco translúcido (`box-shadow: 0 0 0 2px
+rgba(255,255,255,0.25)`), 160ms.
+
+**Meses.** Abaixo do grid, abreviações distribuídas em 11px `--color-text-faint`:
+Nov, Dez, Jan, Fev, Mar, Abr, Mai.
+
+**Expandir.** Ícone no cabeçalho abre modal com detalhamento diário e **alternativa
+em tabela** para leitores de tela — a tabela não é opcional, é o caminho de acesso
+ao dado para quem não enxerga o grid.
+
+---
+
+## 5. Ações rápidas
+
+Linha de **4 tiles** de proporção quadrada, `--radius-tile` (20px).
+
+**Tile.** Fundo na cor da própria categoria a **10%** de opacidade, borda 1px na
+mesma cor a **18%**, ícone de **26px** centralizado na cor plena.
+
+**Rótulo.** 13px branco, **fora** do tile, centralizado abaixo, com 10px de gap.
+
+**Hover.** Todo o conjunto (tile + rótulo) escala **1.04**.
+
+| Ação | Cor | Ícone |
+| --- | --- | --- |
+| Investir | `--color-asset-stocks` | `CirclePlus` |
+| Transferir | `--color-asset-etf` | `ArrowLeftRight` |
+| Relatórios | `--color-asset-fixed` | `FileText` |
+| Análises | `--color-asset-reit` | `BarChart3` |
+
+---
+
+## 6. Destaques do mercado
+
+Lista de **4 linhas** separadas por divisores de 1px `--color-border` — **sem borda
+na primeira linha**.
+
+Cada linha, da esquerda para a direita:
+
+1. avatar circular de **32px** (bandeira ou logo do ativo);
+2. símbolo em 14px peso 500;
+3. valor alinhado à direita numa **coluna fixa de 110px**;
+4. pill de variação numa **coluna de 84px**, com seta direcional e sinal.
+
+Link "Ver todos" no cabeçalho conduz a `/mercado`.
+
+Dados de referência: IBOV `126.102 pts +1,25%`, DÓLAR `R$ 5,12 −0,35%`,
+IFIX `3.267 pts +0,78%`, S&P 500 `5.221 pts +0,91%`.
+
+---
+
+## 7. Meu portfólio
+
+Protagonista da coluna direita e o único widget que ocupa **duas fileiras**.
+
+Ordem vertical dos elementos:
+
+1. **Cabeçalho** — título "Meu portfólio" e botão pill "+ Depositar" à direita.
+2. **Valor total** — 34px peso 600, com a pill de rentabilidade (`↑ 17,85%`)
+   alinhada ao **topo** à direita, não ao centro.
+3. **Rótulo de contexto** — 12px `--color-text-muted`: "Rentabilidade no mês".
+4. **Sparkline** — linha branca, altura **70px**, sem eixos, com um ponto circular
+   marcando a posição atual.
+5. **Barra de alocação** — altura **6px**, segmentos proporcionais **totalmente
+   arredondados** e separados por gap de **3px**. A barra segmentada lê muito mais
+   limpo que uma contínua; não a substitua por um stack sem gap.
+6. **Legenda vertical** — uma linha por classe:
+   - bolinha de **8px** na cor da classe;
+   - nome em 14px peso 500;
+   - percentual em 12px `--color-text-muted` logo **abaixo** do nome;
+   - valor monetário alinhado à direita.
+7. **Botão de largura total** em `--color-surface-sunken`: "Ver todos os ativos"
+   com chevron à direita.
+
+Dados de referência: total `R$ 249.196,00`; Ações Brasil 30% `R$ 74.758,80`;
+ETFs Internacionais 15% `R$ 37.389,60`; FIIs 25% `R$ 62.299,00`; Renda Fixa 25%
+`R$ 62.299,00`; Cripto 5% `R$ 12.449,60`.
+
+---
+
+## 8. Últimas atividades
+
+Lista de operações recentes.
+
+**Avatar.** Quadrado de **38px**, `--radius-avatar` (12px), contendo o logo real do
+ativo — não inicial em círculo colorido.
+
+**Direita.** Valor com **sinal explícito** em `--color-up` ou `--color-down`, e
+abaixo dele o timestamp relativo em pt-BR.
+
+**Timestamps.** `"Hoje, 10:35"`, `"Ontem, 14:22"`, `"23 mai, 16:45"` — sempre
+convertidos de UTC para o fuso do usuário **na camada de apresentação**, nunca no
+armazenamento. Implementar em `lib/format.ts` como `formatRelativeDateTime`.
+
+Link "Ver todas" no cabeçalho.
+
+Dados de referência: MXRF11 `+R$ 1.250,00`; ITUB4 `−R$ 980,00`;
+Compra BTC `−R$ 500,00`; XPML11 `+R$ 320,00`.
