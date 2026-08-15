@@ -83,7 +83,7 @@ export function Dock() {
       */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-26 backdrop-blur-md [mask-image:linear-gradient(to_top,black_55%,transparent_100%)]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-26 backdrop-blur-xs [mask-image:linear-gradient(to_top,black_25%,transparent_100%)]"
       />
 
       <nav
