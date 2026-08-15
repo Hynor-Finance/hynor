@@ -86,6 +86,27 @@ export type Position = {
   avatar: string;
 };
 
+/**
+ * Uma classe de ativo consolidada.
+ *
+ * Estruturalmente compatível com `AllocationSlice` — tem `assetClass`, `label`,
+ * `share` e `value` —, então serve direto à barra e ao donut de alocação sem
+ * precisar de uma segunda lista no payload.
+ */
+export type WalletClassGroup = {
+  assetClass: AssetClass;
+  label: string;
+  /** Quantas posições a classe reúne. */
+  count: number;
+  value: Decimal;
+  cost: Decimal;
+  profit: Decimal;
+  /** Rentabilidade da classe, em pontos percentuais. Assinado. */
+  profitPercent: number;
+  /** Participação na carteira, em pontos percentuais. */
+  share: number;
+};
+
 export type Wallet = {
   /** Soma das posições. Não inclui o caixa. */
   totalValue: Decimal;
@@ -96,8 +117,8 @@ export type Wallet = {
   /** Saldo parado, fora das posições. */
   cash: Decimal;
   positions: Position[];
-  /** Mesma quebra por classe do card de portfólio, já ordenada por valor. */
-  allocation: AllocationSlice[];
+  /** Mesma quebra por classe do card de portfólio, na ordem de `ASSET_CLASSES`. */
+  groups: WalletClassGroup[];
 };
 
 // -------------------------------------------------------- proteção patrimonial

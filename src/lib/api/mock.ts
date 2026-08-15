@@ -319,19 +319,23 @@ export function mockWallet(): Wallet {
   }));
 
   /** Agrega por classe preservando a ordem de `ASSET_CLASSES`. */
-  const allocation = (Object.keys(CLASS_LABEL) as AssetClass[]).flatMap((assetClass) => {
-    const cents = priced
-      .filter((item) => item.seed.assetClass === assetClass)
-      .reduce((sum, item) => sum + item.valueCents, 0);
+  const groups = (Object.keys(CLASS_LABEL) as AssetClass[]).flatMap((assetClass) => {
+    const members = priced.filter((item) => item.seed.assetClass === assetClass);
+    if (members.length === 0) return [];
 
-    if (cents === 0) return [];
+    const valueCents = members.reduce((sum, item) => sum + item.valueCents, 0);
+    const costCents = members.reduce((sum, item) => sum + item.costCents, 0);
 
     return [
       {
         assetClass,
         label: CLASS_LABEL[assetClass],
-        share: round2((cents / totalCents) * 100),
-        value: centsToDecimal(cents),
+        count: members.length,
+        value: centsToDecimal(valueCents),
+        cost: centsToDecimal(costCents),
+        profit: centsToDecimal(valueCents - costCents),
+        profitPercent: round2(((valueCents - costCents) / costCents) * 100),
+        share: round2((valueCents / totalCents) * 100),
       },
     ];
   });
@@ -343,7 +347,7 @@ export function mockWallet(): Wallet {
     profitPercent: round2(((totalCents - investedCents) / investedCents) * 100),
     cash: centsToDecimal(431_275),
     positions,
-    allocation,
+    groups,
   };
 }
 

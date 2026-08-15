@@ -273,6 +273,25 @@ describe("mockWallet", () => {
     assert.ok(Math.abs(soma - 100) <= 0.04, `soma das participações: ${soma}`);
   });
 
+  it("cada grupo soma as posições da própria classe", () => {
+    const wallet = mockWallet();
+
+    for (const group of wallet.groups) {
+      const membros = wallet.positions.filter((p) => p.assetClass === group.assetClass);
+
+      assert.equal(group.count, membros.length);
+      assert.equal(
+        membros.reduce((total, p) => total + cents(p.value), 0),
+        cents(group.value),
+      );
+      assert.equal(
+        membros.reduce((total, p) => total + cents(p.cost), 0),
+        cents(group.cost),
+      );
+      assert.equal(cents(group.profit), cents(group.value) - cents(group.cost));
+    }
+  });
+
   it("a quebra por classe reproduz a do card de portfólio", () => {
     const wallet = mockWallet();
     const portfolio = mockPortfolio();
@@ -282,7 +301,7 @@ describe("mockWallet", () => {
     assert.equal(cents(wallet.totalValue), cents(portfolio.totalValue));
 
     for (const slice of portfolio.allocation) {
-      const espelho = wallet.allocation.find((s) => s.assetClass === slice.assetClass);
+      const espelho = wallet.groups.find((s) => s.assetClass === slice.assetClass);
       assert.ok(espelho, `classe ausente na carteira: ${slice.assetClass}`);
       assert.equal(cents(espelho.value), cents(slice.value));
     }
@@ -290,7 +309,7 @@ describe("mockWallet", () => {
 
   it("toda posição pertence a uma classe presente na alocação", () => {
     const wallet = mockWallet();
-    const classes = new Set(wallet.allocation.map((slice) => slice.assetClass));
+    const classes = new Set(wallet.groups.map((group) => group.assetClass));
 
     for (const position of wallet.positions) {
       assert.ok(classes.has(position.assetClass), position.symbol);
@@ -305,7 +324,7 @@ describe("mockWallet", () => {
       wallet.profit,
       wallet.cash,
       ...wallet.positions.flatMap((p) => [p.value, p.cost, p.profit, p.averagePrice, p.lastPrice]),
-      ...wallet.allocation.map((s) => s.value),
+      ...wallet.groups.flatMap((g) => [g.value, g.cost, g.profit]),
     ];
 
     for (const valor of monetarios) {
