@@ -16,6 +16,9 @@
  */
 export type MoneyInput = number | string;
 
+/** Mesmo `Decimal` de `types/domain`, repetido para nao acoplar formatacao a dominio. */
+type Decimal = string;
+
 export type Trend = "up" | "down" | "flat";
 
 /**
@@ -77,6 +80,30 @@ const currencyFormatter = new Intl.NumberFormat(LOCALE, {
  */
 export function toCents(value: MoneyInput): number {
   return Math.round(toNumber(value) * 100);
+}
+
+/**
+ * O caminho inverso: texto digitado -> `Decimal`.
+ *
+ * `"1.234,56"` -> `"1234.56"` · `"32,15"` -> `"32.15"` · `"1.5"` -> `"1.5"`
+ *
+ * Ponto é ambíguo em pt-BR — separador de milhar em "1.500" e decimal em
+ * "1.5". A regra: com vírgula presente, todo ponto é milhar; sem vírgula, só
+ * é milhar se o texto inteiro tiver a forma de agrupamento. Devolve `null`
+ * para o que não for número, em vez de `NaN` — quem chama precisa distinguir
+ * "campo vazio" de "zero".
+ */
+export function parseAmount(text: string): Decimal | null {
+  const trimmed = text.replace(/\s/g, "");
+  if (trimmed === "") return null;
+
+  const normalized = trimmed.includes(",")
+    ? trimmed.replace(/\./g, "").replace(",", ".")
+    : /^\d{1,3}(\.\d{3})+$/.test(trimmed)
+      ? trimmed.replace(/\./g, "")
+      : trimmed;
+
+  return /^\d+(\.\d+)?$/.test(normalized) ? normalized : null;
 }
 
 /** `249196` -> `"R$ 249.196,00"` */

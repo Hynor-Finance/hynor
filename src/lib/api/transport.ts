@@ -19,6 +19,8 @@
 
 import { ApiError, problem, type Envelope } from "@/lib/api/envelope";
 import {
+  mockAddWalletEntry,
+  mockAssetCatalog,
   mockAssetProtection,
   mockMarketHighlights,
   mockMarketSentiment,
@@ -27,8 +29,9 @@ import {
   mockRecentActivity,
   mockTradingActivity,
   mockWallet,
+  mockWalletEntries,
 } from "@/lib/api/mock";
-import { PERFORMANCE_RANGES, type PerformanceRange } from "@/types/domain";
+import { PERFORMANCE_RANGES, type NewWalletEntry, type PerformanceRange } from "@/types/domain";
 
 /**
  * Latência artificial. Sem ela os skeletons nunca aparecem em
@@ -46,6 +49,8 @@ const HANDLERS: Record<string, Handler> = {
   "/market/highlights": () => mockMarketHighlights(),
   "/trading-activity": () => mockTradingActivity(),
   "/wallet": () => mockWallet(),
+  "/wallet/catalog": () => mockAssetCatalog(),
+  "/wallet/entries": () => mockWalletEntries(),
 
   "/performance": (params) => {
     const range = params.get("range") ?? "1m";
@@ -74,6 +79,41 @@ function isPerformanceRange(value: string): value is PerformanceRange {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Handlers de escrita.
+ *
+ * Separados dos de leitura pelo mesmo motivo que `POST` nao e `GET`: um muda
+ * estado. Na fase 2 esta tabela some junto com a de cima, e `send` vira um
+ * `fetch` com `method: "POST"`.
+ */
+const MUTATIONS: Record<string, (body: unknown) => unknown> = {
+  "/wallet/entries": (body) => mockAddWalletEntry(body as NewWalletEntry),
+};
+
+export async function send<T>(path: string, body: unknown): Promise<T> {
+  await sleep(MIN_LATENCY_MS + Math.random() * (MAX_LATENCY_MS - MIN_LATENCY_MS));
+
+  const url = new URL(path, "https://mock.madsencapital.local");
+  const handler = MUTATIONS[url.pathname];
+
+  if (!handler) {
+    throw new ApiError(
+      problem(404, "Recurso não encontrado", `Nenhum handler de escrita para ${url.pathname}.`, url.pathname),
+    );
+  }
+
+  const envelope: Envelope<T> = {
+    data: handler(body) as T,
+    meta: {
+      requestId: crypto.randomUUID(),
+      generatedAt: new Date().toISOString(),
+      source: "mock",
+    },
+  };
+
+  return envelope.data;
 }
 
 export async function request<T>(path: string): Promise<T> {

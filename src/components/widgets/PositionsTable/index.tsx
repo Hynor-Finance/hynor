@@ -8,6 +8,10 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/StatusState";
 import { Variation } from "@/components/ui/Variation";
 import { Widget, WidgetLink } from "@/components/ui/Widget";
+import {
+  AddEntryModal,
+  type EntryPreset,
+} from "@/components/widgets/PositionsTable/AddEntryModal";
 import { AssetsTable } from "@/components/widgets/PositionsTable/AssetsTable";
 import { ShareVsTarget } from "@/components/widgets/PositionsTable/ShareVsTarget";
 import { useWallet } from "@/hooks/queries";
@@ -74,6 +78,13 @@ export function PositionsTable({ className }: { className?: string }) {
 
   /** Todos fechados na abertura: a lista abre como a composicao da carteira. */
   const [open, setOpen] = useState<ReadonlySet<AssetClass>>(new Set());
+
+  /**
+   * Um modal para o widget inteiro, nao um por linha: sao oito posicoes, e
+   * cada `<dialog>` fechado ainda e um no na arvore. O ativo escolhido vira
+   * `preset`, que o formulario reaplica a cada abertura.
+   */
+  const [preset, setPreset] = useState<EntryPreset | null>(null);
 
   function toggle(assetClass: AssetClass) {
     setOpen((current) => {
@@ -202,12 +213,23 @@ export function PositionsTable({ className }: { className?: string }) {
                         total={wallet.totalValue}
                         target={group.target}
                         label={group.label}
+                        onAddEntry={(position) =>
+                          setPreset({ assetClass: position.assetClass, symbol: position.symbol })
+                        }
                       />
                     )}
                   </li>
                 );
               },
             )}
+
+            <AddEntryModal
+              /* Remonta a cada ativo escolhido — ver a nota no componente. */
+              key={preset ? `${preset.assetClass}:${preset.symbol}` : "vazio"}
+              open={preset !== null}
+              onClose={() => setPreset(null)}
+              preset={preset ?? undefined}
+            />
           </ul>
         )
       }

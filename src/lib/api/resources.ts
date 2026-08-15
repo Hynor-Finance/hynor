@@ -5,9 +5,10 @@
  * muda e o `request` em `transport.ts`.
  */
 
-import { request } from "@/lib/api/transport";
+import { request, send } from "@/lib/api/transport";
 import type {
   ActivityEntry,
+  AssetOption,
   AssetProtection,
   MarketHighlight,
   MarketSentiment,
@@ -15,7 +16,9 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  NewWalletEntry,
   Wallet,
+  WalletEntry,
 } from "@/types/domain";
 
 export function fetchMarketSentiment(): Promise<MarketSentiment> {
@@ -32,6 +35,14 @@ export function fetchPortfolio(): Promise<Portfolio> {
 
 export function fetchWallet(): Promise<Wallet> {
   return request<Wallet>("/wallet");
+}
+
+export function fetchAssetCatalog(): Promise<AssetOption[]> {
+  return request<AssetOption[]>("/wallet/catalog");
+}
+
+export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
+  return send<WalletEntry>("/wallet/entries", entry);
 }
 
 export function fetchAssetProtection(): Promise<AssetProtection> {

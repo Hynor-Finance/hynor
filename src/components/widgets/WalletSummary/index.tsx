@@ -1,8 +1,10 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useState } from "react";
 
 import { Card } from "@/components/ui/Card";
+import { AddEntryModal } from "@/components/widgets/PositionsTable/AddEntryModal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/StatusState";
 import { SignedCurrency, Variation } from "@/components/ui/Variation";
@@ -38,6 +40,8 @@ function SummarySkeleton() {
  */
 export function WalletSummary({ className }: { className?: string }) {
   const query = useWallet();
+  /** Sem preset: aqui o lançamento começa em branco, escolhendo classe e ativo. */
+  const [adding, setAdding] = useState(false);
 
   return (
     <Card className={cn("flex flex-col", className)}>
@@ -89,11 +93,14 @@ export function WalletSummary({ className }: { className?: string }) {
 
           <button
             type="button"
+            onClick={() => setAdding(true)}
             className="text-13 border-border bg-surface-sunken hover:border-focus mt-5 flex h-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors"
           >
             <Plus size={16} strokeWidth={2} aria-hidden />
             Adicionar lançamento
           </button>
+
+          <AddEntryModal open={adding} onClose={() => setAdding(false)} />
         </>
       )}
     </Card>

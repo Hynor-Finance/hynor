@@ -7,9 +7,17 @@
  * que permite trocar o transporte na fase 2 sem tocar em nenhum widget.
  */
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
 import {
+  addWalletEntry,
+  fetchAssetCatalog,
   fetchAssetProtection,
   fetchMarketHighlights,
   fetchMarketSentiment,
@@ -22,6 +30,7 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import type {
   ActivityEntry,
+  AssetOption,
   AssetProtection,
   MarketHighlight,
   MarketSentiment,
@@ -29,7 +38,9 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  NewWalletEntry,
   Wallet,
+  WalletEntry,
 } from "@/types/domain";
 
 export function useMarketSentiment(): UseQueryResult<MarketSentiment> {
@@ -62,6 +73,31 @@ export function useWallet(): UseQueryResult<Wallet> {
   return useQuery({
     queryKey: queryKeys.wallet,
     queryFn: fetchWallet,
+  });
+}
+
+/** Catálogo de ativos lançáveis. Muda de mês em mês, não de minuto em minuto. */
+export function useAssetCatalog(): UseQueryResult<AssetOption[]> {
+  return useQuery({
+    queryKey: queryKeys.assetCatalog,
+    queryFn: fetchAssetCatalog,
+    staleTime: 60 * 60_000,
+  });
+}
+
+/**
+ * Registra um lançamento e invalida a carteira.
+ *
+ * A carteira **não é atualizada à mão** com o resultado: quantidade, preço
+ * médio e participação são recalculados na origem a partir de todos os
+ * lançamentos, e reproduzir essa conta no cliente seria manter duas verdades.
+ */
+export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWalletEntry> {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: addWalletEntry,
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.wallet }),
   });
 }
 

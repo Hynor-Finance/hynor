@@ -138,6 +138,41 @@ export type WalletClassGroup = {
   share: number;
 };
 
+/** Ativo que pode receber lançamento — o que existe para escolher no formulário. */
+export type AssetOption = {
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  /** Cotação atual, usada como sugestão de preço no lançamento. */
+  lastPrice: Decimal;
+  avatar: string;
+};
+
+export const ENTRY_TYPES = ["buy", "sell"] as const;
+export type EntryType = (typeof ENTRY_TYPES)[number];
+
+/**
+ * Um lançamento: compra ou venda registrada pelo usuário.
+ *
+ * Não é uma ordem — nada é executado. É o registro do que já aconteceu na
+ * corretora, e é dele que saem quantidade e preço médio de cada posição.
+ */
+export type WalletEntry = {
+  id: string;
+  type: EntryType;
+  symbol: string;
+  assetClass: AssetClass;
+  /** Data da transação, `AAAA-MM-DD`. Sem hora: a bolsa não fecha em fusos. */
+  date: string;
+  quantity: Decimal;
+  /** Preço unitário praticado. */
+  price: Decimal;
+  /** Corretagem, emolumentos e afins. Entra no custo da posição. */
+  fees: Decimal;
+};
+
+export type NewWalletEntry = Omit<WalletEntry, "id">;
+
 export type Wallet = {
   /** Soma das posições. Não inclui o caixa. */
   totalValue: Decimal;

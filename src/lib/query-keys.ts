@@ -21,6 +21,7 @@ export const queryKeys = {
   },
 
   wallet: ["wallet"] as const,
+  assetCatalog: ["wallet", "catalog"] as const,
 
   protection: ["protection"] as const,
 

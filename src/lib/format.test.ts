@@ -12,6 +12,7 @@ import {
   formatQuantity,
   formatRelativeDateTime,
   formatShare,
+  parseAmount,
   formatSignedCurrency,
   formatSignedPercent,
   trendOf,
@@ -224,5 +225,34 @@ describe("formatAxisDate e formatMonthAbbr", () => {
 describe("describeDate", () => {
   it("escreve a data por extenso para o rótulo do heatmap", () => {
     assert.equal(describeDate("2026-03-12T15:00:00Z", { timeZone: SP }), "12 de março de 2026");
+  });
+});
+
+describe("parseAmount", () => {
+  it("aceita o formato que o brasileiro digita", () => {
+    assert.equal(parseAmount("32,15"), "32.15");
+    assert.equal(parseAmount("1.234,56"), "1234.56");
+    assert.equal(parseAmount("1.500"), "1500");
+    assert.equal(parseAmount("249.196,00"), "249196.00");
+  });
+
+  it("aceita ponto decimal quando não há agrupamento", () => {
+    // "1.5" não tem forma de milhar: o ponto só pode ser decimal.
+    assert.equal(parseAmount("1.5"), "1.5");
+    assert.equal(parseAmount("0.02"), "0.02");
+    assert.equal(parseAmount("0,00000001"), "0.00000001");
+  });
+
+  it("ignora espaços", () => {
+    assert.equal(parseAmount(" 32,15 "), "32.15");
+  });
+
+  it("devolve null para o que não é número", () => {
+    // `null` e não `NaN`: quem chama precisa separar vazio de zero.
+    assert.equal(parseAmount(""), null);
+    assert.equal(parseAmount("abc"), null);
+    assert.equal(parseAmount("R$ 32,15"), null);
+    assert.equal(parseAmount("-5"), null);
+    assert.equal(parseAmount("1,2,3"), null);
   });
 });

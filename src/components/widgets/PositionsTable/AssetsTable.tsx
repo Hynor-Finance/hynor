@@ -4,6 +4,10 @@ import { CircleCheck, CircleX } from "lucide-react";
 
 import { Avatar } from "@/components/ui/Avatar";
 import { Variation } from "@/components/ui/Variation";
+import {
+  AssetOptionsMenu,
+  assetMenuItems,
+} from "@/components/widgets/PositionsTable/AssetOptionsMenu";
 import { RebalanceHint } from "@/components/widgets/PositionsTable/RebalanceHint";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatQuantity, formatShare } from "@/lib/format";
@@ -54,6 +58,7 @@ export function AssetsTable({
   total,
   target,
   label,
+  onAddEntry,
 }: {
   positions: Position[];
   /** Patrimônio total da carteira — base do rebalanceamento. */
@@ -61,6 +66,8 @@ export function AssetsTable({
   /** Meta da classe, em pontos percentuais. */
   target: number | null;
   label: string;
+  /** Abre o lançamento já configurado para o ativo da linha. */
+  onAddEntry: (position: Position) => void;
 }) {
   /**
    * A meta é da classe, dividida por igual entre as posições: sete ações com
@@ -71,7 +78,7 @@ export function AssetsTable({
 
   return (
     <div className="border-border -mx-1 overflow-x-auto border-t px-1">
-      <table className="w-full min-w-[900px] border-collapse text-left">
+      <table className="w-full min-w-[960px] border-collapse text-left">
         <caption className="sr-only">Ativos em {label}</caption>
 
         <thead>
@@ -105,6 +112,9 @@ export function AssetsTable({
             </th>
             <th scope="col" className={HEAD}>
               Comprar?
+            </th>
+            <th scope="col" className={cn(HEAD, "pr-1 text-right")}>
+              <span className="sr-only">Opções</span>
             </th>
           </tr>
         </thead>
@@ -151,6 +161,12 @@ export function AssetsTable({
                 ) : (
                   <BuyBadge shouldBuy={position.share < perPosition} />
                 )}
+              </td>
+              <td className="py-3 pr-1 pl-4 text-right">
+                <AssetOptionsMenu
+                  label={position.symbol}
+                  items={assetMenuItems(() => onAddEntry(position))}
+                />
               </td>
             </tr>
           ))}

@@ -11,6 +11,7 @@
 
 import type {
   ActivityEntry,
+  AssetOption,
   AssetClass,
   AssetProtection,
   Decimal,
@@ -20,8 +21,10 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  NewWalletEntry,
   TradingDay,
   Wallet,
+  WalletEntry,
 } from "@/types/domain";
 
 // -------------------------------------------------------------------- aleatorio
@@ -287,6 +290,10 @@ const POSITION_SEEDS: PositionSeed[] = [
  * porque este modulo e importado direto pelo runner de teste do Node: um
  * import de valor pelo alias `@/` nao resolve fora do bundler, enquanto o
  * import de tipo desaparece na remocao de tipos.
+ *
+ * Precisa cobrir **todas** as classes, nao so as que a carteira inicial tem:
+ * um lancamento pode criar a primeira posicao de qualquer uma delas, e sem o
+ * rotulo aqui a classe nova ficaria fora dos subtotais.
  */
 const CLASS_LABEL = {
   stocks: "Ações Brasil",
@@ -294,20 +301,175 @@ const CLASS_LABEL = {
   reit: "FIIs",
   fixed: "Renda Fixa",
   crypto: "Cripto",
-} as const satisfies Partial<Record<AssetClass, string>>;
+  bdr: "BDRs",
+  "stocks-us": "Stocks",
+  "reits-us": "REITs",
+  funds: "Fundos de Investimentos",
+  treasury: "Tesouro Direto",
+  other: "Outros",
+} as const satisfies Record<AssetClass, string>;
 
 /** Centavos -> `"1234.56"`. Divisão só aqui, na borda da serialização. */
 function centsToDecimal(cents: number): Decimal {
   return (cents / 100).toFixed(2);
 }
 
+/**
+ * Ativos que existem para lançar, além dos que já estão em carteira.
+ *
+ * Sem eles o formulário só deixaria registrar compra do que já se tem, que é
+ * o oposto do caso mais comum. Preço médio e fechamento anterior valem o
+ * mesmo do último preço: um ativo que ainda não está na carteira não tem
+ * histórico nesta base.
+ */
+const CATALOG_EXTRAS: PositionSeed[] = [
+  { id: "cat-bbas3", symbol: "BBAS3", name: "Banco do Brasil ON", assetClass: "stocks", quantity: 0, averagePriceCents: 2789, lastPriceCents: 2789, previousCloseCents: 2762, avatar: "🏦" },
+  { id: "cat-wege3", symbol: "WEGE3", name: "WEG ON", assetClass: "stocks", quantity: 0, averagePriceCents: 5312, lastPriceCents: 5312, previousCloseCents: 5348, avatar: "⚙️" },
+  { id: "cat-bova11", symbol: "BOVA11", name: "iShares Ibovespa", assetClass: "etf", quantity: 0, averagePriceCents: 12890, lastPriceCents: 12890, previousCloseCents: 12834, avatar: "📈" },
+  { id: "cat-hglg11", symbol: "HGLG11", name: "CSHG Logística FII", assetClass: "reit", quantity: 0, averagePriceCents: 16240, lastPriceCents: 16240, previousCloseCents: 16198, avatar: "🏭" },
+  { id: "cat-ipca35", symbol: "IPCA+ 2035", name: "Tesouro IPCA+ 2035", assetClass: "fixed", quantity: 0, averagePriceCents: 421_530, lastPriceCents: 421_530, previousCloseCents: 421_180, avatar: "🏛️" },
+  { id: "cat-selic31", symbol: "SELIC 2031", name: "Tesouro Selic 2031", assetClass: "treasury", quantity: 0, averagePriceCents: 1_421_870, lastPriceCents: 1_421_870, previousCloseCents: 1_421_240, avatar: "🏛️" },
+  { id: "cat-eth", symbol: "ETH", name: "Ethereum", assetClass: "crypto", quantity: 0, averagePriceCents: 2_148_000, lastPriceCents: 2_148_000, previousCloseCents: 2_131_500, avatar: "◆" },
+];
+
+const ALL_ASSETS: PositionSeed[] = [...POSITION_SEEDS, ...CATALOG_EXTRAS];
+
+export function mockAssetCatalog(): AssetOption[] {
+  return ALL_ASSETS.map((seed) => ({
+    symbol: seed.symbol,
+    name: seed.name,
+    assetClass: seed.assetClass,
+    lastPrice: centsToDecimal(seed.lastPriceCents),
+    avatar: seed.avatar,
+  }));
+}
+
+// ------------------------------------------------------------------ lançamentos
+
+const ENTRIES_STORAGE_KEY = "madsen:mock-entries:v1";
+
+/**
+ * Lançamentos registrados.
+ *
+ * Estado do **servidor de mentira**, não do cliente: os componentes nunca leem
+ * daqui, só através de `mockWallet()`. Fica no `localStorage` porque a fase 1
+ * roda inteira no navegador e um lançamento que some ao recarregar não deixa
+ * ninguém conferir o resultado. Na fase 2 isto vira tabela, e some daqui.
+ */
+let entries: WalletEntry[] | null = null;
+
+function loadEntries(): WalletEntry[] {
+  if (entries) return entries;
+
+  entries = [];
+  if (typeof localStorage !== "undefined") {
+    try {
+      const raw = localStorage.getItem(ENTRIES_STORAGE_KEY);
+      if (raw) entries = JSON.parse(raw) as WalletEntry[];
+    } catch {
+      // Armazenamento corrompido não pode derrubar a carteira inteira.
+      entries = [];
+    }
+  }
+  return entries;
+}
+
+function persistEntries(next: WalletEntry[]) {
+  entries = next;
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(ENTRIES_STORAGE_KEY, JSON.stringify(next));
+  }
+}
+
+export function mockWalletEntries(): WalletEntry[] {
+  return [...loadEntries()];
+}
+
+export function mockAddWalletEntry(input: NewWalletEntry): WalletEntry {
+  const entry: WalletEntry = {
+    ...input,
+    id: `ent-${Date.now()}-${Math.round(Math.random() * 1e6)}`,
+  };
+
+  persistEntries([...loadEntries(), entry]);
+  return entry;
+}
+
+/** Usado só pelos testes: o estado é de módulo e vaza de um caso para o outro. */
+export function mockResetWalletEntries() {
+  persistEntries([]);
+}
+
+type Holding = {
+  seed: PositionSeed;
+  quantity: number;
+  /** Custo acumulado — a verdade do que foi pago, incluindo taxas. */
+  costCents: number;
+};
+
+/**
+ * Aplica os lançamentos sobre as posições iniciais.
+ *
+ * **Compra** soma quantidade e custo, taxas incluídas; o preço médio é o
+ * quociente dos dois. **Venda** reduz a quantidade e retira do custo a fatia
+ * proporcional, que é o que preserva o preço médio — vender não muda quanto
+ * custou o que sobrou.
+ *
+ * Posição zerada sai da carteira: manter uma linha de quantidade zero
+ * distorceria a participação de todas as outras.
+ */
+function applyEntries(list: WalletEntry[]): Holding[] {
+  const bySymbol = new Map<string, Holding>(
+    POSITION_SEEDS.map((seed) => [
+      seed.symbol,
+      {
+        seed,
+        quantity: seed.quantity,
+        costCents: Math.round(seed.quantity * seed.averagePriceCents),
+      },
+    ]),
+  );
+
+  const ordered = [...list].sort((a, b) => a.date.localeCompare(b.date));
+
+  for (const entry of ordered) {
+    const known = ALL_ASSETS.find((seed) => seed.symbol === entry.symbol);
+    if (!known) continue;
+
+    const holding = bySymbol.get(entry.symbol) ?? {
+      seed: known,
+      quantity: 0,
+      costCents: 0,
+    };
+
+    const quantity = Number(entry.quantity);
+    const priceCents = Math.round(Number(entry.price) * 100);
+    const feesCents = Math.round(Number(entry.fees) * 100);
+
+    if (entry.type === "buy") {
+      holding.quantity += quantity;
+      holding.costCents += Math.round(quantity * priceCents) + feesCents;
+    } else {
+      const sold = Math.min(quantity, holding.quantity);
+      if (holding.quantity > 0) {
+        holding.costCents -= Math.round(holding.costCents * (sold / holding.quantity));
+      }
+      holding.quantity -= sold;
+    }
+
+    bySymbol.set(entry.symbol, holding);
+  }
+
+  return [...bySymbol.values()].filter((holding) => holding.quantity > 0);
+}
+
 export function mockWallet(): Wallet {
-  const priced = POSITION_SEEDS.map((seed) => {
+  const priced = applyEntries(loadEntries()).map(({ seed, quantity, costCents }) => {
     // Um arredondamento só, no produto — como faria a coluna `numeric`.
-    const valueCents = Math.round(seed.quantity * seed.lastPriceCents);
-    const costCents = Math.round(seed.quantity * seed.averagePriceCents);
-    const previousCents = Math.round(seed.quantity * seed.previousCloseCents);
-    return { seed, valueCents, costCents, previousCents };
+    const valueCents = Math.round(quantity * seed.lastPriceCents);
+    const previousCents = Math.round(quantity * seed.previousCloseCents);
+    const averagePriceCents = Math.round(costCents / quantity);
+    return { seed: { ...seed, quantity, averagePriceCents }, valueCents, costCents, previousCents };
   });
 
   const totalCents = priced.reduce((sum, item) => sum + item.valueCents, 0);

@@ -139,6 +139,64 @@ O balão vai num **portal para o `body`**. A tabela vive dentro de um contêiner
 posicionado dentro dela seria cortado. A posição é calculada no instante em que o
 ponteiro ou o foco chega.
 
+## Lançamentos
+
+Registrar compra e venda é o que alimenta a carteira: quantidade e preço médio de
+cada posição saem do conjunto de todos os lançamentos, não de um campo editável.
+
+**O formulário não aplica o resultado à mão.** Ele envia o lançamento e invalida a
+carteira; a origem recalcula. Reproduzir a conta no cliente manteria duas verdades,
+e a que aparece na tela seria a errada no primeiro caso de borda.
+
+Abre por dois caminhos:
+
+- **"Adicionar lançamento"** no card de patrimônio — em branco, escolhendo classe e
+  ativo;
+- **menu de opções (`•••`) de um ativo** — já configurado para aquele ativo.
+
+O preset chega por `key`, não por efeito. Reaplicá-lo com `setState` dentro de
+`useEffect` dispara renders em cascata — e o lint do compilador do React recusa;
+remontar da chave devolve o formulário zerado e já configurado, sem efeito nenhum.
+
+**Conta do lançamento.** Compra soma quantidade e custo, taxas incluídas, e o preço
+médio é o quociente dos dois. Venda reduz a quantidade e retira do custo a fatia
+proporcional, que é o que preserva o preço médio — vender não muda quanto custou o
+que sobrou. Posição zerada sai da carteira: manter linha de quantidade zero
+distorceria a participação de todas as outras. Tudo em centavos inteiros.
+
+**Um lançamento pode criar uma classe.** Comprar Tesouro Selic 2031 faz "Tesouro
+Direto" aparecer na lista com uma posição. Por isso o mapa de rótulos do mock cobre
+as onze classes, e não só as cinco da carteira inicial.
+
+**O campo de preço aceita o que o brasileiro digita.** `parseAmount` resolve a
+ambiguidade do ponto: com vírgula presente, todo ponto é milhar; sem vírgula, só é
+milhar se o texto tiver a forma de agrupamento. `"1.500"` é mil e quinhentos,
+`"1.5"` é um e meio. Devolve `null` para o que não é número, em vez de `NaN` — quem
+chama precisa distinguir campo vazio de zero.
+
+**Onde o estado mora.** Os lançamentos são estado do *servidor de mentira*: nenhum
+componente lê deles, só através de `mockWallet()`. Ficam no `localStorage` porque a
+fase 1 roda inteira no navegador e um lançamento que some ao recarregar não deixa
+ninguém conferir o resultado. Na fase 2 isto vira tabela.
+
+`transport.ts` ganhou um segundo ponto de troca: `send(path, body)` ao lado de
+`request(path)`. Separados pelo mesmo motivo que `POST` não é `GET` — um muda estado.
+
+## Menu de opções do ativo
+
+Seis itens, na ordem do desenho: adicionar lançamento, ver lançamentos, ver
+fundamentos, minhas observações, editar colunas e excluir, este último separado e em
+`--color-down`.
+
+**Só o primeiro faz algo hoje.** Os outros cinco são os lugares onde as telas
+seguintes entram — visíveis e inertes, o mesmo tratamento que "Adicionar widget" já
+recebe no produto. Excluir inerte é deliberado: meio implementado, seria pior.
+
+Vai num portal para o `body`, como a tooltip de rebalanceamento e pela mesma razão.
+Padrão de menu completo: abre com o foco no primeiro item, setas andam, Esc fecha e
+devolve o foco ao gatilho, clique fora fecha. Sem isso o menu vira armadilha de
+teclado no meio de uma tabela de onze colunas.
+
 ## Distribuição da carteira
 
 Rota `/carteira/distribuicao`, uma coisa só na tela: é página de decisão, não de
