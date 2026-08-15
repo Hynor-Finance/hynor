@@ -1,0 +1,161 @@
+"use client";
+
+import { CircleCheck, CircleX } from "lucide-react";
+
+import { Avatar } from "@/components/ui/Avatar";
+import { Variation } from "@/components/ui/Variation";
+import { RebalanceHint } from "@/components/widgets/PositionsTable/RebalanceHint";
+import { cn } from "@/lib/cn";
+import { formatCurrency, formatQuantity, formatShare } from "@/lib/format";
+import { targetPerPosition } from "@/lib/target-allocation";
+import type { Decimal, Position } from "@/types/domain";
+
+/** Cripto precisa de casas; ação e cota, não. */
+function quantityOf(position: Position) {
+  return formatQuantity(position.quantity, position.assetClass === "crypto" ? 8 : 0);
+}
+
+/**
+ * Comprar ou não.
+ *
+ * A regra é a mesma da conta do balanceamento: abaixo da meta, comprar; em
+ * cima ou acima, não. A palavra carrega a informação — a cor e o ícone só
+ * repetem, como manda a regra de cor nunca sozinha.
+ */
+function BuyBadge({ shouldBuy }: { shouldBuy: boolean }) {
+  const Icon = shouldBuy ? CircleCheck : CircleX;
+
+  return (
+    <span
+      className={cn(
+        "text-13 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium",
+        shouldBuy ? "text-up bg-up/10" : "text-down bg-down/10",
+      )}
+    >
+      <Icon size={14} strokeWidth={2} aria-hidden />
+      {shouldBuy ? "Sim" : "Não"}
+    </span>
+  );
+}
+
+const HEAD = "text-12 text-text-muted py-2 pl-4 text-right font-normal whitespace-nowrap";
+const CELL = "text-14 py-3 pl-4 text-right whitespace-nowrap";
+
+/**
+ * Tabela de ativos de **uma** classe.
+ *
+ * Vive dentro do grupo expandido, e não no nível de cima: quantidade, preço
+ * médio e cotação não existem para um conjunto de ativos de unidades
+ * diferentes. A linha da classe mostra o que se consolida; aqui fica o que só
+ * o ativo tem.
+ */
+export function AssetsTable({
+  positions,
+  total,
+  target,
+  label,
+}: {
+  positions: Position[];
+  /** Patrimônio total da carteira — base do rebalanceamento. */
+  total: Decimal;
+  /** Meta da classe, em pontos percentuais. */
+  target: number | null;
+  label: string;
+}) {
+  /**
+   * A meta é da classe, dividida por igual entre as posições: sete ações com
+   * meta de 30% dão 4,29% cada. É convenção — o produto não sabe qual ação
+   * deveria pesar mais —, mas é a única divisão que não inventa preferência.
+   */
+  const perPosition = targetPerPosition(target, positions.length);
+
+  return (
+    <div className="border-border -mx-1 overflow-x-auto border-t px-1">
+      <table className="w-full min-w-[900px] border-collapse text-left">
+        <caption className="sr-only">Ativos em {label}</caption>
+
+        <thead>
+          <tr className="border-border border-b">
+            <th scope="col" className="text-12 text-text-muted py-2 font-normal">
+              Ativo
+            </th>
+            <th scope="col" className={HEAD}>
+              Quant.
+            </th>
+            <th scope="col" className={HEAD}>
+              Preço médio
+            </th>
+            <th scope="col" className={HEAD}>
+              Preço atual
+            </th>
+            <th scope="col" className={HEAD}>
+              Variação
+            </th>
+            <th scope="col" className={HEAD}>
+              Rentabilidade
+            </th>
+            <th scope="col" className={HEAD}>
+              Saldo
+            </th>
+            <th scope="col" className={HEAD}>
+              % carteira
+            </th>
+            <th scope="col" className={HEAD}>
+              % ideal
+            </th>
+            <th scope="col" className={HEAD}>
+              Comprar?
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {positions.map((position) => (
+            <tr key={position.id} className="border-border border-b last:border-b-0">
+              <th scope="row" className="py-3 pr-4 font-normal">
+                <span className="flex items-center gap-3">
+                  <Avatar>{position.avatar}</Avatar>
+                  <span className="min-w-0">
+                    <span className="text-14 block font-medium">{position.symbol}</span>
+                    <span className="text-13 text-text-muted block truncate">{position.name}</span>
+                  </span>
+                </span>
+              </th>
+
+              <td data-sensitive className={CELL}>
+                {quantityOf(position)}
+              </td>
+              <td data-sensitive className={CELL}>
+                {formatCurrency(position.averagePrice)}
+              </td>
+              {/* Preço é dado público de mercado: sem `data-sensitive`. */}
+              <td className={CELL}>{formatCurrency(position.lastPrice)}</td>
+              <td className={CELL}>
+                <Variation value={position.dailyChangePercent} size="md" />
+              </td>
+              <td className={CELL}>
+                <Variation value={position.profitPercent} size="md" />
+              </td>
+              <td data-sensitive className={cn(CELL, "font-medium")}>
+                {formatCurrency(position.value)}
+              </td>
+              <td data-sensitive className={CELL}>
+                {formatShare(position.share, 2)}
+              </td>
+              <td className={cn(CELL, "text-text-muted")}>
+                <RebalanceHint value={position.value} total={total} target={perPosition} />
+              </td>
+              <td className={CELL}>
+                {perPosition === null ? (
+                  <span className="text-text-muted">—</span>
+                ) : (
+                  <BuyBadge shouldBuy={position.share < perPosition} />
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

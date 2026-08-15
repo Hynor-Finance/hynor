@@ -76,49 +76,68 @@ fatias.
 `AllocationBar` e `ASSET_COLOR` continuam em `components/ui/Allocation.tsx`, usados
 pelo card do painel e pela barra de participação da tabela.
 
-**Meus ativos.** `<table>` de verdade, com `<caption>` em `sr-only`, `scope="col"` no
-cabeçalho e `scope="row"` na primeira célula de cada linha. Sete colunas: classe e
-ativos, quantidade, preço médio, cotação, valor, resultado e participação.
+**Meus ativos.** Não é uma tabela só: é uma **lista de classes que abrem**.
 
-**Agrupada por classe, com expansão.** Cada classe é um `<tbody>` próprio — agrupa
-de verdade em vez de fingir hierarquia com recuo, e dá ao leitor de tela a fronteira
-entre um grupo e o seguinte. A linha da classe traz nome, contagem de ativos, valor
-consolidado, resultado e participação com uma barra proporcional; o botão que a abre
-carrega `aria-expanded`.
+A linha da classe traz o que se consolida — quantos ativos, valor total, variação do
+dia, rentabilidade e "% na carteira". A tabela de dentro traz o que só o ativo tem —
+quantidade, preço médio, preço atual, variação, rentabilidade, saldo, % carteira, %
+ideal e "comprar?".
 
-Todos os grupos começam fechados: a tabela abre como um resumo de cinco linhas, e a
-leitura que importa primeiro é a composição da carteira, não as oito posições de uma
-vez.
+A separação não é estética. Quantidade, preço médio e cotação **não existem** para um
+conjunto de ativos de unidades diferentes; enquanto classe e posição dividiam as
+mesmas colunas, três células da linha da classe eram um traço.
 
-A linha da classe e a da posição **compartilham as mesmas sete colunas**. A
-alternativa seria uma tabela aninhada dentro da linha expandida, com outro conjunto
-de colunas — pior de ler e pior de anunciar. Quantidade, preço médio e cotação não
-existem para um conjunto de ativos de unidades diferentes, então essas três células
-trazem "—" em `--color-text-muted`. Não é `--color-text-faint`: a regra 4 restringe
-aquele tom a eixo de gráfico, abreviação de mês e timestamp.
+**Variação e rentabilidade são medidas diferentes.** Uma compara com o fechamento de
+ontem, a outra com o preço médio de aquisição. Uma posição pode cair no dia e seguir
+no lucro. A variação da classe é ponderada por valor, não média simples: uma posição
+de R$ 62 mil não pode pesar o mesmo que uma de R$ 12 mil.
 
-- A bolinha ao lado do nome repete a cor da classe usada no donut — é o que liga uma
-  linha da tabela à fatia correspondente sem gastar outra coluna.
-- **Cotação não leva `data-sensitive`**: é preço público de mercado, como os índices
-  em Destaques do mercado. Quantidade, preço médio, valor, resultado e participação
-  levam.
-- Rolagem horizontal a partir de 880px, nunca compressão: apertar a tabela quebra
-  "R$ 249.196,00" no meio e destrói a leitura da coluna.
+**A linha inteira é o botão**, não só o chevron — alvo maior, sem mira. O custo é não
+poder pôr controle nenhum dentro dela, daí a conta do rebalanceamento aparecer só na
+tabela de dentro, onde as células são células. E como o nome acessível de um botão é
+a colagem do que ele contém, a linha carrega `aria-label` próprio: a mesma informação
+como frase, com os rótulos que a tela mostra acima de cada número.
 
-### Participação e meta
+### % na carteira
 
-A coluna **Participação** traz o percentual real e uma barra na cor da classe, com um
-**risco branco na posição da meta**. É o que transforma a barra numa comparação em
-vez de num enfeite: dá para ver que a classe passou do alvo antes de ler os dois
-números. A coluna **Ideal**, ao lado, traz a meta em número.
+Participação e meta viraram **uma coluna só**: `◔ 30% / 20%`. Duas colunas separadas
+obrigavam o olho a atravessar a linha para comparar dois números que só existem um em
+função do outro. Juntos, a comparação é imediata. A meta vai em
+`--color-text-muted` — o número da esquerda é o fato, o da direita é a referência.
 
 Dentro do grupo, cada posição recebe a meta da classe **dividida por igual entre as
-posições que a compõem** — sete ações com meta de 30% dão 4,29% cada. É convenção: o
-produto não sabe qual ação deveria pesar mais, e qualquer outra divisão inventaria
-uma preferência que ninguém declarou.
+posições** — sete ações com meta de 30% dão 4,29% cada. É convenção: o produto não
+sabe qual ação deveria pesar mais, e qualquer outra divisão inventaria uma preferência
+que ninguém declarou.
 
-Classe sem meta definida fica com traço na coluna Ideal, não com "0%" — zero
-afirmaria uma decisão que ninguém tomou.
+Classe sem meta fica com traço, não com "0%" — zero afirmaria uma decisão que ninguém
+tomou.
+
+### Comprar? e a conta do rebalanceamento
+
+A coluna "comprar?" responde sim quando a posição está abaixo da meta e não quando
+está em cima ou acima. A palavra carrega a informação; a cor e o ícone só repetem.
+
+Passar o ponteiro — ou o foco — sobre o "% ideal" abre a conta: **quanto aportar**, ou
+**quanto vender**, para a posição atingir a meta. Aportar nesta posição muda o total
+junto, então não basta a diferença entre o valor atual e a fatia-alvo de hoje. Com `v`
+de valor, `T` de total e `m` de meta em fração:
+
+```
+(v + x) / (T + x) = m   =>   x = (m·T − v) / (1 − m)
+```
+
+Vender é a mesma equação com o sinal trocado. Tudo em centavos inteiros — `Math.round`
+uma vez, no fim. Há teste que confere a invariante: aplicado o valor devolvido, a
+participação bate na meta com folga de um centavo.
+
+Meta de 100% devolve nulo: seria preciso zerar todo o resto, o que é decisão sobre as
+outras classes, não sobre esta.
+
+O balão vai num **portal para o `body`**. A tabela vive dentro de um contêiner com
+`overflow-x: auto`, e `overflow` num eixo impede `visible` no outro — qualquer balão
+posicionado dentro dela seria cortado. A posição é calculada no instante em que o
+ponteiro ou o foco chega.
 
 ## Distribuição da carteira
 

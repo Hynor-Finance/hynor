@@ -91,6 +91,16 @@ export type Position = {
   averagePrice: Decimal;
   /** Cotação atual, por unidade. */
   lastPrice: Decimal;
+  /** Fechamento anterior, por unidade — base da variação do dia. */
+  previousClose: Decimal;
+  /**
+   * Variação do dia, em pontos percentuais. Assinado.
+   *
+   * Não é a mesma coisa que `profitPercent`: uma compara com o fechamento de
+   * ontem, a outra com o preço médio de aquisição. Uma posição pode cair no
+   * dia e continuar no lucro.
+   */
+  dailyChangePercent: number;
   /** `quantity × lastPrice`, calculado na origem — nunca no componente. */
   value: Decimal;
   /** Custo total da posição: `quantity × averagePrice`. */
@@ -122,6 +132,8 @@ export type WalletClassGroup = {
   profit: Decimal;
   /** Rentabilidade da classe, em pontos percentuais. Assinado. */
   profitPercent: number;
+  /** Variação do dia da classe, ponderada por valor. Assinado. */
+  dailyChangePercent: number;
   /** Participação na carteira, em pontos percentuais. */
   share: number;
 };

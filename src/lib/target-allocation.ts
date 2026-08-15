@@ -23,6 +23,8 @@ export type ClassRow = {
   cost: Decimal;
   profit: Decimal;
   profitPercent: number;
+  /** Rentabilidade e variação do dia, em pontos percentuais. Assinados. */
+  dailyChangePercent: number;
   /** Participação real, em pontos percentuais. */
   share: number;
   /** Meta definida na distribuição. `null` = classe sem meta. */
@@ -63,6 +65,7 @@ export function mergeClassRows(
       cost: group.cost,
       profit: group.profit,
       profitPercent: group.profitPercent,
+      dailyChangePercent: group.dailyChangePercent,
       share: group.share,
       target,
       drift: target === null ? null : round2(group.share - target),
@@ -81,6 +84,7 @@ export function mergeClassRows(
       cost: ZERO,
       profit: ZERO,
       profitPercent: 0,
+      dailyChangePercent: 0,
       share: 0,
       target: target.percent,
       drift: round2(-target.percent),
@@ -111,4 +115,45 @@ export function totalTarget(targets: readonly TargetSlice[]): number {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * Quanto falta aportar — ou quanto sobra para vender — até a meta.
+ *
+ * Aportar só nesta posição muda o total junto, então não basta a diferença
+ * entre o valor atual e a fatia-alvo do total de hoje. Com `v` de valor, `T`
+ * de total e `m` de meta em fração:
+ *
+ * ```
+ * (v + x) / (T + x) = m   =>   x = (m·T − v) / (1 − m)
+ * ```
+ *
+ * Vender é a mesma equação com o sinal trocado. Tudo em centavos inteiros:
+ * dividir reais em ponto flutuante e arredondar no fim é o defeito que a
+ * regra 9 existe para impedir.
+ */
+export type Rebalance = {
+  action: "buy" | "sell";
+  /** Sempre positivo, em centavos. */
+  cents: number;
+};
+
+export function rebalanceToTarget(
+  valueCents: number,
+  totalCents: number,
+  targetPercent: number | null,
+): Rebalance | null {
+  /**
+   * Meta de 100% ou mais não tem solução por aporte nesta posição: seria
+   * preciso zerar todo o resto, o que é uma decisão sobre as outras classes,
+   * não sobre esta.
+   */
+  if (targetPercent === null || targetPercent >= 100 || targetPercent < 0) return null;
+  if (totalCents <= 0) return null;
+
+  const numerator = targetPercent * totalCents - 100 * valueCents;
+  const cents = Math.round(numerator / (100 - targetPercent));
+
+  if (cents === 0) return null;
+  return cents > 0 ? { action: "buy", cents } : { action: "sell", cents: -cents };
 }

@@ -71,6 +71,14 @@ const currencyFormatter = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 2,
 });
 
+/**
+ * `"249196.00"` -> `24919600`. Centavos inteiros, para toda aritmetica
+ * monetaria — ver regra 9. Formatar aceita float; **calcular, nunca**.
+ */
+export function toCents(value: MoneyInput): number {
+  return Math.round(toNumber(value) * 100);
+}
+
 /** `249196` -> `"R$ 249.196,00"` */
 export function formatCurrency(value: MoneyInput): string {
   return withTypographicMinus(currencyFormatter.format(toNumber(value)));

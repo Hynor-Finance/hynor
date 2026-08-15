@@ -183,6 +183,8 @@ type PositionSeed = {
   /** Em centavos, por unidade. */
   averagePriceCents: number;
   lastPriceCents: number;
+  /** Fechamento anterior, em centavos — a variação do dia sai daqui. */
+  previousCloseCents: number;
   avatar: string;
 };
 
@@ -195,6 +197,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 1000,
     averagePriceCents: 2680,
     lastPriceCents: 3215,
+    previousCloseCents: 3198,
     avatar: "🏦",
   },
   {
@@ -205,6 +208,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 800,
     averagePriceCents: 3610,
     lastPriceCents: 3473,
+    previousCloseCents: 3512,
     avatar: "🛢️",
   },
   {
@@ -215,6 +219,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 240,
     averagePriceCents: 5844,
     lastPriceCents: 6177,
+    previousCloseCents: 6135,
     avatar: "⛏️",
   },
   {
@@ -225,6 +230,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 240,
     averagePriceCents: 13120,
     lastPriceCents: 15579,
+    previousCloseCents: 15498,
     avatar: "🇺🇸",
   },
   {
@@ -235,6 +241,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 3400,
     averagePriceCents: 988,
     lastPriceCents: 1039,
+    previousCloseCents: 1041,
     avatar: "🏢",
   },
   {
@@ -245,6 +252,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 300,
     averagePriceCents: 9450,
     lastPriceCents: 8991,
+    previousCloseCents: 8955,
     avatar: "🏬",
   },
   {
@@ -255,6 +263,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 4,
     averagePriceCents: 1_398_000,
     lastPriceCents: 1_557_475,
+    previousCloseCents: 1_557_060,
     avatar: "🏛️",
   },
   {
@@ -267,6 +276,7 @@ const POSITION_SEEDS: PositionSeed[] = [
     quantity: 0.02,
     averagePriceCents: 41_000_000,
     lastPriceCents: 62_248_000,
+    previousCloseCents: 61_790_000,
     avatar: "₿",
   },
 ];
@@ -296,7 +306,8 @@ export function mockWallet(): Wallet {
     // Um arredondamento só, no produto — como faria a coluna `numeric`.
     const valueCents = Math.round(seed.quantity * seed.lastPriceCents);
     const costCents = Math.round(seed.quantity * seed.averagePriceCents);
-    return { seed, valueCents, costCents };
+    const previousCents = Math.round(seed.quantity * seed.previousCloseCents);
+    return { seed, valueCents, costCents, previousCents };
   });
 
   const totalCents = priced.reduce((sum, item) => sum + item.valueCents, 0);
@@ -310,6 +321,10 @@ export function mockWallet(): Wallet {
     quantity: String(seed.quantity),
     averagePrice: centsToDecimal(seed.averagePriceCents),
     lastPrice: centsToDecimal(seed.lastPriceCents),
+    previousClose: centsToDecimal(seed.previousCloseCents),
+    dailyChangePercent: round2(
+      ((seed.lastPriceCents - seed.previousCloseCents) / seed.previousCloseCents) * 100,
+    ),
     value: centsToDecimal(valueCents),
     cost: centsToDecimal(costCents),
     profit: centsToDecimal(valueCents - costCents),
@@ -327,6 +342,9 @@ export function mockWallet(): Wallet {
 
     const valueCents = members.reduce((sum, item) => sum + item.valueCents, 0);
     const costCents = members.reduce((sum, item) => sum + item.costCents, 0);
+    // Variação da classe ponderada por valor, não média simples: uma posição
+    // de R$ 60 mil não pode pesar o mesmo que uma de R$ 12 mil.
+    const previousCents = members.reduce((sum, item) => sum + item.previousCents, 0);
 
     return [
       {
@@ -337,6 +355,7 @@ export function mockWallet(): Wallet {
         cost: centsToDecimal(costCents),
         profit: centsToDecimal(valueCents - costCents),
         profitPercent: round2(((valueCents - costCents) / costCents) * 100),
+        dailyChangePercent: round2(((valueCents - previousCents) / previousCents) * 100),
         share: round2((valueCents / totalCents) * 100),
       },
     ];
