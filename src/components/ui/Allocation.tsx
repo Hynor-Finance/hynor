@@ -3,8 +3,8 @@ import type { AllocationSlice, AssetClass } from "@/types/domain";
 
 /**
  * Classes escritas por extenso — o Tailwind não gera classe montada em tempo
- * de execução. A mesma cor serve à bolinha da legenda e ao segmento da barra,
- * que é o que permite ler um pelo outro.
+ * de execução. A mesma cor serve à bolinha da legenda, ao segmento da barra e
+ * à fatia do donut, que é o que permite ler um pelo outro.
  */
 export const ASSET_COLOR: Record<AssetClass, string> = {
   stocks: "bg-asset-stocks",
@@ -12,6 +12,27 @@ export const ASSET_COLOR: Record<AssetClass, string> = {
   reit: "bg-asset-reit",
   fixed: "bg-asset-fixed",
   crypto: "bg-asset-crypto",
+  bdr: "bg-asset-bdr",
+  "stocks-us": "bg-asset-stocks-us",
+  "reits-us": "bg-asset-reits-us",
+  funds: "bg-asset-funds",
+  treasury: "bg-asset-treasury",
+  other: "bg-asset-other",
+};
+
+/** Mesmas cores como traço, para os arcos SVG do donut. */
+export const ASSET_STROKE: Record<AssetClass, string> = {
+  stocks: "stroke-asset-stocks",
+  etf: "stroke-asset-etf",
+  reit: "stroke-asset-reit",
+  fixed: "stroke-asset-fixed",
+  crypto: "stroke-asset-crypto",
+  bdr: "stroke-asset-bdr",
+  "stocks-us": "stroke-asset-stocks-us",
+  "reits-us": "stroke-asset-reits-us",
+  funds: "stroke-asset-funds",
+  treasury: "stroke-asset-treasury",
+  other: "stroke-asset-other",
 };
 
 /**

@@ -1,5 +1,8 @@
+import { SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { HEADER_ACTION } from "@/components/layout/Header";
 import { Shell } from "@/components/layout/Shell";
 import { AllocationBreakdown } from "@/components/widgets/AllocationBreakdown";
 import { PortfolioPerformance } from "@/components/widgets/PortfolioPerformance";
@@ -27,7 +30,20 @@ export const metadata: Metadata = {
  */
 export default function WalletPage() {
   return (
-    <Shell title="Carteira" subtitle="Suas posições, quanto custaram e quanto renderam.">
+    <Shell
+      title="Carteira"
+      subtitle="Suas posições, quanto custaram e quanto renderam."
+      action={
+        /*
+          No lugar de "Adicionar widget", que só existe no painel. Leva à
+          distribuição-alvo, de onde sai a coluna "Ideal" da tabela abaixo.
+        */
+        <Link href="/carteira/distribuicao" className={HEADER_ACTION}>
+          <span className="max-lg:sr-only">Configurar carteira</span>
+          <SlidersHorizontal size={18} strokeWidth={2} aria-hidden />
+        </Link>
+      }
+    >
       <div className="gap-gutter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10">
         <WalletSummary className="min-h-[200px] lg:col-span-3 lg:min-h-[328px]" />
         <PortfolioPerformance className="min-h-[200px] lg:col-span-4 lg:min-h-[328px]" />

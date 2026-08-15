@@ -10,8 +10,11 @@ import { EmptyState } from "@/components/ui/StatusState";
 import { SignedCurrency, Variation } from "@/components/ui/Variation";
 import { Widget, WidgetLink } from "@/components/ui/Widget";
 import { useWallet } from "@/hooks/queries";
+import { ASSET_CLASS_ORDER, labelOf } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatQuantity, formatShare } from "@/lib/format";
+import { mergeClassRows, targetPerPosition } from "@/lib/target-allocation";
+import { useTargetAllocationStore } from "@/stores/target-allocation-store";
 import type { AssetClass, Position, Wallet } from "@/types/domain";
 
 /** Cripto precisa de casas; ação e cota, não. */
@@ -52,19 +55,47 @@ const NOT_APPLICABLE = "text-14 text-text-muted py-3 pl-4 text-right";
  * mesma que pinta a fatia do donut e a bolinha da legenda. É o que permite
  * comparar duas classes de relance, antes de ler os números.
  */
-function ShareBar({ share, assetClass }: { share: number; assetClass: AssetClass }) {
+function ShareBar({
+  share,
+  target,
+  assetClass,
+}: {
+  share: number;
+  target: number | null;
+  assetClass: AssetClass;
+}) {
   return (
-    <span aria-hidden className="bg-surface-sunken block h-1 w-14 overflow-hidden rounded-full">
+    <span aria-hidden className="bg-surface-sunken relative block h-1 w-14 rounded-full">
       <span
         className={cn("block h-full rounded-full", ASSET_COLOR[assetClass])}
         style={{ width: `${Math.min(100, share)}%` }}
       />
+
+      {/*
+        Risco branco na posição da meta. É o que transforma a barra numa
+        comparação em vez de num enfeite: dá para ver se a classe passou do
+        alvo antes de ler os dois números ao lado.
+      */}
+      {target !== null && (
+        <span
+          className="bg-text absolute inset-y-[-2px] w-px rounded-full"
+          style={{ left: `${Math.min(100, target)}%` }}
+        />
+      )}
     </span>
   );
 }
 
 export function PositionsTable({ className }: { className?: string }) {
   const query = useWallet();
+
+  /**
+   * A meta vem do dispositivo, as posições vêm da API. Cruzar as duas aqui é o
+   * que faz a coluna "Ideal" existir sem que o back precise saber da
+   * configuração — e é o que traz para a tabela a classe que tem meta e ainda
+   * não tem posição nenhuma.
+   */
+  const targets = useTargetAllocationStore((state) => state.targets);
 
   /**
    * Todos os grupos fechados na abertura. A tabela abre como um resumo de
@@ -104,10 +135,11 @@ export function PositionsTable({ className }: { className?: string }) {
             não ser cortado pela rolagem.
           */
           <div className="-mx-1 overflow-x-auto px-1">
-            <table className="w-full min-w-[780px] border-collapse text-left">
+            <table className="w-full min-w-[880px] border-collapse text-left">
               <caption className="sr-only">
                 Ativos agrupados por classe. Cada classe abre para mostrar suas posições, com
-                quantidade, preço médio, cotação, valor, resultado não realizado e participação.
+                quantidade, preço médio, cotação, valor, resultado não realizado, participação atual
+                e participação ideal.
               </caption>
 
               <thead>
@@ -133,6 +165,9 @@ export function PositionsTable({ className }: { className?: string }) {
                   <th scope="col" className={NUMERIC}>
                     Participação
                   </th>
+                  <th scope="col" className={NUMERIC}>
+                    Ideal
+                  </th>
                 </tr>
               </thead>
 
@@ -141,11 +176,17 @@ export function PositionsTable({ className }: { className?: string }) {
                 fingir hierarquia com recuo, dá ao leitor de tela a fronteira
                 entre um grupo e o seguinte.
               */}
-              {wallet.groups.map((group) => {
-                const expanded = open.has(group.assetClass);
+              {mergeClassRows(
+                wallet.groups,
+                targets,
+                labelOf,
+                (assetClass) => ASSET_CLASS_ORDER[assetClass],
+              ).map((group) => {
                 const positions = wallet.positions.filter(
                   (position) => position.assetClass === group.assetClass,
                 );
+                const expanded = open.has(group.assetClass) && positions.length > 0;
+                const idealPerPosition = targetPerPosition(group.target, group.count);
 
                 return (
                   <tbody key={group.assetClass} className="border-border border-b last:border-b-0">
@@ -155,7 +196,9 @@ export function PositionsTable({ className }: { className?: string }) {
                           type="button"
                           onClick={() => toggle(group.assetClass)}
                           aria-expanded={expanded}
-                          className="group/row flex w-full items-center gap-3 text-left"
+                          /* Classe com meta e sem posição não tem o que abrir. */
+                          disabled={positions.length === 0}
+                          className="group/row flex w-full items-center gap-3 text-left disabled:cursor-default"
                         >
                           <ChevronDown
                             size={16}
@@ -164,6 +207,7 @@ export function PositionsTable({ className }: { className?: string }) {
                             className={cn(
                               "text-text-muted group-hover/row:text-text shrink-0 transition-transform",
                               expanded && "rotate-180",
+                              positions.length === 0 && "opacity-0",
                             )}
                           />
                           <span
@@ -188,19 +232,37 @@ export function PositionsTable({ className }: { className?: string }) {
                       <td data-sensitive className={cn(CELL, "font-medium")}>
                         {formatCurrency(group.value)}
                       </td>
-                      <td className="py-3 pl-4 text-right whitespace-nowrap">
-                        <span className="flex flex-col items-end">
-                          <SignedCurrency value={group.profit} />
-                          <Variation value={group.profitPercent} />
-                        </span>
-                      </td>
+                      {group.count === 0 ? (
+                        <td className={NOT_APPLICABLE}>—</td>
+                      ) : (
+                        <td className="py-3 pl-4 text-right whitespace-nowrap">
+                          <span className="flex flex-col items-end">
+                            <SignedCurrency value={group.profit} />
+                            <Variation value={group.profitPercent} />
+                          </span>
+                        </td>
+                      )}
+
                       <td className={CELL}>
                         <span className="flex items-center justify-end gap-2">
                           <span data-sensitive className="font-medium">
                             {formatShare(group.share, 1)}
                           </span>
-                          <ShareBar share={group.share} assetClass={group.assetClass} />
+                          <ShareBar
+                            share={group.share}
+                            target={group.target}
+                            assetClass={group.assetClass}
+                          />
                         </span>
+                      </td>
+
+                      {/*
+                        Meta da classe. Sem meta definida a célula fica com um
+                        traço — dizer "0%" afirmaria uma decisão que ninguém
+                        tomou.
+                      */}
+                      <td className={cn(CELL, "text-text-muted")}>
+                        {group.target === null ? "—" : formatShare(group.target, 1)}
                       </td>
                     </tr>
 
@@ -240,6 +302,16 @@ export function PositionsTable({ className }: { className?: string }) {
                           </td>
                           <td data-sensitive className={CELL}>
                             {formatShare(position.share, 1)}
+                          </td>
+                          {/*
+                            A meta é da classe, dividida por igual entre suas
+                            posições: sete ações com meta de 30% dão 4,29% cada.
+                            É convenção — o produto não sabe qual ação deveria
+                            pesar mais —, mas é a única divisão que não inventa
+                            preferência.
+                          */}
+                          <td className={cn(CELL, "text-text-muted")}>
+                            {idealPerPosition === null ? "—" : formatShare(idealPerPosition, 2)}
                           </td>
                         </tr>
                       ))}

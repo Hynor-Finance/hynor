@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import type { AllocationSlice } from "@/types/domain";
+import { ASSET_STROKE } from "@/components/ui/Allocation";
+import type { AssetClass } from "@/types/domain";
 
 /**
  * Donut de alocação, em SVG puro.
@@ -29,20 +30,18 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
  */
 const GAP = 3;
 
-/** Classes escritas por extenso: o Tailwind não gera classe montada em runtime. */
-const SLICE_COLOR: Record<string, string> = {
-  stocks: "stroke-asset-stocks",
-  etf: "stroke-asset-etf",
-  reit: "stroke-asset-reit",
-  fixed: "stroke-asset-fixed",
-  crypto: "stroke-asset-crypto",
+/** Fatia mínima que o donut precisa saber desenhar. */
+export type DonutSlice = {
+  assetClass: AssetClass;
+  /** Pontos percentuais. */
+  share: number;
 };
 
 export function AllocationDonut({
   allocation,
   className,
 }: {
-  allocation: AllocationSlice[];
+  allocation: readonly DonutSlice[];
   className?: string;
 }) {
   /**
@@ -110,7 +109,7 @@ export function AllocationDonut({
             fill="none"
             strokeWidth={STROKE}
             strokeLinecap="butt"
-            className={SLICE_COLOR[slice.assetClass]}
+            className={ASSET_STROKE[slice.assetClass]}
             strokeDasharray={`${drawn ? visible : 0} ${CIRCUMFERENCE}`}
             strokeDashoffset={offset}
             style={{

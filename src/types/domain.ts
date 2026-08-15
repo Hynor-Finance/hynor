@@ -38,7 +38,26 @@ export type PerformanceSeries = {
 
 // -------------------------------------------------------------------- portfolio
 
-export const ASSET_CLASSES = ["stocks", "etf", "reit", "fixed", "crypto"] as const;
+/**
+ * Classes de ativo do produto, na ordem de exibição.
+ *
+ * As cinco primeiras são as que a carteira tem hoje e as únicas que o mockup
+ * desenha. As demais existem para a configuração de distribuição: dá para
+ * definir meta para uma classe antes de ter qualquer posição nela.
+ */
+export const ASSET_CLASSES = [
+  "stocks",
+  "etf",
+  "reit",
+  "fixed",
+  "crypto",
+  "bdr",
+  "stocks-us",
+  "reits-us",
+  "funds",
+  "treasury",
+  "other",
+] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 export type AllocationSlice = {

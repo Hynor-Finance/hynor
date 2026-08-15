@@ -52,6 +52,20 @@ rápidas, gráficos futuros.
 | `--color-asset-fixed` | `#8B5CF6` | Renda Fixa |
 | `--color-asset-crypto` | `#F43F5E` | Cripto |
 
+As seis abaixo existem para a **distribuição-alvo**: dá para definir meta de uma
+classe antes de ter qualquer posição nela, e cada linha da configuração precisa de
+cor própria. Nunca carregam texto — valem as regras de contraste de superfície, não
+as de tipografia.
+
+| Token | Valor | Classe |
+| --- | --- | --- |
+| `--color-asset-bdr` | `#06B6D4` | BDRs |
+| `--color-asset-stocks-us` | `#14B8A6` | Stocks |
+| `--color-asset-reits-us` | `#F59E0B` | REITs |
+| `--color-asset-funds` | `#6366F1` | Fundos de Investimentos |
+| `--color-asset-treasury` | `#F97316` | Tesouro Direto |
+| `--color-asset-other` | `#94A3B8` | Outros |
+
 ## Proteção patrimonial
 
 | Token | Valor |

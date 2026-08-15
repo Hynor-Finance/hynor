@@ -19,9 +19,12 @@ do seu mercado hoje."
 
 **Direita.** Nesta ordem:
 
-1. Botão pill escuro "Adicionar widget" — fundo `--color-surface`, borda 1px
-   `--color-border`, altura 44px, padding horizontal 20px. **O ícone `+` vem depois
-   do texto**, com 8px de gap.
+1. **Pill de ação da rota** — fundo `--color-surface`, borda 1px `--color-border`,
+   altura 44px, padding horizontal 20px. **O ícone vem depois do texto**, com 8px de
+   gap. O conteúdo muda por página, porque a ação muda:
+   - `/` → "Adicionar widget", a única rota com bento para montar;
+   - `/carteira` → "Configurar carteira", que leva à distribuição-alvo;
+   - `/carteira/distribuicao` → "Voltar à carteira".
 2. Três botões circulares de 44px, mesmo fundo e borda:
    - **Recompensas** (ícone de presente);
    - **Notificações** (sino) — exibe ponto vermelho de 6px no canto superior direito

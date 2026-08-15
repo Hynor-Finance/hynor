@@ -42,6 +42,17 @@
   --color-asset-fixed: #8b5cf6;
   --color-asset-crypto: #f43f5e;
 
+  /* Classes que só existem na configuração de distribuição, enquanto não há
+     posição nelas. Escolhidas para não colidir com as cinco acima nem entre
+     si — são lidas lado a lado no donut de metas. Nunca carregam texto, então
+     valem as regras de contraste de superfície, não as de tipografia. */
+  --color-asset-bdr: #06b6d4;
+  --color-asset-stocks-us: #14b8a6;
+  --color-asset-reits-us: #f59e0b;
+  --color-asset-funds: #6366f1;
+  --color-asset-treasury: #f97316;
+  --color-asset-other: #94a3b8;
+
   /* Heatmap da atividade de negociacao — oliva escuro ao amarelo luminoso. */
   --color-heat-0: #1c1c14;
   --color-heat-1: #3a3a1e;

@@ -1,8 +1,18 @@
-import { Bell, Gift, Plus, Search } from "lucide-react";
+import { Bell, Gift, Search } from "lucide-react";
 
 import { Logo } from "@/components/layout/Logo";
 import { PrivacyToggle } from "@/components/layout/PrivacyToggle";
 import { cn } from "@/lib/cn";
+
+/**
+ * Pill do header. Mesma altura dos botões circulares, e **o ícone vem depois
+ * do texto** — ao contrário do "+ Depositar" dentro dos cards.
+ *
+ * O rótulo colapsa para só o ícone abaixo de 1024px, onde a faixa do header
+ * não comporta texto ao lado de quatro ícones.
+ */
+export const HEADER_ACTION =
+  "text-14 border-border bg-surface hover:border-focus flex h-11 items-center gap-2 rounded-full border px-5 font-medium transition-colors max-lg:size-11 max-lg:justify-center max-lg:px-0";
 
 const ICON_BUTTON =
   "grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-text-muted transition-colors hover:text-text";
@@ -47,6 +57,13 @@ type HeaderProps = {
   /** Padrão: a saudação do painel. Outras rotas passam o nome da seção. */
   title?: React.ReactNode;
   subtitle?: string;
+  /**
+   * Botão pill à esquerda dos ícones circulares. Padrão: nenhum.
+   *
+   * "Adicionar widget" só faz sentido onde há bento para montar, ou seja, no
+   * painel — nas outras rotas o mesmo lugar recebe a ação daquela seção.
+   */
+  action?: React.ReactNode;
 };
 
 const DEFAULT_TITLE = (
@@ -59,6 +76,7 @@ export function Header({
   className,
   title = DEFAULT_TITLE,
   subtitle = "Aqui está o resumo do seu mercado hoje.",
+  action,
 }: HeaderProps) {
   return (
     // Abaixo de 640px a saudacao quebra para uma segunda linha de largura
@@ -75,14 +93,7 @@ export function Header({
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3">
-        <button
-          type="button"
-          className="text-14 border-border bg-surface hover:border-focus flex h-11 items-center gap-2 rounded-full border px-5 font-medium transition-colors max-lg:px-0 max-lg:size-11 max-lg:justify-center"
-        >
-          {/* O rotulo colapsa para so o icone abaixo de 1024px. */}
-          <span className="max-lg:sr-only">Adicionar widget</span>
-          <Plus size={18} strokeWidth={2} aria-hidden />
-        </button>
+        {action}
 
         <IconButton label="Recompensas">
           <Gift size={20} strokeWidth={1.75} aria-hidden />

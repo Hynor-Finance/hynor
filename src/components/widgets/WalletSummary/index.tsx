@@ -92,7 +92,7 @@ export function WalletSummary({ className }: { className?: string }) {
             className="text-13 border-border bg-surface-sunken hover:border-focus mt-5 flex h-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors"
           >
             <Plus size={16} strokeWidth={2} aria-hidden />
-            Depositar
+            Adicionar lançamento
           </button>
         </>
       )}

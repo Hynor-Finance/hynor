@@ -278,13 +278,13 @@ const POSITION_SEEDS: PositionSeed[] = [
  * import de valor pelo alias `@/` nao resolve fora do bundler, enquanto o
  * import de tipo desaparece na remocao de tipos.
  */
-const CLASS_LABEL: Record<AssetClass, string> = {
+const CLASS_LABEL = {
   stocks: "Ações Brasil",
   etf: "ETFs Internacionais",
   reit: "FIIs",
   fixed: "Renda Fixa",
   crypto: "Cripto",
-};
+} as const satisfies Partial<Record<AssetClass, string>>;
 
 /** Centavos -> `"1234.56"`. Divisão só aqui, na borda da serialização. */
 function centsToDecimal(cents: number): Decimal {
@@ -319,7 +319,9 @@ export function mockWallet(): Wallet {
   }));
 
   /** Agrega por classe preservando a ordem de `ASSET_CLASSES`. */
-  const groups = (Object.keys(CLASS_LABEL) as AssetClass[]).flatMap((assetClass) => {
+  const held = Object.keys(CLASS_LABEL) as (keyof typeof CLASS_LABEL)[];
+
+  const groups = held.flatMap((assetClass) => {
     const members = priced.filter((item) => item.seed.assetClass === assetClass);
     if (members.length === 0) return [];
 

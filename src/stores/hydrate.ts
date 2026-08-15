@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { useLayoutStore } from "@/stores/layout-store";
 import { usePrivacyStore } from "@/stores/privacy-store";
+import { useTargetAllocationStore } from "@/stores/target-allocation-store";
 
 /**
  * Reidrata os stores persistidos depois da montagem.
@@ -19,5 +20,6 @@ export function useHydrateStores() {
   useEffect(() => {
     void useLayoutStore.persist.rehydrate();
     void usePrivacyStore.persist.rehydrate();
+    void useTargetAllocationStore.persist.rehydrate();
   }, []);
 }

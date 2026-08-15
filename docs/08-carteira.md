@@ -38,6 +38,9 @@ embaralhar isso só tiraria sentido. Também evita um segundo array de ordem no
 
 `PortfolioPerformance` é reaproveitado inteiro, sem variante.
 
+A pill do header aqui é **"Configurar carteira"**, e leva a `/carteira/distribuicao`.
+"Adicionar widget" só existe no painel — é a única rota com bento para montar.
+
 ## Widgets
 
 **Patrimônio investido.** Anatomia do card de portfólio do painel — valor em 34px,
@@ -45,6 +48,10 @@ pill de variação alinhada ao topo dele, ação ao pé. O miolo é a conta que 
 por classe não mostra: custo total, resultado não realizado e caixa disponível. Os
 três pares vão num `<dl>`, não em `<div>`s: o leitor de tela anuncia "Custo total,
 R$ 227.255,60" em vez de dois fragmentos soltos na mesma linha.
+
+A ação ao pé é **"Adicionar lançamento"** — registrar aporte, compra ou venda. Não é
+"Depositar": aqui não se transfere dinheiro para lugar nenhum, se registra o que já
+aconteceu na corretora.
 
 **Alocação por classe.** Donut em **SVG puro**, ao lado da legenda. Cada fatia é um
 `<circle>` com `stroke-dasharray`: o traço desenha o arco, o vão desenha o resto.
@@ -95,8 +102,58 @@ aquele tom a eixo de gráfico, abreviação de mês e timestamp.
 - **Cotação não leva `data-sensitive`**: é preço público de mercado, como os índices
   em Destaques do mercado. Quantidade, preço médio, valor, resultado e participação
   levam.
-- Rolagem horizontal a partir de 780px, nunca compressão: apertar a tabela quebra
+- Rolagem horizontal a partir de 880px, nunca compressão: apertar a tabela quebra
   "R$ 249.196,00" no meio e destrói a leitura da coluna.
+
+### Participação e meta
+
+A coluna **Participação** traz o percentual real e uma barra na cor da classe, com um
+**risco branco na posição da meta**. É o que transforma a barra numa comparação em
+vez de num enfeite: dá para ver que a classe passou do alvo antes de ler os dois
+números. A coluna **Ideal**, ao lado, traz a meta em número.
+
+Dentro do grupo, cada posição recebe a meta da classe **dividida por igual entre as
+posições que a compõem** — sete ações com meta de 30% dão 4,29% cada. É convenção: o
+produto não sabe qual ação deveria pesar mais, e qualquer outra divisão inventaria
+uma preferência que ninguém declarou.
+
+Classe sem meta definida fica com traço na coluna Ideal, não com "0%" — zero
+afirmaria uma decisão que ninguém tomou.
+
+## Distribuição da carteira
+
+Rota `/carteira/distribuicao`, uma coisa só na tela: é página de decisão, não de
+leitura. Card com o donut das metas à esquerda e a lista editável à direita, limitado
+a 960px — esticado até 1440, cada linha viraria um campo de 1.100px para um número de
+dois dígitos.
+
+Cada linha tem a cor da classe, o rótulo, os botões de menos e mais (passo de 1 p.p.),
+o campo do número e o botão de remover. O campo é `inputMode="numeric"`, não
+`type="number"`: o campo de número traz setas próprias, que brigam com os dois botões
+ao lado, e aceita expoente e sinal, que aqui não existem.
+
+**Grava direto no store persistido, sem botão de salvar.** Cada toque já é a decisão,
+e um "salvar" só criaria um estado intermediário em que a carteira mostra uma meta que
+o usuário acha que mudou.
+
+**O total não é forçado a 100%.** Somar 97% ou 105% é estado legítimo no meio da
+edição; a tela diz o que falta, mas não sequestra o foco nem reescreve o número de
+ninguém. O verde no total aparece só em 100% — e nunca sozinho: o número está do lado
+e a frase abaixo diz quanto falta.
+
+Para acrescentar classe, um `<select>` nativo. Um menu próprio exigiria gerenciar
+foco, Esc e clique fora para chegar ao que o select já faz, inclusive no leitor de
+tela do celular.
+
+O catálogo tem onze classes: as cinco da carteira mais BDRs, Stocks, REITs, Fundos de
+Investimentos, Tesouro Direto e Outros. Cada uma tem token de cor próprio — ver
+`01-design-tokens.md`.
+
+**A meta mora no cliente, as posições vêm da API.** `mergeClassRows`, em
+`lib/target-allocation.ts`, é onde as duas origens viram uma linha só de tabela — e é
+puro, sem React nem `localStorage`, para a regra ser testável sozinha. É também o que
+faz aparecer a linha de uma classe que tem meta e nenhuma posição: sem ela, a meta
+ficaria invisível justamente para quem ainda não a cumpriu.
 
 ## Dados
 
@@ -107,6 +164,11 @@ mock.
 no produto `quantidade × preço`. Multiplicar reais em ponto flutuante e arredondar
 depois é exatamente o defeito que a regra 9 existe para impedir: num extrato de oito
 linhas a soma das partes deixa de bater com o total exibido.
+
+A **distribuição-alvo** não passa pela API: é preferência do dispositivo, no store
+`target-allocation-store`, com a mesma reidratação manual dos outros dois. Na fase 2
+ela vira coluna do usuário no banco, e o ponto de troca é o store — nenhum componente
+muda.
 
 `Wallet.groups` consolida cada classe — contagem, valor, custo, resultado e
 participação — e é estruturalmente compatível com `AllocationSlice`, então serve
