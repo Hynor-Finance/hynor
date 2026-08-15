@@ -3,6 +3,7 @@
 import {
   CircleUser,
   Clock,
+  GraduationCap,
   LayoutGrid,
   PieChart,
   Wallet,
@@ -23,6 +24,7 @@ type DockItem = {
 };
 
 const LEFT_ITEMS: DockItem[] = [
+  { label: "Educação", href: "/educacao", icon: GraduationCap },
   { label: "Carteira", href: "/carteira", icon: PieChart },
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
 ];
@@ -61,10 +63,11 @@ function DockLink({ item, active }: { item: DockItem; active: boolean }) {
  * Navegacao principal. O produto abandona a sidebar: tudo vive nesta dock
  * flutuante, ancorada 24px acima do rodape e centralizada.
  *
- * Seis itens, nao os sete do mockup: o Inicio nao tem entrada propria com
- * icone de casa — e o circulo central, os quatro quadrados. O seletor de
- * widgets, que antes ocupava esse circulo, continua acessivel pelo botao
- * "Adicionar widget" do header.
+ * Sete itens, como no mockup, mas nao os mesmos sete: o Inicio nao tem entrada
+ * propria com icone de casa — e o circulo central, os quatro quadrados. O
+ * seletor de widgets, que antes ocupava esse circulo, continua acessivel pelo
+ * botao "Adicionar widget" do header. A vaga aberta na esquerda ficou com
+ * Educacao, o que devolve tres itens de cada lado e o circulo ao meio exato.
  */
 export function Dock() {
   const pathname = usePathname();
@@ -103,9 +106,7 @@ export function Dock() {
           elevado. Sombra propria, nao herdada da dock.
 
           **E o Inicio.** Nao existe icone de casa na dock: os quatro quadrados
-          no centro sao a rota `/`. Como consequencia sobram cinco itens fora
-          do centro, numero impar — o grupo da esquerda tem dois e o da direita
-          tres, entao o circulo nao cai no meio exato da dock.
+          no centro sao a rota `/`.
         */}
         <div className="grid w-16 place-items-center lg:w-[126px]">
           <Link
