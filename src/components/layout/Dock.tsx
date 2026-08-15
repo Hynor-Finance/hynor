@@ -67,32 +67,52 @@ export function Dock() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Navegação principal"
-      className="shadow-dock fixed bottom-6 left-1/2 z-50 flex h-20 -translate-x-1/2 items-center rounded-full bg-[color-mix(in_srgb,var(--color-surface-dock)_95%,transparent)] px-4 backdrop-blur-xl lg:px-10"
-    >
-      {LEFT_ITEMS.map((item) => (
-        <DockLink key={item.href} item={item} active={pathname === item.href} />
-      ))}
-
+    <>
       {/*
-        Botao central: circulo de 86px, maior que a altura da dock (80px), o
-        que o faz transbordar por cima — e o que produz a leitura de elemento
-        elevado. Sombra propria, nao herdada da dock.
-      */}
-      <div className="grid w-16 place-items-center lg:w-[126px]">
-        <button
-          type="button"
-          aria-label="Adicionar widget"
-          className="bg-surface border-border text-text shadow-dock-fab hover:border-focus grid size-14 -translate-y-0.5 place-items-center rounded-full border transition-colors lg:size-[86px]"
-        >
-          <LayoutGrid size={24} strokeWidth={1.75} aria-hidden />
-        </button>
-      </div>
+        Faixa borrada atras da dock, do rodape ate o nivel do topo dela: 24px
+        de folga + 80px de altura = 104px.
 
-      {RIGHT_ITEMS.map((item) => (
-        <DockLink key={item.href} item={item} active={pathname === item.href} />
-      ))}
-    </nav>
+        A dock ja tem `backdrop-blur` propria, mas so no proprio recorte
+        arredondado — o conteudo que passa por baixo dela ao rolar continuava
+        nitido nos lados e na folga do rodape, e o card cruzava a dock com a
+        borda inteira legivel. O `mask` desfaz o corte reto no topo: sem ele
+        fica uma linha horizontal atravessando a tela onde o borrado comeca.
+
+        `pointer-events-none` porque isto cobre 104px de largura total: sem
+        isso, engoliria o clique em qualquer coisa embaixo.
+      */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-26 backdrop-blur-md [mask-image:linear-gradient(to_top,black_55%,transparent_100%)]"
+      />
+
+      <nav
+        aria-label="Navegação principal"
+        className="shadow-dock fixed bottom-6 left-1/2 z-50 flex h-20 -translate-x-1/2 items-center rounded-full bg-[color-mix(in_srgb,var(--color-surface-dock)_95%,transparent)] px-4 backdrop-blur-xl lg:px-10"
+      >
+        {LEFT_ITEMS.map((item) => (
+          <DockLink key={item.href} item={item} active={pathname === item.href} />
+        ))}
+
+        {/*
+          Botao central: circulo de 86px, maior que a altura da dock (80px), o
+          que o faz transbordar por cima — e o que produz a leitura de elemento
+          elevado. Sombra propria, nao herdada da dock.
+        */}
+        <div className="grid w-16 place-items-center lg:w-[126px]">
+          <button
+            type="button"
+            aria-label="Adicionar widget"
+            className="bg-surface border-border text-text shadow-dock-fab hover:border-focus grid size-14 -translate-y-0.5 place-items-center rounded-full border transition-colors lg:size-[86px]"
+          >
+            <LayoutGrid size={24} strokeWidth={1.75} aria-hidden />
+          </button>
+        </div>
+
+        {RIGHT_ITEMS.map((item) => (
+          <DockLink key={item.href} item={item} active={pathname === item.href} />
+        ))}
+      </nav>
+    </>
   );
 }
