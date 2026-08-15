@@ -1,19 +1,21 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
+
+import { usePrivacyStore } from "@/stores/privacy-store";
 
 /**
  * Alterna o modo privacidade escrevendo `data-privacy` no elemento raiz — o
  * blur em si e uma regra CSS sobre `[data-sensitive]`, em `globals.css`.
  *
- * Estado local por enquanto. Na Etapa 9 migra para o store Zustand com
- * persistencia, mantendo este mesmo efeito no DOM.
+ * O estado vive no store persistido; este componente e o unico que o escreve
+ * no DOM. Ele esta sempre montado, no header, entao o atributo acompanha o
+ * store sem precisar de um efeito global separado.
  */
 export function PrivacyToggle({ className }: { className?: string }) {
-  const [enabled, setEnabled] = useState(false);
-
-  const toggle = useCallback(() => setEnabled((value) => !value), []);
+  const enabled = usePrivacyStore((state) => state.enabled);
+  const toggle = usePrivacyStore((state) => state.toggle);
 
   useEffect(() => {
     document.documentElement.dataset.privacy = enabled ? "on" : "off";
@@ -37,7 +39,9 @@ export function PrivacyToggle({ className }: { className?: string }) {
       type="button"
       onClick={toggle}
       aria-pressed={enabled}
+      aria-keyshortcuts="Meta+Shift+H"
       aria-label={enabled ? "Mostrar valores" : "Ocultar valores"}
+      title={enabled ? "Mostrar valores (⌘⇧H)" : "Ocultar valores (⌘⇧H)"}
       className={className}
     >
       {enabled ? (

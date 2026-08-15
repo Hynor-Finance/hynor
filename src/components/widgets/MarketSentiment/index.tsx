@@ -39,8 +39,13 @@ export function MarketSentiment({ className }: { className?: string }) {
         <ErrorState onRetry={() => void query.refetch()} />
       ) : (
         <>
+          {/*
+            Sem `data-sensitive`: sentimento do mercado e dado publico, como
+            os indices em Destaques do mercado — nao e patrimonio de ninguem.
+            Marcar so o numero seria pior que nao marcar nada, porque o arco
+            logo abaixo desenha o mesmo valor e nao borra junto.
+          */}
           <p
-            data-sensitive
             className="text-48 relative z-10 mt-3 flex items-start font-light"
             role="img"
             aria-label={`Sentimento do mercado: ${formatPercent(query.data.score)}. ${query.data.interpretation}`}
@@ -50,11 +55,33 @@ export function MarketSentiment({ className }: { className?: string }) {
             <span className="text-22 mt-1 ml-0.5 font-light">%</span>
           </p>
 
-          <Gauge value={query.data.score} className="absolute inset-x-0 bottom-0 w-full" />
+          {/*
+            O arco sangra ate as bordas so a partir de `lg`, onde o card tem os
+            328px do mockup. Abaixo disso ele volta a 220px de largura e para
+            de engolir o titulo e o numero — a linha do bento fica em torno de
+            190px de altura, e um arco de 213 nao cabe ali de jeito nenhum.
+          */}
+          <Gauge
+            value={query.data.score}
+            className="absolute inset-x-0 bottom-0 mx-auto w-[220px] lg:w-full"
+          />
 
-          <p className="text-13 text-text-muted absolute bottom-[14%] left-1/2 z-10 w-[170px] -translate-x-1/2">
+          {/*
+            A frase e absoluta sobre o arco so a partir de `lg`. Abaixo disso
+            ela volta ao fluxo, logo depois do numero: escondê-la resolveria o
+            espaco, mas ela e a leitura do valor — e o unico texto que diz o que
+            68% significa.
+          */}
+          <p className="text-13 text-text-muted relative z-10 mt-2 max-w-[170px] lg:absolute lg:bottom-[14%] lg:left-1/2 lg:mt-0 lg:w-[170px] lg:max-w-none lg:-translate-x-1/2">
             {query.data.interpretation}
           </p>
+
+          {/*
+            Reserva a altura do arco reduzido (220 x 215/410 = 115px). Ele e
+            absoluto, entao sem este espacador o card encolheria ate o texto e o
+            arco vazaria por baixo.
+          */}
+          <div aria-hidden className="mt-auto h-[115px] lg:hidden" />
         </>
       )}
     </Card>

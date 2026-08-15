@@ -9,7 +9,7 @@ import { formatRelativeDateTime } from "@/lib/format";
 
 function ActivitySkeleton() {
   return (
-    <ul className="flex flex-1 flex-col justify-between">
+    <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
       {[0, 1, 2, 3].map((row) => (
         <li key={row} className="flex items-center gap-3">
           <Skeleton className="rounded-avatar size-[38px] shrink-0" />
@@ -48,7 +48,13 @@ export function RecentActivity({ className }: { className?: string }) {
       className={className}
     >
       {(entries) => (
-        <ul className="flex flex-1 flex-col justify-between">
+        /*
+          `justify-between` so a partir de `lg`. Abaixo disso a altura do card
+          e ditada pelo vizinho da linha, nao pelos 302px do mockup, e as
+          quatro linhas se espalham ate parecer erro de renderizacao — 60px de
+          respiro entre uma transacao e outra nao lem como lista.
+        */
+        <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
           {entries.map((entry) => (
             <li key={entry.id} className="flex items-center gap-3">
               <Avatar shape="square">{entry.avatar}</Avatar>

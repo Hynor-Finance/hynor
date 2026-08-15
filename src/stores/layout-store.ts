@@ -1,0 +1,51 @@
+"use client";
+
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+import { resolveOrder } from "@/lib/layout-order";
+
+/** Versao na chave: mudanca de formato invalida o persistido em vez de corromper. */
+export const LAYOUT_STORAGE_KEY = "madsen:layout:v1";
+
+type LayoutState = {
+  /** Ids na ordem, nunca coordenadas. Vazio = ainda nao personalizado. */
+  order: string[];
+  /**
+   * **Unica funcao de escrita do layout.** Na fase 2 a sincronizacao com a
+   * coluna `layout` em JSONB acontece aqui dentro — nenhum componente precisa
+   * saber que a ordem passou a viajar pela rede.
+   */
+  setOrder: (order: string[]) => void;
+};
+
+export const useLayoutStore = create<LayoutState>()(
+  persist(
+    (set) => ({
+      order: [],
+      setOrder: (order) => set({ order }),
+    }),
+    {
+      name: LAYOUT_STORAGE_KEY,
+      storage: createJSONStorage(() => localStorage),
+      /**
+       * Reidratacao manual, disparada por `useHydrateStores` depois da
+       * montagem. Sem isso o primeiro render do cliente ja sairia com a ordem
+       * do `localStorage` enquanto o HTML do servidor traz a ordem padrao — o
+       * React acusaria divergencia de hidratacao e descartaria a arvore.
+       */
+      skipHydration: true,
+    },
+  ),
+);
+
+/**
+ * Ordem pronta para renderizar: o persistido reconciliado com o catalogo.
+ *
+ * A reconciliacao fica na leitura, nao na escrita, porque o catalogo muda a
+ * cada versao do app e o persistido nao muda sozinho.
+ */
+export function useWidgetOrder(catalog: readonly string[]): string[] {
+  const order = useLayoutStore((state) => state.order);
+  return resolveOrder(order, catalog);
+}

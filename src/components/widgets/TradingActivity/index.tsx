@@ -91,7 +91,14 @@ export function TradingActivity({ className }: { className?: string }) {
         <div className="flex flex-1 flex-col justify-center">
           {/* Rolagem horizontal quando o card encolhe: as células nunca comprimem,
               porque comprimir destrói a leitura da escala de intensidade. */}
-          <div className="-mx-1 overflow-x-auto px-1 py-1">
+          {/*
+            `pt-1` sem `pb-1`: a folga de 1px existe para o anel de hover da
+            celula nao ser cortado pela rolagem, e embaixo quem da essa folga
+            passou a ser a margem dos rotulos de mes, que agora rolam junto.
+            Manter as duas somaria 4px e deslocaria o bloco inteiro, que e
+            centralizado no card.
+          */}
+          <div className="-mx-1 overflow-x-auto px-1 pt-1">
             <div
               className="grid w-fit grid-flow-col"
               style={{
@@ -115,28 +122,35 @@ export function TradingActivity({ className }: { className?: string }) {
                 />
               ))}
             </div>
-          </div>
 
-          {/*
-            Mesma grade de colunas do heatmap: cada rótulo começa exatamente na
-            coluna em que o mês começa. Com `justify-between` eles ficariam
-            espalhados por igual e deixariam de apontar para o próprio mês.
-          */}
-          <div
-            className="text-11 text-text-faint mt-3 grid w-fit"
-            style={{
-              columnGap: GAP,
-              gridTemplateColumns: `repeat(${query.data.columns}, ${CELL}px)`,
-            }}
-          >
-            {query.data.monthLabels.map((month) => (
-              <span
-                key={`${month.label}-${month.column}`}
-                style={{ gridColumnStart: month.column + 1, gridColumnEnd: "span 3" }}
-              >
-                {month.label}
-              </span>
-            ))}
+            {/*
+              Mesma grade de colunas do heatmap: cada rótulo começa exatamente
+              na coluna em que o mês começa. Com `justify-between` eles ficariam
+              espalhados por igual e deixariam de apontar para o próprio mês.
+
+              Dentro do mesmo contêiner de rolagem que a grade, e não ao lado:
+              rolando separados, o rótulo deixaria de apontar para o próprio mês
+              no primeiro arrasto horizontal.
+            */}
+            <div
+              // `mt-4` e nao `mt-3`: dentro do contêiner de rolagem os 4px de
+              // `py-1` deixaram de separar a grade dos rotulos, e sem a
+              // compensacao a faixa de meses sobe 4px em relacao ao mockup.
+              className="text-11 text-text-faint mt-4 grid w-fit"
+              style={{
+                columnGap: GAP,
+                gridTemplateColumns: `repeat(${query.data.columns}, ${CELL}px)`,
+              }}
+            >
+              {query.data.monthLabels.map((month) => (
+                <span
+                  key={`${month.label}-${month.column}`}
+                  style={{ gridColumnStart: month.column + 1, gridColumnEnd: "span 3" }}
+                >
+                  {month.label}
+                </span>
+              ))}
+            </div>
           </div>
 
           <HeatmapModal

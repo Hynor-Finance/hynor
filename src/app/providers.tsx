@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { isApiError } from "@/lib/api/envelope";
+import { useHydrateStores } from "@/stores/hydrate";
 
 function createQueryClient() {
   return new QueryClient({
@@ -37,6 +38,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
    * compartilhado vazaria cache entre requisições de usuários diferentes.
    */
   const [queryClient] = useState(createQueryClient);
+
+  /** Preferencias salvas no dispositivo: ordem do bento e modo privacidade. */
+  useHydrateStores();
 
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

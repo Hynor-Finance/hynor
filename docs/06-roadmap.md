@@ -168,11 +168,36 @@ prende o foco, fecha com Esc, e a tabela traz 121 linhas com `<caption>`.
 - **A barra de alocação do mockup tem 4 segmentos e a legenda 5 classes.**
   Implementamos 5 — ver `03-widgets.md`.
 
-## Etapa 8 — Proteção patrimonial
+## Etapa 8 — Proteção patrimonial ⏸ adiada
 
 Gradiente, badge com blur, cadeado 3D sangrando 12% para fora, comportamento
 dispensável. Deixado por último entre os widgets porque depende do asset 3D, que é
 dependência externa.
+
+**Adiada por decisão do usuário em 15/08/2026.** O slot da linha 2 da coluna
+esquerda continua com o placeholder; o conteúdo definitivo dessa posição ainda vai
+ser decidido. Nada foi removido — `AssetProtection` em `types/domain.ts`,
+`mockAssetProtection()` e `useAssetProtection()` seguem de pé, e o token
+`--gradient-protection` com o utilitário `bg-protection` também.
+
+**Medições já feitas no mockup**, para quem retomar não repetir o trabalho — e três
+delas contrariam `03-widgets.md`:
+
+- Card de **409 × 268px**, padding horizontal 24px mas **vertical 17-18px**.
+- **A badge é clara, não escura.** Branco translúcido (α ≈ 0,12), não
+  `rgba(0,0,0,0.28)`. Mede 178 × 39px, começa 19px da borda esquerda — 5px à
+  esquerda do padding do resto do conteúdo. O menu de reticências fica **dentro**
+  da badge, não solto no card.
+- **O cadeado não sangra para fora.** O mockup o corta na borda inferior do card,
+  com o raio do card recortando o objeto. Ocupa x 244–400 de 409 (9px de margem à
+  direita), começando em y ≈ 58.
+- Título em duas linhas com pitch de 29px (confere com `--text-26`/1,15), parágrafo
+  em três linhas com pitch de 19px, coluna de texto limitada a ~240px de largura.
+- CTA de **149 × 30px**, ancorada a 24px da esquerda e 17px do fundo.
+- O gradiente medido dá ângulo de ~128°, dentro do erro do de 135° do token — as
+  cores lidas saem mais escuras que o token porque o PNG do mockup inteiro está
+  rebaixado (o fundo lê `(5,5,7)` onde o token diz `#0A0A0A`). **Não recalibre cor
+  pelo mockup**; só geometria.
 
 ## Etapa 9 — Interação e polimento
 
