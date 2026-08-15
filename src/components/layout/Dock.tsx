@@ -3,7 +3,6 @@
 import {
   CircleUser,
   Clock,
-  Home,
   LayoutGrid,
   PieChart,
   Wallet,
@@ -24,7 +23,6 @@ type DockItem = {
 };
 
 const LEFT_ITEMS: DockItem[] = [
-  { label: "Início", href: "/", icon: Home },
   { label: "Carteira", href: "/carteira", icon: PieChart },
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
 ];
@@ -62,6 +60,11 @@ function DockLink({ item, active }: { item: DockItem; active: boolean }) {
 /**
  * Navegacao principal. O produto abandona a sidebar: tudo vive nesta dock
  * flutuante, ancorada 24px acima do rodape e centralizada.
+ *
+ * Seis itens, nao os sete do mockup: o Inicio nao tem entrada propria com
+ * icone de casa — e o circulo central, os quatro quadrados. O seletor de
+ * widgets, que antes ocupava esse circulo, continua acessivel pelo botao
+ * "Adicionar widget" do header.
  */
 export function Dock() {
   const pathname = usePathname();
@@ -98,15 +101,24 @@ export function Dock() {
           Botao central: circulo de 86px, maior que a altura da dock (80px), o
           que o faz transbordar por cima — e o que produz a leitura de elemento
           elevado. Sombra propria, nao herdada da dock.
+
+          **E o Inicio.** Nao existe icone de casa na dock: os quatro quadrados
+          no centro sao a rota `/`. Como consequencia sobram cinco itens fora
+          do centro, numero impar — o grupo da esquerda tem dois e o da direita
+          tres, entao o circulo nao cai no meio exato da dock.
         */}
         <div className="grid w-16 place-items-center lg:w-[126px]">
-          <button
-            type="button"
-            aria-label="Adicionar widget"
-            className="bg-surface border-border text-text shadow-dock-fab hover:border-focus grid size-14 -translate-y-0.5 place-items-center rounded-full border transition-colors lg:size-[86px]"
+          <Link
+            href="/"
+            aria-label="Início"
+            aria-current={pathname === "/" ? "page" : undefined}
+            className={cn(
+              "bg-surface text-text shadow-dock-fab grid size-14 -translate-y-0.5 place-items-center rounded-full border transition-colors lg:size-[86px]",
+              pathname === "/" ? "border-focus" : "border-border hover:border-focus",
+            )}
           >
             <LayoutGrid size={24} strokeWidth={1.75} aria-hidden />
-          </button>
+          </Link>
         </div>
 
         {RIGHT_ITEMS.map((item) => (

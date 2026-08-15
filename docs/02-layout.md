@@ -42,24 +42,35 @@ Contêiner totalmente arredondado em `--color-surface-dock` a 95% de opacidade c
 
 Medidas do mockup: **962 × 80px**, centralizada. O espaçamento é muito maior do que
 o tamanho do glifo sugere — o **pitch entre ícones é de ~126px**, com 40px de
-padding nas pontas. Implementado como sete slots de largura fixa, não como ícones
-com gap. Abaixo de `lg` o slot encolhe para 64px.
+padding nas pontas. Implementado como slots de largura fixa, não como ícones com
+gap. Abaixo de `lg` o slot encolhe para 64px.
 
-Sete itens, nesta ordem:
+Seis itens, nesta ordem:
 
 | # | Item | Ícone | Rota |
 | --- | --- | --- | --- |
-| 1 | Início | `Home` | `/` |
-| 2 | Carteira | `PieChart` | `/carteira` |
-| 3 | Histórico | `Clock` | `/historico` |
-| 4 | **Central** | `LayoutGrid` | abre o seletor de widgets |
-| 5 | Mercado | `Wallet` | `/mercado` |
-| 6 | Relatórios | `Zap` | `/relatorios` |
-| 7 | Perfil | `CircleUser` | `/perfil` |
+| 1 | Carteira | `PieChart` | `/carteira` |
+| 2 | Histórico | `Clock` | `/historico` |
+| 3 | **Central — Início** | `LayoutGrid` | `/` |
+| 4 | Mercado | `Wallet` | `/mercado` |
+| 5 | Relatórios | `Zap` | `/relatorios` |
+| 6 | Perfil | `CircleUser` | `/perfil` |
 
 O item central é um círculo de **86px** com `--shadow-dock-fab` própria — maior que
 a altura da dock (80px), então transborda por cima dela. É esse transbordo que
 produz a leitura de elemento elevado; um círculo menor que a dock não a tem.
+
+> **Correção da especificação original.** O mockup traz sete itens, com uma casa
+> para o Início e o círculo central abrindo o seletor de widgets. **Não há ícone de
+> casa:** o Início é o próprio círculo, os quatro quadrados. O seletor de widgets
+> continua acessível pelo botão "Adicionar widget" do header, que já existia — a
+> dock era um segundo caminho para a mesma coisa.
+>
+> Consequência geométrica: sobram cinco itens fora do centro, número ímpar. Dois à
+> esquerda e três à direita, então **o círculo não cai no meio exato da dock**. A
+> alternativa seria manter a largura de 962px com um slot vazio à esquerda, o que
+> centraliza o círculo mas deixa o padding das pontas desigual. Escolhemos manter o
+> padding simétrico e deixar a dock encolher.
 
 **Estados.** Ícone inativo em `--color-text-muted`, ganha `--color-text` no hover.
 O item ativo fica branco e exibe uma **bolinha de 4px** logo abaixo do glifo,
