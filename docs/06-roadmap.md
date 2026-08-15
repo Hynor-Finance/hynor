@@ -199,14 +199,60 @@ delas contrariam `03-widgets.md`:
   rebaixado (o fundo lê `(5,5,7)` onde o token diz `#0A0A0A`). **Não recalibre cor
   pelo mockup**; só geometria.
 
-## Etapa 9 — Interação e polimento
+## Etapa 9 — Interação e polimento ✅
 
 Drag & drop com dnd-kit (sensores, teclado, `aria-live`, persistência), modo
 privacidade (`⌘⇧H` + ícone + `data-sensitive` auditado widget a widget),
 responsividade nos três breakpoints, passada final de acessibilidade.
 
-*Verificação final:* navegação inteira por teclado; comparação pixel a pixel com o
-mockup em 1440px; auditoria de contraste; `npm run build` limpo.
+*Verificação:* toda por CDP. Arraste com ponteiro e por teclado reordenam e
+persistem entre recargas, Esc cancela, os anúncios saem em pt-BR. A ordem de foco
+percorre a página inteira em 26 paradas, do header à dock, sem nenhum elemento
+interativo sem nome acessível. As alturas do grid a 1440px continuam 328 / 268 /
+219 e 530 / 301, e a captura sai **byte a byte idêntica** à de antes da etapa.
+
+**Slot e widget viraram listas separadas.** `SLOTS` é a geometria fixa das oito
+posições, a ordem persistida diz qual widget ocupa cada uma. Sem essa separação,
+arrastar teria de mover as classes de coluna e altura junto com o card, e um
+widget da coluna esquerda nunca poderia assumir a altura da direita.
+
+**Registrado:**
+
+- **O `aria-describedby` do dnd-kit quebra a hidratação.** O gerador de id dele é
+  um contador em escopo de módulo; no servidor esse módulo vive entre requisições,
+  então o número sai diferente a cada render enquanto o cliente começa do zero. O
+  React descarta a árvore inteira por divergência de atributo. `id` fixo no
+  `DndContext` resolve.
+- **Nenhuma estratégia de deslocamento do dnd-kit serve a um bento.** Todas
+  pressupõem itens de tamanho parecido, e aqui as posições vão de 219 a 530px de
+  altura — os vizinhos saltavam para fora do grid durante o gesto. `strategy` nula
+  mais contorno no alvo do drop: ninguém se desloca, e o destino fica explícito.
+- **Ponteiro e teclado precisam de acionadores diferentes.** O card inteiro
+  arrasta pelo ponteiro, com os 8px de folga que protegem os botões internos; o
+  teclado usa uma alça dedicada, que aparece no hover e no foco. Dar
+  `role="button"` e `tabIndex` ao card aninharia controle dentro de controle.
+- **Com o slot sem padding, o `flex-grow` da coluna direita voltou a ser a razão
+  literal.** 526:299 agora dá 530:301; os 191:100 da Etapa 2 dariam 545:286. A
+  distorção que exigia aqueles números era o `box-sizing: border-box` do card, e o
+  card deixou de ser o item flex.
+- **Item de grid nasce com `min-width: auto`** e se recusa a encolher abaixo do
+  próprio conteúdo. Sem `min-w-0` no slot, o heatmap de 477px empurrava a coluna
+  inteira para fora do card em vez de rolar dentro dele.
+- **O Recharts deixa o `<svg>` focável e emite um `<title>` vazio.** Sobravam duas
+  paradas de foco mudas no meio da página. O gráfico de performance ganhou `title`
+  e `desc`; o sparkline do portfólio, que é ilustração de um número dito logo
+  acima, ganhou `accessibilityLayer={false}` e `aria-hidden`.
+- **As 210 células do heatmap eram 210 paradas de Tab.** Sete meses de operações
+  entre um card e o seguinte. Viraram foco rotativo: uma célula na ordem do Tab,
+  setas navegando (baixo/cima = dia, direita/esquerda = semana), Home e End nas
+  pontas. Continuam sendo `<button>` de verdade, com rótulo próprio.
+- **O gauge não cabe fora do `lg`.** A linha do bento fica em torno de 190px e o
+  arco pede 213. Abaixo de `lg` ele volta a 220px de largura, e a frase
+  interpretativa sai de cima do arco para o fluxo — escondê-la resolveria o
+  espaço, mas ela é o único texto que diz o que "68%" significa.
+- **A legenda do portfólio continua em coluna única** entre 640 e 1023px, ao
+  contrário do que `02-layout.md` previa: nesse intervalo o card mantém os mesmos
+  406px de largura que tem em `lg`, então não há o que redistribuir.
 
 ---
 

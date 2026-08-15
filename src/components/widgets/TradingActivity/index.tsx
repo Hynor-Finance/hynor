@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -67,6 +67,46 @@ export function TradingActivity({ className }: { className?: string }) {
   const [expanded, setExpanded] = useState(false);
   const query = useTradingActivity();
 
+  /**
+   * Foco rotativo: das 210 celulas, so uma esta na ordem do Tab por vez, e as
+   * setas movem entre elas.
+   *
+   * Sem isto o heatmap sozinho responde por 210 paradas de Tab — quem navega
+   * por teclado teria de atravessar sete meses de operacoes, uma tecla por
+   * dia, so para chegar ao card seguinte. As celulas continuam sendo
+   * `<button>` de verdade, cada uma com seu rotulo; muda so quantas delas o
+   * Tab visita.
+   */
+  const [focusIndex, setFocusIndex] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  function moveFocus(target: number, total: number) {
+    const index = Math.max(0, Math.min(total - 1, target));
+    setFocusIndex(index);
+    gridRef.current?.querySelectorAll("button")[index]?.focus();
+  }
+
+  /** Coluna e semana, linha e dia da semana: as setas seguem essa geometria. */
+  function onGridKeyDown(event: React.KeyboardEvent, rows: number, total: number) {
+    const step = {
+      ArrowDown: 1,
+      ArrowUp: -1,
+      ArrowRight: rows,
+      ArrowLeft: -rows,
+    }[event.key];
+
+    if (step !== undefined) {
+      event.preventDefault();
+      moveFocus(focusIndex + step, total);
+      return;
+    }
+
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      moveFocus(event.key === "Home" ? 0 : total - 1, total);
+    }
+  }
+
   return (
     <Card className={cn("flex flex-col", className)}>
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -100,6 +140,12 @@ export function TradingActivity({ className }: { className?: string }) {
           */}
           <div className="-mx-1 overflow-x-auto px-1 pt-1">
             <div
+              ref={gridRef}
+              role="group"
+              aria-label="Operações por dia. Use as setas para navegar entre os dias."
+              onKeyDown={(event) =>
+                onGridKeyDown(event, query.data.rows, query.data.days.length)
+              }
               className="grid w-fit grid-flow-col"
               style={{
                 gap: GAP,
@@ -107,10 +153,12 @@ export function TradingActivity({ className }: { className?: string }) {
                 gridTemplateColumns: `repeat(${query.data.columns}, ${CELL}px)`,
               }}
             >
-              {query.data.days.map((day) => (
+              {query.data.days.map((day, index) => (
                 <button
                   key={day.date}
                   type="button"
+                  tabIndex={index === focusIndex ? 0 : -1}
+                  onFocus={() => setFocusIndex(index)}
                   // `<button>` real, não `<div>`: cada célula é um dado
                   // navegável por teclado, com rótulo próprio.
                   aria-label={`${describeDate(day.date)}, ${day.trades} ${day.trades === 1 ? "operação" : "operações"}`}

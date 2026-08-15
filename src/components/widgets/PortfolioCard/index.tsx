@@ -99,9 +99,17 @@ export function PortfolioCard({ className }: { className?: string }) {
           </div>
           <p className="text-12 text-text-muted mt-1">{query.data.returnLabel}</p>
 
-          <div data-sensitive className="mt-3 h-[70px] w-full">
+          {/*
+            `aria-hidden` porque o sparkline e ilustracao do numero que esta
+            logo acima, com a rentabilidade ao lado — nao ha informacao aqui
+            que ja nao tenha sido dita. E `accessibilityLayer={false}` para o
+            Recharts nao deixar o `<svg>` focavel: sem isto sobra uma parada de
+            foco muda no meio do card, dentro de um no `aria-hidden`.
+          */}
+          <div data-sensitive aria-hidden className="mt-3 h-[70px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
+                accessibilityLayer={false}
                 data={query.data.sparkline.map((value, index) => ({ index, value: Number(value) }))}
                 margin={{ top: 6, right: 4, bottom: 6, left: 4 }}
               >

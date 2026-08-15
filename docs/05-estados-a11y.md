@@ -73,6 +73,24 @@ interpretativa.
 operações. O modal de expansão oferece **alternativa tabular** — `<table>` real com
 `<caption>` e cabeçalhos, não uma reimplementação visual do grid.
 
+O grid usa **foco rotativo**: só uma célula fica na ordem do Tab, e as setas movem
+entre elas — baixo e cima andam um dia, direita e esquerda uma semana, Home e End
+vão às pontas. Sem isso o heatmap sozinho responde por 210 paradas de Tab, e
+alcançar o card seguinte pelo teclado exige atravessar sete meses de operações uma
+tecla por dia.
+
+**Gráficos do Recharts.** Ele deixa o `<svg>` focável para oferecer navegação por
+setas entre os pontos, e emite um `<title>` vazio junto — o resultado é uma parada
+de foco sem nome. Gráfico que carrega informação recebe `title` e `desc`; gráfico
+decorativo, como o sparkline do portfólio, recebe `accessibilityLayer={false}` e
+`aria-hidden`. Nunca `aria-hidden` sozinho: nó focável dentro de subárvore oculta é
+pior que o defeito original.
+
+**O que não é sensível.** `data-sensitive` cobre valor monetário e percentual de
+patrimônio. Índice de mercado e sentimento do mercado não entram — são dados
+públicos. E marcar só o número do gauge seria pior que não marcar nada, porque o
+arco logo abaixo desenha o mesmo valor e não borra junto.
+
 **Foco visível.** Contorno de 2px em `--color-focus` com deslocamento:
 
 ```css

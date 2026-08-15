@@ -121,6 +121,22 @@ repartida pelo `flex-grow`. Os valores de grow que produzem 526 : 299 são
 
 Cada widget é arrastável via **dnd-kit**.
 
+**O slot é a geometria, o widget é o conteúdo.** `SLOTS`, em `BentoGrid.tsx`, são
+as oito posições com suas classes de coluna, linha e altura; a ordem persistida diz
+qual widget ocupa cada uma. Arrastar reordena só a segunda lista. É o que permite
+um widget da coluna esquerda assumir a altura da coluna direita ao ser solto lá.
+
+**Nenhuma estratégia de deslocamento serve aqui.** As prontas do dnd-kit
+pressupõem itens de tamanho parecido, e estas posições vão de 219 a 530px de
+altura — aplicadas, arrastam os vizinhos para fora do grid durante o gesto. A
+`strategy` é nula: ninguém se desloca, e o alvo do drop é indicado por contorno de
+2px em `--color-focus` sobre a posição sob o cursor.
+
+**`id` fixo no `DndContext`.** O gerador de ids do dnd-kit é um contador em escopo
+de módulo. No servidor o módulo sobrevive entre requisições, então o
+`aria-describedby` sai diferente a cada render enquanto o cliente começa do zero, e
+o React descarta a árvore hidratada.
+
 **Sensores.**
 
 ```ts
@@ -133,6 +149,12 @@ useSensors(
 Os 8px de deslocamento no `PointerSensor` são obrigatórios: sem eles, cliques em
 botões dentro dos cards (fechar proteção, trocar período, célula do heatmap) são
 capturados como início de arraste.
+
+**Dois acionadores, não um.** O ponteiro arrasta pelo card inteiro; o teclado, por
+uma alça dedicada no canto superior esquerdo, visível no hover e no foco. Servir os
+dois pelo mesmo nó exigiria dar `role="button"` e `tabIndex` ao card, que é um
+contêiner cheio de links e botões — controle dentro de controle. A alça é um
+`<button>` de verdade e é o único nó que o `KeyboardSensor` observa.
 
 **Teclado.** Reordenação por setas, ativação e confirmação pela barra de espaço.
 
@@ -153,9 +175,17 @@ array persistido entra ao final; id ausente do catálogo é descartado na leitur
 
 | Breakpoint | Comportamento |
 | --- | --- |
-| ≥ 1024px | Bento de 12 colunas, layout completo |
-| 640–1023px | Grid colapsa para **2 colunas**; portfólio perde a altura dupla e distribui a legenda em duas colunas; heatmap ganha rolagem horizontal; gauge reduz para 220px; "Adicionar widget" vira só ícone |
+| ≥ 1024px | Bento de 10 colunas, layout completo |
+| 640–1023px | Grid colapsa para **2 colunas**; portfólio perde a altura dupla; heatmap ganha rolagem horizontal; gauge reduz para 220px e a frase interpretativa volta ao fluxo; últimas atividades trocam `justify-between` por gap fixo; "Adicionar widget" vira só ícone |
 | < 640px | **Coluna única**; dock reduz a 5 ícones; demais ajustes de 640–1023 permanecem |
+
+> **Correção da especificação original.** O texto pedia que o portfólio
+> distribuísse a legenda em duas colunas entre 640 e 1023px. Não há o que
+> redistribuir: nesse intervalo o card mantém os mesmos 406px de largura que tem em
+> `lg`. E as últimas atividades precisaram do ajuste inverso do previsto — abaixo
+> de `lg` a altura do card passa a ser ditada pelo vizinho da linha, e as quatro
+> transações se espalhavam com 60px entre uma e outra até parecer erro de
+> renderização.
 
 O heatmap nunca comprime as células — sempre rolagem horizontal, com as células
 mantendo 14px. Comprimir destrói a legibilidade da escala de intensidade.

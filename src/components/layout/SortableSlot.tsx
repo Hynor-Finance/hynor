@@ -99,7 +99,9 @@ export function SortableSlot({ id, title, className, children }: SortableSlotPro
         className={cn(
           "border-border bg-surface-dock text-text-muted absolute -top-2 -left-2 z-10",
           "grid size-7 place-items-center rounded-full border opacity-0 transition-opacity",
-          "group-hover/slot:opacity-100 focus-visible:opacity-100",
+          // `focus:` alem de `focus-visible:`: a alca precisa aparecer tambem
+          // quando o foco chega por codigo, sem gesto de teclado antes.
+          "group-hover/slot:opacity-100 focus:opacity-100 focus-visible:opacity-100",
           "hover:text-text",
           isDragging && "opacity-100",
         )}

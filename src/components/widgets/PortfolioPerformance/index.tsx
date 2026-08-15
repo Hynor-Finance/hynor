@@ -27,6 +27,18 @@ const RANGES = [
   { value: "all", label: "Tudo" },
 ] as const satisfies readonly { value: PerformanceRange; label: string }[];
 
+/**
+ * Rotulos por extenso para o `<title>` do grafico. "1D" resolve na tela, ao
+ * lado dos irmaos, mas lido em voz alta fora do contexto nao diz nada.
+ */
+const RANGE_SPOKEN: Record<PerformanceRange, string> = {
+  "1d": "de um dia",
+  "7d": "de sete dias",
+  "1m": "de um mês",
+  "1y": "de um ano",
+  all: "completo",
+};
+
 const TICK_COUNT = 7;
 /** Meia distância entre rótulos: além disso, nenhum rótulo é o mais próximo. */
 const TICK_FOCUS_RADIUS = 38;
@@ -34,6 +46,18 @@ const TICK_FOCUS_RADIUS = 38;
 const TICK_INSET = 0.045;
 
 type Point = { at: string; value: number };
+
+/** Resumo falado da serie, para o `<desc>` do SVG. */
+function describeSeries(points: Point[]) {
+  const first = points.at(0);
+  const last = points.at(-1);
+  if (!first || !last) return "Série sem pontos.";
+
+  return (
+    `${points.length} pontos, de ${formatCurrency(first.value)} em ${formatAxisDate(first.at)} ` +
+    `a ${formatCurrency(last.value)} em ${formatAxisDate(last.at)}.`
+  );
+}
 
 function PerformanceSkeleton() {
   return (
@@ -151,6 +175,15 @@ export function PortfolioPerformance({ className }: { className?: string }) {
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={points}
+              /**
+               * O Recharts poe `tabindex="0"` no `<svg>` para oferecer a
+               * navegacao por setas entre os pontos — util, mas ele tambem
+               * emite um `<title>` vazio, e o resultado e uma parada de foco
+               * sem nome no meio da pagina. `title` e `desc` preenchem o nome
+               * e a descricao desse mesmo no.
+               */
+              title={`Performance da carteira, período ${RANGE_SPOKEN[range]}`}
+              desc={describeSeries(points)}
               margin={{ top: 28, right: 0, bottom: 0, left: 0 }}
               onMouseMove={(state) => setCursorX(state.activeCoordinate?.x ?? null)}
               onMouseLeave={() => setCursorX(null)}
