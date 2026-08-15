@@ -18,10 +18,15 @@ import type { AssetClass } from "@/types/domain";
  * texto. Anunciar as duas seria repetir cinco valores seguidos.
  */
 
-const SIZE = 120;
+/**
+ * O vao interno e o que manda no tamanho: `2·raio − traco` = 93px, o
+ * suficiente para "R$ 62.299,00" em 11px caber sem encostar no anel quando o
+ * miolo mostra a fatia apontada.
+ */
+const SIZE = 132;
 const CENTER = SIZE / 2;
-const RADIUS = 48;
-const STROKE = 16;
+const RADIUS = 54;
+const STROKE = 15;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /**
@@ -40,9 +45,14 @@ export type DonutSlice = {
 export function AllocationDonut({
   allocation,
   className,
+  active = null,
+  onHover,
 }: {
   allocation: readonly DonutSlice[];
   className?: string;
+  /** Classe destacada. As demais recuam para 30% de opacidade. */
+  active?: AssetClass | null;
+  onHover?: (assetClass: AssetClass | null) => void;
 }) {
   /**
    * Cresce do nada até a proporção final no primeiro quadro depois da
@@ -109,11 +119,20 @@ export function AllocationDonut({
             fill="none"
             strokeWidth={STROKE}
             strokeLinecap="butt"
+            onMouseEnter={() => onHover?.(slice.assetClass)}
             className={ASSET_STROKE[slice.assetClass]}
             strokeDasharray={`${drawn ? visible : 0} ${CIRCUMFERENCE}`}
             strokeDashoffset={offset}
+            /*
+              `pointer-events: stroke` limita o alvo ao traço: com o padrão,
+              o círculo inteiro — miolo incluído — capturaria o ponteiro, e a
+              última fatia desenhada roubaria o hover de todas as outras.
+            */
             style={{
-              transition: "stroke-dasharray var(--duration-arc) var(--ease-out-expressive)",
+              pointerEvents: onHover ? "stroke" : "none",
+              opacity: active === null || active === slice.assetClass ? 1 : 0.3,
+              transition:
+                "stroke-dasharray var(--duration-arc) var(--ease-out-expressive), opacity var(--duration-hover) ease-out",
             }}
           />
         );

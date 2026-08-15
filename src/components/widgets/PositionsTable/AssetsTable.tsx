@@ -2,6 +2,7 @@
 
 import { CircleCheck, CircleX } from "lucide-react";
 
+import { AssetBadge } from "@/components/ui/AssetIcon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Variation } from "@/components/ui/Variation";
 import {
@@ -12,7 +13,17 @@ import { RebalanceHint } from "@/components/widgets/PositionsTable/RebalanceHint
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatQuantity, formatShare } from "@/lib/format";
 import { targetPerPosition } from "@/lib/target-allocation";
-import type { Decimal, Position } from "@/types/domain";
+import type { AssetClass, Decimal, Position } from "@/types/domain";
+
+/**
+ * Classes em que o ativo tem marca própria.
+ *
+ * Empresa tem logo; cota de fundo imobiliário, título público e criptomoeda
+ * não têm — nesses casos o ícone da classe diz mais do que um emoji genérico
+ * repetido linha após linha. O avatar de ação continua sendo emoji até os
+ * logos existirem como asset; a forma e o tamanho já são os finais.
+ */
+const USES_LOGO = new Set<AssetClass>(["stocks", "stocks-us", "bdr"]);
 
 /** Cripto precisa de casas; ação e cota, não. */
 function quantityOf(position: Position) {
@@ -124,7 +135,11 @@ export function AssetsTable({
             <tr key={position.id} className="border-border border-b last:border-b-0">
               <th scope="row" className="py-3 pr-4 font-normal">
                 <span className="flex items-center gap-3">
-                  <Avatar>{position.avatar}</Avatar>
+                  {USES_LOGO.has(position.assetClass) ? (
+                    <Avatar>{position.avatar}</Avatar>
+                  ) : (
+                    <AssetBadge assetClass={position.assetClass} size="sm" />
+                  )}
                   <span className="min-w-0">
                     <span className="text-14 block font-medium">{position.symbol}</span>
                     <span className="text-13 text-text-muted block truncate">{position.name}</span>

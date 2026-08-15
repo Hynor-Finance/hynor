@@ -53,7 +53,16 @@ A ação ao pé é **"Adicionar lançamento"** — registrar aporte, compra ou v
 "Depositar": aqui não se transfere dinheiro para lugar nenhum, se registra o que já
 aconteceu na corretora.
 
-**Alocação por classe.** Donut em **SVG puro**, ao lado da legenda. Cada fatia é um
+**Alocação por classe.** Donut em **SVG puro**, ao lado da legenda. Apontar uma fatia
+— ou a linha correspondente da legenda — apaga as outras, destaca a linha e troca o
+miolo pelo que aquela fatia é: nome, participação e valor. É a informação que a
+legenda compacta deixou de fora, sem gastar largura fixa com ela. O donut mede 132px
+justamente porque o vão interno precisa de 93px para caber "R$ 62.299,00" em 11px sem
+encostar no anel.
+
+A fatia captura o ponteiro com `pointer-events: stroke`: no padrão, o círculo inteiro
+— miolo incluído — seria alvo, e a última fatia desenhada roubaria o hover de todas as
+outras. Cada fatia é um
 `<circle>` com `stroke-dasharray`: o traço desenha o arco, o vão desenha o resto.
 Recharts entregaria um `<PieChart>` pronto, mas traria junto uma árvore de contexto,
 um `<svg>` focável e o `<title>` vazio que já custou uma parada de foco muda na
@@ -97,6 +106,39 @@ poder pôr controle nenhum dentro dela, daí a conta do rebalanceamento aparecer
 tabela de dentro, onde as células são células. E como o nome acessível de um botão é
 a colagem do que ele contém, a linha carrega `aria-label` próprio: a mesma informação
 como frase, com os rótulos que a tela mostra acima de cada número.
+
+### Ícones de classe
+
+Os ícones das classes são **desenhados no produto**, em `components/ui/AssetIcon.tsx`
+— o `lucide-react` cobre o resto da interface, mas não tem glifo para "FII" nem para
+"Tesouro Direto", e montar essas ideias colando dois ícones prontos sai pior do que
+desenhar. Seguem a métrica do lucide (grade de 24, traço de 1,6, pontas
+arredondadas) para conviverem lado a lado sem parecerem de dois conjuntos, e usam
+`currentColor` para receber a cor da classe.
+
+Cada um em uma ideia: candles para ações, globo para ETFs internacionais, torre com
+janelas para FIIs, curva enquadrada para renda fixa, losango para cripto, certificado
+com selo para BDRs, gráfico de linha para stocks, duas torres para REITs, camadas
+empilhadas para fundos, frontão com colunas para Tesouro Direto, asterisco para
+outros.
+
+Aparecem em três lugares: na linha da classe, na configuração de distribuição e —
+como avatar — nas linhas de ativo cuja classe não tem marca própria.
+
+**Logo só onde existe marca.** Empresa tem logo; cota de fundo imobiliário, título
+público e criptomoeda não têm, e um emoji genérico repetido linha após linha diz
+menos que o ícone da classe. Ações, stocks e BDRs mantêm o avatar — emoji até os
+logos existirem como asset, com forma e tamanho já finais.
+
+### Abertura do grupo
+
+Anima por `grid-template-rows`, de `0fr` a `1fr` — a única forma de transicionar até
+a altura do conteúdo sem medi-la em JavaScript. Exige o filho com `overflow-hidden`,
+senão a tabela vaza durante a transição.
+
+A tabela fica **montada mesmo fechada**, porque desmontar mataria a animação de
+saída. Por isso vai `inert` enquanto o grupo está fechado: sem ele sobrariam paradas
+de Tab dentro de algo que ninguém vê.
 
 ### % na carteira
 

@@ -142,6 +142,8 @@
   --duration-card-enter: 400ms;
   --duration-hover: 160ms;
   --duration-period-swap: 250ms;
+  /* Abertura e fechamento de grupo na tabela de ativos. */
+  --duration-disclosure: 260ms;
 
   --blur-privacy: 7px;
 }

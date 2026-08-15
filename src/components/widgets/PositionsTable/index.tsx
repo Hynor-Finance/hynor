@@ -3,7 +3,7 @@
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
 import { useState } from "react";
 
-import { ASSET_COLOR } from "@/components/ui/Allocation";
+import { AssetBadge } from "@/components/ui/AssetIcon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/StatusState";
 import { Variation } from "@/components/ui/Variation";
@@ -154,13 +154,7 @@ export function PositionsTable({ className }: { className?: string }) {
                       disabled={positions.length === 0}
                       className="group/row flex w-full items-center gap-4 p-4 text-left disabled:cursor-default"
                     >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "size-2.5 shrink-0 rounded-full",
-                          ASSET_COLOR[group.assetClass],
-                        )}
-                      />
+                      <AssetBadge assetClass={group.assetClass} />
                       <span className="text-14 min-w-0 flex-1 truncate font-medium">
                         {group.label}
                       </span>
@@ -207,16 +201,39 @@ export function PositionsTable({ className }: { className?: string }) {
                       />
                     </button>
 
-                    {expanded && (
-                      <AssetsTable
-                        positions={positions}
-                        total={wallet.totalValue}
-                        target={group.target}
-                        label={group.label}
-                        onAddEntry={(position) =>
-                          setPreset({ assetClass: position.assetClass, symbol: position.symbol })
-                        }
-                      />
+                    {/*
+                      Abre por `grid-template-rows`, de 0fr a 1fr: e a unica
+                      forma de animar ate a altura do conteudo sem media-la em
+                      JavaScript. Exige o filho com `overflow-hidden`, senao a
+                      tabela vaza durante a transicao.
+
+                      A tabela fica montada mesmo fechada — desmontar mataria
+                      a animacao de saida —, entao vai `inert` enquanto isso:
+                      sem ele, sobrariam paradas de Tab dentro de um grupo que
+                      ninguem ve.
+                    */}
+                    {positions.length > 0 && (
+                      <div
+                        className={cn(
+                          "grid transition-[grid-template-rows] ease-[var(--ease-out-expressive)] duration-[var(--duration-disclosure)]",
+                          expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                        )}
+                      >
+                        <div inert={!expanded} className="overflow-hidden">
+                          <AssetsTable
+                            positions={positions}
+                            total={wallet.totalValue}
+                            target={group.target}
+                            label={group.label}
+                            onAddEntry={(position) =>
+                              setPreset({
+                                assetClass: position.assetClass,
+                                symbol: position.symbol,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
                     )}
                   </li>
                 );
