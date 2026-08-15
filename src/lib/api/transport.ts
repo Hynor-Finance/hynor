@@ -26,6 +26,7 @@ import {
   mockPortfolio,
   mockRecentActivity,
   mockTradingActivity,
+  mockWallet,
 } from "@/lib/api/mock";
 import { PERFORMANCE_RANGES, type PerformanceRange } from "@/types/domain";
 
@@ -44,6 +45,7 @@ const HANDLERS: Record<string, Handler> = {
   "/protection": () => mockAssetProtection(),
   "/market/highlights": () => mockMarketHighlights(),
   "/trading-activity": () => mockTradingActivity(),
+  "/wallet": () => mockWallet(),
 
   "/performance": (params) => {
     const range = params.get("range") ?? "1m";

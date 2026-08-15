@@ -115,9 +115,18 @@ export function formatSignedPercent(value: number): string {
   return magnitude;
 }
 
-/** `30` -> `"30%"` — proporcoes inteiras da barra de alocacao. */
-export function formatShare(value: number): string {
-  return `${new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(value)}%`;
+/**
+ * `30` -> `"30%"` — proporcoes da barra de alocacao.
+ *
+ * Inteiro por padrao, como no mockup. A carteira pede uma casa: com oito
+ * posicoes, varias caem abaixo de 10% e "5%" contra "5%" nao distingue duas
+ * linhas de tamanhos diferentes.
+ */
+export function formatShare(value: number, fractionDigits = 0): string {
+  return `${new Intl.NumberFormat(LOCALE, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value)}%`;
 }
 
 // -------------------------------------------------------------------- indices

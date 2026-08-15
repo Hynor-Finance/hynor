@@ -86,6 +86,13 @@ describe("formatShare e formatPoints", () => {
     assert.equal(formatShare(5), "5%");
   });
 
+  it("uma casa decimal quando pedida, com zero à direita preservado", () => {
+    assert.equal(formatShare(12.9, 1), "12,9%");
+    // Sem `minimumFractionDigits` isto sairia "5%" e desalinharia a coluna.
+    assert.equal(formatShare(5, 1), "5,0%");
+    assert.equal(formatShare(24.98, 1), "25,0%");
+  });
+
   it("índices levam separador de milhar e sufixo", () => {
     assert.equal(formatPoints(126102), `126.102${NB}pts`);
     assert.equal(formatPoints(3267), `3.267${NB}pts`);

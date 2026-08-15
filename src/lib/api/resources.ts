@@ -15,6 +15,7 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  Wallet,
 } from "@/types/domain";
 
 export function fetchMarketSentiment(): Promise<MarketSentiment> {
@@ -27,6 +28,10 @@ export function fetchPerformance(range: PerformanceRange): Promise<PerformanceSe
 
 export function fetchPortfolio(): Promise<Portfolio> {
   return request<Portfolio>("/portfolio");
+}
+
+export function fetchWallet(): Promise<Wallet> {
+  return request<Wallet>("/wallet");
 }
 
 export function fetchAssetProtection(): Promise<AssetProtection> {

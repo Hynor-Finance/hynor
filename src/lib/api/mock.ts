@@ -11,6 +11,7 @@
 
 import type {
   ActivityEntry,
+  AssetClass,
   AssetProtection,
   Decimal,
   MarketHighlight,
@@ -20,6 +21,7 @@ import type {
   Portfolio,
   TradingActivity,
   TradingDay,
+  Wallet,
 } from "@/types/domain";
 
 // -------------------------------------------------------------------- aleatorio
@@ -154,6 +156,199 @@ export function mockPortfolio(): Portfolio {
       { assetClass: "crypto", label: "Cripto", share: 5, value: "12449.60" },
     ],
   };
+}
+
+// ---------------------------------------------------------------------- carteira
+
+/**
+ * Posições da carteira.
+ *
+ * **Toda a aritmética acontece em centavos inteiros**, e o arredondamento é
+ * único, no produto `quantidade × preço`. Multiplicar reais em ponto flutuante
+ * e só depois arredondar é exatamente o defeito que a regra 9 existe para
+ * impedir: `0.1 * 3` não é `0.3`, e num extrato de oito linhas a soma das
+ * partes deixa de bater com o total exibido.
+ *
+ * Os subtotais por classe reproduzem os do card de portfólio — 74.758,80 em
+ * ações, 37.389,60 em ETFs, 62.299,00 em FIIs, 62.299,00 em renda fixa e
+ * 12.449,60 em cripto. Quem abrir as duas telas lado a lado vê o mesmo
+ * patrimônio, não duas verdades.
+ */
+type PositionSeed = {
+  id: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  quantity: number;
+  /** Em centavos, por unidade. */
+  averagePriceCents: number;
+  lastPriceCents: number;
+  avatar: string;
+};
+
+const POSITION_SEEDS: PositionSeed[] = [
+  {
+    id: "pos-itub4",
+    symbol: "ITUB4",
+    name: "Itaú Unibanco PN",
+    assetClass: "stocks",
+    quantity: 1000,
+    averagePriceCents: 2680,
+    lastPriceCents: 3215,
+    avatar: "🏦",
+  },
+  {
+    id: "pos-petr4",
+    symbol: "PETR4",
+    name: "Petrobras PN",
+    assetClass: "stocks",
+    quantity: 800,
+    averagePriceCents: 3610,
+    lastPriceCents: 3473,
+    avatar: "🛢️",
+  },
+  {
+    id: "pos-vale3",
+    symbol: "VALE3",
+    name: "Vale ON",
+    assetClass: "stocks",
+    quantity: 240,
+    averagePriceCents: 5844,
+    lastPriceCents: 6177,
+    avatar: "⛏️",
+  },
+  {
+    id: "pos-ivvb11",
+    symbol: "IVVB11",
+    name: "iShares S&P 500",
+    assetClass: "etf",
+    quantity: 240,
+    averagePriceCents: 13120,
+    lastPriceCents: 15579,
+    avatar: "🇺🇸",
+  },
+  {
+    id: "pos-mxrf11",
+    symbol: "MXRF11",
+    name: "Maxi Renda FII",
+    assetClass: "reit",
+    quantity: 3400,
+    averagePriceCents: 988,
+    lastPriceCents: 1039,
+    avatar: "🏢",
+  },
+  {
+    id: "pos-xpml11",
+    symbol: "XPML11",
+    name: "XP Malls FII",
+    assetClass: "reit",
+    quantity: 300,
+    averagePriceCents: 9450,
+    lastPriceCents: 8991,
+    avatar: "🏬",
+  },
+  {
+    id: "pos-selic29",
+    symbol: "SELIC 2029",
+    name: "Tesouro Selic 2029",
+    assetClass: "fixed",
+    quantity: 4,
+    averagePriceCents: 1_398_000,
+    lastPriceCents: 1_557_475,
+    avatar: "🏛️",
+  },
+  {
+    id: "pos-btc",
+    symbol: "BTC",
+    name: "Bitcoin",
+    assetClass: "crypto",
+    // Fracionária de propósito: é a linha que prova a coluna de quantidade
+    // com casas decimais, e a única em que `quantity × preço` não é inteiro.
+    quantity: 0.02,
+    averagePriceCents: 41_000_000,
+    lastPriceCents: 62_248_000,
+    avatar: "₿",
+  },
+];
+
+/**
+ * Rotulos e **ordem de exibicao** das classes, na mesma sequencia de
+ * `ASSET_CLASSES`. A ordem sai daqui, e nao de um import daquela constante,
+ * porque este modulo e importado direto pelo runner de teste do Node: um
+ * import de valor pelo alias `@/` nao resolve fora do bundler, enquanto o
+ * import de tipo desaparece na remocao de tipos.
+ */
+const CLASS_LABEL: Record<AssetClass, string> = {
+  stocks: "Ações Brasil",
+  etf: "ETFs Internacionais",
+  reit: "FIIs",
+  fixed: "Renda Fixa",
+  crypto: "Cripto",
+};
+
+/** Centavos -> `"1234.56"`. Divisão só aqui, na borda da serialização. */
+function centsToDecimal(cents: number): Decimal {
+  return (cents / 100).toFixed(2);
+}
+
+export function mockWallet(): Wallet {
+  const priced = POSITION_SEEDS.map((seed) => {
+    // Um arredondamento só, no produto — como faria a coluna `numeric`.
+    const valueCents = Math.round(seed.quantity * seed.lastPriceCents);
+    const costCents = Math.round(seed.quantity * seed.averagePriceCents);
+    return { seed, valueCents, costCents };
+  });
+
+  const totalCents = priced.reduce((sum, item) => sum + item.valueCents, 0);
+  const investedCents = priced.reduce((sum, item) => sum + item.costCents, 0);
+
+  const positions = priced.map(({ seed, valueCents, costCents }) => ({
+    id: seed.id,
+    symbol: seed.symbol,
+    name: seed.name,
+    assetClass: seed.assetClass,
+    quantity: String(seed.quantity),
+    averagePrice: centsToDecimal(seed.averagePriceCents),
+    lastPrice: centsToDecimal(seed.lastPriceCents),
+    value: centsToDecimal(valueCents),
+    cost: centsToDecimal(costCents),
+    profit: centsToDecimal(valueCents - costCents),
+    profitPercent: round2(((valueCents - costCents) / costCents) * 100),
+    share: round2((valueCents / totalCents) * 100),
+    avatar: seed.avatar,
+  }));
+
+  /** Agrega por classe preservando a ordem de `ASSET_CLASSES`. */
+  const allocation = (Object.keys(CLASS_LABEL) as AssetClass[]).flatMap((assetClass) => {
+    const cents = priced
+      .filter((item) => item.seed.assetClass === assetClass)
+      .reduce((sum, item) => sum + item.valueCents, 0);
+
+    if (cents === 0) return [];
+
+    return [
+      {
+        assetClass,
+        label: CLASS_LABEL[assetClass],
+        share: round2((cents / totalCents) * 100),
+        value: centsToDecimal(cents),
+      },
+    ];
+  });
+
+  return {
+    totalValue: centsToDecimal(totalCents),
+    investedValue: centsToDecimal(investedCents),
+    profit: centsToDecimal(totalCents - investedCents),
+    profitPercent: round2(((totalCents - investedCents) / investedCents) * 100),
+    cash: centsToDecimal(431_275),
+    positions,
+    allocation,
+  };
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 // -------------------------------------------------------- proteção patrimonial

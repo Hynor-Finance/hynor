@@ -15,6 +15,7 @@ fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`
 | `docs/05-estados-a11y.md` | Loading / empty / error, modo privacidade, acessibilidade |
 | `docs/06-roadmap.md` | Ordem de implementação em etapas verificáveis |
 | `docs/07-marca.md` | Logo: assets, geometria, gradiente metálico, regras de uso |
+| `docs/08-carteira.md` | Rota `/carteira`: casca compartilhada, layout, tabela de posições |
 
 ## Regras invioláveis
 

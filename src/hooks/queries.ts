@@ -17,6 +17,7 @@ import {
   fetchPortfolio,
   fetchRecentActivity,
   fetchTradingActivity,
+  fetchWallet,
 } from "@/lib/api/resources";
 import { queryKeys } from "@/lib/query-keys";
 import type {
@@ -28,6 +29,7 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  Wallet,
 } from "@/types/domain";
 
 export function useMarketSentiment(): UseQueryResult<MarketSentiment> {
@@ -53,6 +55,13 @@ export function usePortfolio(): UseQueryResult<Portfolio> {
   return useQuery({
     queryKey: queryKeys.portfolio.all,
     queryFn: fetchPortfolio,
+  });
+}
+
+export function useWallet(): UseQueryResult<Wallet> {
+  return useQuery({
+    queryKey: queryKeys.wallet,
+    queryFn: fetchWallet,
   });
 }
 

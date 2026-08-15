@@ -59,6 +59,47 @@ export type Portfolio = {
   allocation: AllocationSlice[];
 };
 
+// ---------------------------------------------------------------------- carteira
+
+export type Position = {
+  id: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  /** Cotas ou unidades. Cripto tem casas decimais; ação, não. */
+  quantity: Decimal;
+  /** Preço médio de aquisição, por unidade. */
+  averagePrice: Decimal;
+  /** Cotação atual, por unidade. */
+  lastPrice: Decimal;
+  /** `quantity × lastPrice`, calculado na origem — nunca no componente. */
+  value: Decimal;
+  /** Custo total da posição: `quantity × averagePrice`. */
+  cost: Decimal;
+  /** Resultado não realizado em reais. Assinado. */
+  profit: Decimal;
+  /** Resultado não realizado em pontos percentuais. Assinado. */
+  profitPercent: number;
+  /** Participação na carteira, em pontos percentuais. */
+  share: number;
+  /** Emoji usado como avatar enquanto não há logo real. */
+  avatar: string;
+};
+
+export type Wallet = {
+  /** Soma das posições. Não inclui o caixa. */
+  totalValue: Decimal;
+  /** Quanto custou o que está em carteira hoje. */
+  investedValue: Decimal;
+  profit: Decimal;
+  profitPercent: number;
+  /** Saldo parado, fora das posições. */
+  cash: Decimal;
+  positions: Position[];
+  /** Mesma quebra por classe do card de portfólio, já ordenada por valor. */
+  allocation: AllocationSlice[];
+};
+
 // -------------------------------------------------------- proteção patrimonial
 
 export type AssetProtection = {

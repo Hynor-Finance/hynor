@@ -42,7 +42,24 @@ function IconButton({ label, children, shortcut, badge }: IconButtonProps) {
   );
 }
 
-export function Header({ className }: { className?: string }) {
+type HeaderProps = {
+  className?: string;
+  /** Padrão: a saudação do painel. Outras rotas passam o nome da seção. */
+  title?: React.ReactNode;
+  subtitle?: string;
+};
+
+const DEFAULT_TITLE = (
+  <>
+    Olá, Pedro <span aria-hidden>👋</span>
+  </>
+);
+
+export function Header({
+  className,
+  title = DEFAULT_TITLE,
+  subtitle = "Aqui está o resumo do seu mercado hoje.",
+}: HeaderProps) {
   return (
     // Abaixo de 640px a saudacao quebra para uma segunda linha de largura
     // total (`order-last`), deixando logo e acoes dividirem a primeira.
@@ -53,12 +70,8 @@ export function Header({ className }: { className?: string }) {
       <Logo variant="symbol" className="h-11 w-auto shrink-0 sm:hidden" />
 
       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
-        <p className="text-24 font-semibold">
-          Olá, Pedro <span aria-hidden>👋</span>
-        </p>
-        <p className="text-13 text-text-muted mt-1 truncate">
-          Aqui está o resumo do seu mercado hoje.
-        </p>
+        <h1 className="text-24 font-semibold">{title}</h1>
+        <p className="text-13 text-text-muted mt-1 truncate">{subtitle}</p>
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3">

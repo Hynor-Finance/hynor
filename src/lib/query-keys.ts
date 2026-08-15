@@ -20,6 +20,8 @@ export const queryKeys = {
     allocation: ["portfolio", "allocation"] as const,
   },
 
+  wallet: ["wallet"] as const,
+
   protection: ["protection"] as const,
 
   tradingActivity: ["trading-activity"] as const,

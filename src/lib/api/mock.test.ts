@@ -8,6 +8,7 @@ import {
   mockPortfolio,
   mockRecentActivity,
   mockTradingActivity,
+  mockWallet,
 } from "./mock.ts";
 
 describe("mockPortfolio", () => {
@@ -218,5 +219,98 @@ describe("mockMarketSentiment", () => {
     assert.equal(sentiment.score, 68);
     assert.ok(sentiment.score >= 0 && sentiment.score <= 100);
     assert.ok(sentiment.interpretation.length > 0);
+  });
+});
+
+/** Centavos inteiros: comparar reais em ponto flutuante com `===` falha sozinho. */
+const cents = (value: string | number) => Math.round(Number(value) * 100);
+
+describe("mockWallet", () => {
+  it("as posições somam exatamente o patrimônio total", () => {
+    const wallet = mockWallet();
+    const soma = wallet.positions.reduce((total, p) => total + cents(p.value), 0);
+
+    assert.equal(soma, cents(wallet.totalValue));
+  });
+
+  it("resultado é a diferença entre valor de mercado e custo", () => {
+    const wallet = mockWallet();
+
+    assert.equal(cents(wallet.profit), cents(wallet.totalValue) - cents(wallet.investedValue));
+    assert.equal(
+      wallet.positions.reduce((total, p) => total + cents(p.cost), 0),
+      cents(wallet.investedValue),
+    );
+  });
+
+  it("valor e custo de cada posição saem de um único arredondamento", () => {
+    for (const position of mockWallet().positions) {
+      const quantidade = Number(position.quantity);
+
+      assert.equal(cents(position.value), Math.round(quantidade * cents(position.lastPrice)));
+      assert.equal(cents(position.cost), Math.round(quantidade * cents(position.averagePrice)));
+      assert.equal(cents(position.profit), cents(position.value) - cents(position.cost));
+    }
+  });
+
+  it("o sinal do percentual acompanha o do resultado", () => {
+    for (const position of mockWallet().positions) {
+      assert.equal(Math.sign(position.profitPercent), Math.sign(cents(position.profit)));
+    }
+
+    // A carteira tem ganho e perda: sem os dois, a tabela nunca exerceria a
+    // seta para baixo nem a cor de queda.
+    const percentuais = mockWallet().positions.map((p) => p.profitPercent);
+    assert.ok(percentuais.some((p) => p > 0));
+    assert.ok(percentuais.some((p) => p < 0));
+  });
+
+  it("as participações somam 100% dentro do erro de arredondamento", () => {
+    const wallet = mockWallet();
+    const soma = wallet.positions.reduce((total, p) => total + p.share, 0);
+
+    // Oito arredondamentos de duas casas: no pior caso 8 x 0,005.
+    assert.ok(Math.abs(soma - 100) <= 0.04, `soma das participações: ${soma}`);
+  });
+
+  it("a quebra por classe reproduz a do card de portfólio", () => {
+    const wallet = mockWallet();
+    const portfolio = mockPortfolio();
+
+    // As duas telas mostram o mesmo patrimônio. Se este teste quebrar, o
+    // usuário vê dois totais diferentes conforme a página que abrir.
+    assert.equal(cents(wallet.totalValue), cents(portfolio.totalValue));
+
+    for (const slice of portfolio.allocation) {
+      const espelho = wallet.allocation.find((s) => s.assetClass === slice.assetClass);
+      assert.ok(espelho, `classe ausente na carteira: ${slice.assetClass}`);
+      assert.equal(cents(espelho.value), cents(slice.value));
+    }
+  });
+
+  it("toda posição pertence a uma classe presente na alocação", () => {
+    const wallet = mockWallet();
+    const classes = new Set(wallet.allocation.map((slice) => slice.assetClass));
+
+    for (const position of wallet.positions) {
+      assert.ok(classes.has(position.assetClass), position.symbol);
+    }
+  });
+
+  it("todo valor monetário é string com duas casas", () => {
+    const wallet = mockWallet();
+    const monetarios = [
+      wallet.totalValue,
+      wallet.investedValue,
+      wallet.profit,
+      wallet.cash,
+      ...wallet.positions.flatMap((p) => [p.value, p.cost, p.profit, p.averagePrice, p.lastPrice]),
+      ...wallet.allocation.map((s) => s.value),
+    ];
+
+    for (const valor of monetarios) {
+      assert.equal(typeof valor, "string");
+      assert.match(valor, /^-?\d+\.\d{2}$/);
+    }
   });
 });

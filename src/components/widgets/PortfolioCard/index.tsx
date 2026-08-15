@@ -3,6 +3,7 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 
+import { ASSET_COLOR, AllocationBar } from "@/components/ui/Allocation";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/StatusState";
@@ -10,20 +11,6 @@ import { Variation } from "@/components/ui/Variation";
 import { usePortfolio } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatShare } from "@/lib/format";
-import type { AllocationSlice, AssetClass } from "@/types/domain";
-
-/**
- * Classes escritas por extenso — o Tailwind não gera classe montada em tempo
- * de execução. A mesma cor serve à bolinha da legenda e ao segmento da barra,
- * que é o que permite ler um pelo outro.
- */
-const ASSET_COLOR: Record<AssetClass, string> = {
-  stocks: "bg-asset-stocks",
-  etf: "bg-asset-etf",
-  reit: "bg-asset-reit",
-  fixed: "bg-asset-fixed",
-  crypto: "bg-asset-crypto",
-};
 
 function PortfolioSkeleton() {
   return (
@@ -41,28 +28,6 @@ function PortfolioSkeleton() {
         ))}
       </div>
       <Skeleton className="h-11 w-full rounded-full" />
-    </div>
-  );
-}
-
-/**
- * Barra de alocação.
- *
- * Segmentos proporcionais, totalmente arredondados e **separados por gap** —
- * uma barra contínua lê muito pior. As larguras usam `flex-grow` com
- * `flex-basis: 0`, então o gap sai da largura total sem distorcer as
- * proporções entre segmentos.
- */
-function AllocationBar({ allocation }: { allocation: AllocationSlice[] }) {
-  return (
-    <div className="flex h-2 gap-[3px]" aria-hidden>
-      {allocation.map((slice) => (
-        <span
-          key={slice.assetClass}
-          style={{ flexGrow: slice.share }}
-          className={cn("basis-0 rounded-full", ASSET_COLOR[slice.assetClass])}
-        />
-      ))}
     </div>
   );
 }
