@@ -17,19 +17,27 @@ import {
 
 import {
   addWalletEntry,
+  fetchArticles,
   fetchAssetCatalog,
   fetchAssetProtection,
+  fetchDividends,
+  fetchHistory,
+  fetchLearningTracks,
   fetchMarketHighlights,
   fetchMarketSentiment,
   fetchPerformance,
+  fetchMarketMovers,
   fetchPortfolio,
+  fetchProfile,
   fetchRecentActivity,
+  fetchReports,
   fetchTradingActivity,
   fetchWallet,
 } from "@/lib/api/resources";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   ActivityEntry,
+  Article,
   AssetOption,
   AssetProtection,
   MarketHighlight,
@@ -38,7 +46,13 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  DividendsReport,
+  HistorySummary,
+  LearningTrack,
+  MarketMovers,
   NewWalletEntry,
+  Profile,
+  ReportFile,
   Wallet,
   WalletEntry,
 } from "@/types/domain";
@@ -98,6 +112,62 @@ export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWa
   return useMutation({
     mutationFn: addWalletEntry,
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.wallet }),
+  });
+}
+
+export function useHistory(): UseQueryResult<HistorySummary> {
+  return useQuery({
+    queryKey: queryKeys.history,
+    queryFn: fetchHistory,
+  });
+}
+
+export function useMarketMovers(): UseQueryResult<MarketMovers> {
+  return useQuery({
+    queryKey: queryKeys.market.movers,
+    queryFn: fetchMarketMovers,
+  });
+}
+
+/** Proventos fecham no mês: revalidar de minuto em minuto não muda nada. */
+export function useDividends(): UseQueryResult<DividendsReport> {
+  return useQuery({
+    queryKey: queryKeys.dividends,
+    queryFn: fetchDividends,
+    staleTime: 60 * 60_000,
+  });
+}
+
+export function useReports(): UseQueryResult<ReportFile[]> {
+  return useQuery({
+    queryKey: queryKeys.reports,
+    queryFn: fetchReports,
+    staleTime: 60 * 60_000,
+  });
+}
+
+export function useLearningTracks(): UseQueryResult<LearningTrack[]> {
+  return useQuery({
+    queryKey: queryKeys.learning.tracks,
+    queryFn: fetchLearningTracks,
+    staleTime: 60 * 60_000,
+  });
+}
+
+export function useArticles(): UseQueryResult<Article[]> {
+  return useQuery({
+    queryKey: queryKeys.learning.articles,
+    queryFn: fetchArticles,
+    staleTime: 15 * 60_000,
+  });
+}
+
+export function useProfile(): UseQueryResult<Profile> {
+  return useQuery({
+    queryKey: queryKeys.profile,
+    queryFn: fetchProfile,
+    // Dados de conta mudam por ação do usuário, não sozinhos.
+    staleTime: Infinity,
   });
 }
 

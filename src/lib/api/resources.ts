@@ -8,6 +8,7 @@
 import { request, send } from "@/lib/api/transport";
 import type {
   ActivityEntry,
+  Article,
   AssetOption,
   AssetProtection,
   MarketHighlight,
@@ -16,7 +17,13 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  DividendsReport,
+  HistorySummary,
+  LearningTrack,
+  MarketMovers,
   NewWalletEntry,
+  Profile,
+  ReportFile,
   Wallet,
   WalletEntry,
 } from "@/types/domain";
@@ -43,6 +50,34 @@ export function fetchAssetCatalog(): Promise<AssetOption[]> {
 
 export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/entries", entry);
+}
+
+export function fetchHistory(): Promise<HistorySummary> {
+  return request<HistorySummary>("/history");
+}
+
+export function fetchMarketMovers(): Promise<MarketMovers> {
+  return request<MarketMovers>("/market/movers");
+}
+
+export function fetchDividends(): Promise<DividendsReport> {
+  return request<DividendsReport>("/dividends");
+}
+
+export function fetchReports(): Promise<ReportFile[]> {
+  return request<ReportFile[]>("/reports");
+}
+
+export function fetchLearningTracks(): Promise<LearningTrack[]> {
+  return request<LearningTrack[]>("/learning/tracks");
+}
+
+export function fetchArticles(): Promise<Article[]> {
+  return request<Article[]>("/learning/articles");
+}
+
+export function fetchProfile(): Promise<Profile> {
+  return request<Profile>("/profile");
 }
 
 export function fetchAssetProtection(): Promise<AssetProtection> {

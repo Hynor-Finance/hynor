@@ -7,6 +7,12 @@ import {
   mockPerformance,
   mockPortfolio,
   mockRecentActivity,
+  mockDividends,
+  mockHistory,
+  mockLearningTracks,
+  mockMarketMovers,
+  mockProfile,
+  mockReports,
   mockTradingActivity,
   mockWallet,
 } from "./mock.ts";
@@ -330,6 +336,124 @@ describe("mockWallet", () => {
     for (const valor of monetarios) {
       assert.equal(typeof valor, "string");
       assert.match(valor, /^-?\d+\.\d{2}$/);
+    }
+  });
+});
+
+describe("mockHistory", () => {
+  it("soma compras e vendas separadamente", () => {
+    const history = mockHistory();
+
+    const somaPorTipo = (tipo: "buy" | "sell") =>
+      history.transactions
+        .filter((t) => t.type === tipo)
+        .reduce((total, t) => total + cents(t.total), 0);
+
+    assert.equal(somaPorTipo("buy"), cents(history.invested));
+    assert.equal(somaPorTipo("sell"), cents(history.divested));
+  });
+
+  it("vem do mais recente para o mais antigo", () => {
+    const datas = mockHistory().transactions.map((t) => t.date);
+    assert.deepEqual(datas, [...datas].sort().reverse());
+  });
+
+  it("o total de cada lançamento é quantidade × preço, com as taxas", () => {
+    for (const t of mockHistory().transactions) {
+      const bruto = Math.round(Number(t.quantity) * cents(t.price));
+      const taxas = cents(t.fees);
+      assert.equal(cents(t.total), t.type === "buy" ? bruto + taxas : bruto - taxas);
+    }
+  });
+
+  it("todo valor monetário é string com duas casas", () => {
+    const history = mockHistory();
+    for (const valor of [
+      history.invested,
+      history.divested,
+      history.fees,
+      ...history.transactions.flatMap((t) => [t.price, t.fees, t.total]),
+    ]) {
+      assert.match(valor, /^-?\d+\.\d{2}$/);
+    }
+  });
+});
+
+describe("mockDividends", () => {
+  it("doze meses em ordem cronológica, sem repetir", () => {
+    const meses = mockDividends().months.map((m) => m.month);
+
+    assert.equal(meses.length, 12);
+    assert.deepEqual(meses, [...meses].sort());
+    assert.equal(new Set(meses).size, 12);
+    for (const mes of meses) assert.match(mes, /^\d{4}-\d{2}$/);
+  });
+
+  it("total e média saem dos próprios meses", () => {
+    const report = mockDividends();
+    const soma = report.months.reduce((total, m) => total + cents(m.value), 0);
+
+    assert.equal(soma, cents(report.total));
+    assert.equal(cents(report.average), Math.round(soma / 12));
+  });
+
+  it("o rendimento sobre o custo é positivo e plausível", () => {
+    const { yieldOnCost } = mockDividends();
+    assert.ok(yieldOnCost > 0 && yieldOnCost < 100, `${yieldOnCost}`);
+  });
+});
+
+describe("mockMarketMovers", () => {
+  it("altas sobem e baixas caem", () => {
+    const movers = mockMarketMovers();
+
+    assert.ok(movers.gainers.every((m) => m.changePercent > 0));
+    assert.ok(movers.losers.every((m) => m.changePercent < 0));
+  });
+
+  it("cada lado vem ordenado pela intensidade do movimento", () => {
+    const movers = mockMarketMovers();
+    const ordenado = (valores: number[]) =>
+      valores.every((valor, index) => index === 0 || Math.abs(valores[index - 1]) >= Math.abs(valor));
+
+    assert.ok(ordenado(movers.gainers.map((m) => m.changePercent)));
+    assert.ok(ordenado(movers.losers.map((m) => m.changePercent)));
+  });
+});
+
+describe("mockLearningTracks e mockReports", () => {
+  it("nenhuma trilha tem mais aulas concluídas do que aulas", () => {
+    for (const track of mockLearningTracks()) {
+      assert.ok(track.completed <= track.lessons, track.title);
+      assert.ok(track.completed >= 0);
+    }
+  });
+
+  it("há trilha concluída, em andamento e não iniciada", () => {
+    const tracks = mockLearningTracks();
+
+    // As três exercitam os três estados do card: Revisar, Continuar, Começar.
+    assert.ok(tracks.some((t) => t.completed === t.lessons));
+    assert.ok(tracks.some((t) => t.completed > 0 && t.completed < t.lessons));
+    assert.ok(tracks.some((t) => t.completed === 0));
+  });
+
+  it("todo relatório tem formato conhecido", () => {
+    for (const report of mockReports()) {
+      assert.ok(["pdf", "csv", "xlsx"].includes(report.format), report.format);
+    }
+  });
+});
+
+describe("mockProfile", () => {
+  it("traz conta, corretoras e datas em ISO", () => {
+    const profile = mockProfile();
+
+    assert.match(profile.email, /@/);
+    assert.equal(profile.initials.length, 2);
+    assert.ok(profile.brokers.length > 0);
+    for (const instante of [profile.memberSince, ...profile.brokers.map((b) => b.connectedAt)]) {
+      assert.match(instante, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
     }
   });
 });

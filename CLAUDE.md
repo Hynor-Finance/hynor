@@ -16,6 +16,7 @@ fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`
 | `docs/06-roadmap.md` | Ordem de implementação em etapas verificáveis |
 | `docs/07-marca.md` | Logo: assets, geometria, gradiente metálico, regras de uso |
 | `docs/08-carteira.md` | Rotas `/carteira` e `/carteira/distribuicao`: casca, tabela de ativos, metas |
+| `docs/09-paginas.md` | As sete rotas do produto e a receita para acrescentar outra |
 
 ## Regras invioláveis
 

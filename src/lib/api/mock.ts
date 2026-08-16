@@ -11,6 +11,7 @@
 
 import type {
   ActivityEntry,
+  Article,
   AssetOption,
   AssetClass,
   AssetProtection,
@@ -21,8 +22,16 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  DividendMonth,
+  DividendsReport,
+  HistorySummary,
+  LearningTrack,
+  MarketMovers,
   NewWalletEntry,
+  Profile,
+  ReportFile,
   TradingDay,
+  Transaction,
   Wallet,
   WalletEntry,
 } from "@/types/domain";
@@ -658,4 +667,284 @@ export function mockRecentActivity(limit: number): ActivityEntry[] {
   ];
 
   return entries.slice(0, limit);
+}
+
+
+// ---------------------------------------------------------------------- histórico
+
+/**
+ * Histórico de operações.
+ *
+ * As compras que formaram a carteira inicial, distribuídas ao longo dos
+ * últimos meses, mais os lançamentos que o usuário registrou. Os seis meses de
+ * espaçamento e as datas fixas mantêm a tabela igual entre duas capturas —
+ * mesma razão do PRNG semeado do resto do mock.
+ */
+const SEED_TRANSACTIONS: { symbol: string; daysAgo: number; quantity: number; priceCents: number }[] =
+  [
+    { symbol: "ITUB4", daysAgo: 214, quantity: 600, priceCents: 2540 },
+    { symbol: "MXRF11", daysAgo: 198, quantity: 2000, priceCents: 968 },
+    { symbol: "SELIC 2029", daysAgo: 181, quantity: 3, priceCents: 1_372_000 },
+    { symbol: "IVVB11", daysAgo: 154, quantity: 140, priceCents: 12_480 },
+    { symbol: "PETR4", daysAgo: 132, quantity: 500, priceCents: 3_680 },
+    { symbol: "ITUB4", daysAgo: 118, quantity: 400, priceCents: 2_890 },
+    { symbol: "XPML11", daysAgo: 96, quantity: 300, priceCents: 9_450 },
+    { symbol: "BTC", daysAgo: 84, quantity: 0.02, priceCents: 41_000_000 },
+    { symbol: "MXRF11", daysAgo: 61, quantity: 1400, priceCents: 1_017 },
+    { symbol: "VALE3", daysAgo: 47, quantity: 240, priceCents: 5_844 },
+    { symbol: "PETR4", daysAgo: 33, quantity: 300, priceCents: 3_493 },
+    { symbol: "IVVB11", daysAgo: 12, quantity: 100, priceCents: 14_016 },
+    { symbol: "SELIC 2029", daysAgo: 5, quantity: 1, priceCents: 1_476_000 },
+  ];
+
+/** `AAAA-MM-DD` de N dias atrás, no fuso do usuário. */
+function dateDaysAgo(days: number): string {
+  const date = startOfToday();
+  date.setDate(date.getDate() - days);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function mockHistory(): HistorySummary {
+  const fromSeeds: Transaction[] = SEED_TRANSACTIONS.map((seed, index) => {
+    const asset = ALL_ASSETS.find((item) => item.symbol === seed.symbol);
+    const totalCents = Math.round(seed.quantity * seed.priceCents);
+
+    return {
+      id: `tx-${index}`,
+      type: "buy" as const,
+      symbol: seed.symbol,
+      name: asset?.name ?? seed.symbol,
+      assetClass: asset?.assetClass ?? "other",
+      date: dateDaysAgo(seed.daysAgo),
+      quantity: String(seed.quantity),
+      price: centsToDecimal(seed.priceCents),
+      fees: "0.00",
+      total: centsToDecimal(totalCents),
+    };
+  });
+
+  const fromEntries: Transaction[] = loadEntries().map((entry) => {
+    const asset = ALL_ASSETS.find((item) => item.symbol === entry.symbol);
+    const quantity = Number(entry.quantity);
+    const grossCents = Math.round(quantity * Math.round(Number(entry.price) * 100));
+    const feesCents = Math.round(Number(entry.fees) * 100);
+
+    return {
+      id: entry.id,
+      type: entry.type,
+      symbol: entry.symbol,
+      name: asset?.name ?? entry.symbol,
+      assetClass: entry.assetClass,
+      date: entry.date,
+      quantity: entry.quantity,
+      price: entry.price,
+      fees: centsToDecimal(feesCents),
+      // Taxas somam no que se paga e descontam do que se recebe.
+      total: centsToDecimal(
+        entry.type === "buy" ? grossCents + feesCents : grossCents - feesCents,
+      ),
+    };
+  });
+
+  // Mais recente primeiro: o histórico se lê de trás para frente.
+  const transactions = [...fromSeeds, ...fromEntries].sort((a, b) => b.date.localeCompare(a.date));
+
+  const sum = (type: "buy" | "sell") =>
+    transactions
+      .filter((transaction) => transaction.type === type)
+      .reduce((total, transaction) => total + Math.round(Number(transaction.total) * 100), 0);
+
+  return {
+    invested: centsToDecimal(sum("buy")),
+    divested: centsToDecimal(sum("sell")),
+    fees: centsToDecimal(
+      transactions.reduce((total, t) => total + Math.round(Number(t.fees) * 100), 0),
+    ),
+    transactions,
+  };
+}
+
+// ------------------------------------------------------------------------ mercado
+
+export function mockMarketMovers(): MarketMovers {
+  return {
+    gainers: [
+      { symbol: "MGLU3", name: "Magazine Luiza ON", price: "12.48", changePercent: 6.42, avatar: "🛍️" },
+      { symbol: "AZUL4", name: "Azul PN", price: "9.87", changePercent: 4.91, avatar: "✈️" },
+      { symbol: "BTC", name: "Bitcoin", price: "622480.00", changePercent: 3.74, avatar: "₿" },
+      { symbol: "WEGE3", name: "WEG ON", price: "53.12", changePercent: 2.18, avatar: "⚙️" },
+      { symbol: "IVVB11", name: "iShares S&P 500", price: "155.79", changePercent: 0.52, avatar: "🇺🇸" },
+    ],
+    losers: [
+      { symbol: "CVCB3", name: "CVC Brasil ON", price: "2.14", changePercent: -5.31, avatar: "🧳" },
+      { symbol: "AMER3", name: "Americanas ON", price: "0.87", changePercent: -4.18, avatar: "🏬" },
+      { symbol: "PETR4", name: "Petrobras PN", price: "34.73", changePercent: -1.11, avatar: "🛢️" },
+      { symbol: "MXRF11", name: "Maxi Renda FII", price: "10.39", changePercent: -0.19, avatar: "🏢" },
+      { symbol: "CSNA3", name: "CSN ON", price: "11.02", changePercent: -0.09, avatar: "🏗️" },
+    ],
+  };
+}
+
+// --------------------------------------------------------------------- relatórios
+
+const MONTH_DIVIDEND_CENTS = [
+  62_140, 71_880, 58_920, 84_310, 66_450, 79_020, 91_640, 68_730, 74_180, 88_910,
+  70_260, 96_480,
+];
+
+export function mockDividends(): DividendsReport {
+  const now = startOfToday();
+
+  const months: DividendMonth[] = MONTH_DIVIDEND_CENTS.map((cents, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (11 - index), 1);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+
+    return { month: `${date.getFullYear()}-${month}`, value: centsToDecimal(cents) };
+  });
+
+  const totalCents = MONTH_DIVIDEND_CENTS.reduce((sum, cents) => sum + cents, 0);
+  // Sobre o custo da carteira, não sobre o valor de mercado: é o que mede o
+  // rendimento do que se pagou, e não o do que o mercado decidiu hoje.
+  const costCents = 22_725_560;
+
+  return {
+    months,
+    total: centsToDecimal(totalCents),
+    average: centsToDecimal(Math.round(totalCents / months.length)),
+    yieldOnCost: Math.round((totalCents / costCents) * 10000) / 100,
+  };
+}
+
+export function mockReports(): ReportFile[] {
+  const year = startOfToday().getFullYear();
+
+  return [
+    {
+      id: "rep-ir",
+      title: "Informe de rendimentos",
+      description: "Consolidado do ano para a declaração de imposto de renda.",
+      period: String(year - 1),
+      format: "pdf",
+      size: "412 KB",
+    },
+    {
+      id: "rep-extrato",
+      title: "Extrato de operações",
+      description: "Todas as compras e vendas, com preço e taxas por lançamento.",
+      period: `Últimos 12 meses`,
+      format: "csv",
+      size: "86 KB",
+    },
+    {
+      id: "rep-proventos",
+      title: "Proventos recebidos",
+      description: "Dividendos e juros sobre capital próprio, mês a mês e por ativo.",
+      period: String(year),
+      format: "xlsx",
+      size: "124 KB",
+    },
+    {
+      id: "rep-posicao",
+      title: "Posição consolidada",
+      description: "Quantidade, preço médio e valor de mercado na data de hoje.",
+      period: "Hoje",
+      format: "pdf",
+      size: "238 KB",
+    },
+  ];
+}
+
+// ----------------------------------------------------------------------- educação
+
+export function mockLearningTracks(): LearningTrack[] {
+  return [
+    {
+      id: "trk-primeiros",
+      title: "Primeiros passos na bolsa",
+      description: "Como funciona uma corretora, o que é uma ação e o que acontece num pregão.",
+      level: "iniciante",
+      lessons: 12,
+      completed: 12,
+      minutes: 95,
+    },
+    {
+      id: "trk-fiis",
+      title: "Fundos imobiliários na prática",
+      description: "Tipos de FII, como ler um relatório gerencial e o que olhar antes de comprar.",
+      level: "intermediario",
+      lessons: 9,
+      completed: 5,
+      minutes: 78,
+    },
+    {
+      id: "trk-renda-fixa",
+      title: "Renda fixa sem mistério",
+      description: "CDB, LCI, Tesouro e a diferença entre pré, pós e híbrido.",
+      level: "iniciante",
+      lessons: 8,
+      completed: 2,
+      minutes: 64,
+    },
+    {
+      id: "trk-valuation",
+      title: "Valuation de empresas",
+      description: "Fluxo de caixa descontado, múltiplos e as armadilhas de cada método.",
+      level: "avancado",
+      lessons: 14,
+      completed: 0,
+      minutes: 186,
+    },
+  ];
+}
+
+export function mockArticles(): Article[] {
+  return [
+    {
+      id: "art-1",
+      title: "Rebalanceamento: quando mexer e quando não mexer na carteira",
+      category: "Estratégia",
+      minutes: 7,
+      publishedAt: atLocalTime(1, 9, 0),
+    },
+    {
+      id: "art-2",
+      title: "O que o preço médio esconde sobre a sua rentabilidade",
+      category: "Fundamentos",
+      minutes: 5,
+      publishedAt: atLocalTime(4, 14, 30),
+    },
+    {
+      id: "art-3",
+      title: "Como declarar FIIs no imposto de renda sem errar",
+      category: "Tributação",
+      minutes: 11,
+      publishedAt: atLocalTime(9, 8, 15),
+    },
+    {
+      id: "art-4",
+      title: "Juros compostos: a conta que ninguém faz no papel",
+      category: "Fundamentos",
+      minutes: 6,
+      publishedAt: atLocalTime(16, 17, 45),
+    },
+  ];
+}
+
+// ------------------------------------------------------------------------- perfil
+
+export function mockProfile(): Profile {
+  return {
+    name: "Ana Souza",
+    email: "voce@exemplo.com",
+    planLabel: "Plano Patrimônio",
+    memberSince: atLocalTime(986, 10, 0),
+    initials: "AS",
+    twoFactorEnabled: true,
+    brokers: [
+      { id: "brk-1", name: "Clear Corretora", connectedAt: atLocalTime(212, 11, 20) },
+      { id: "brk-2", name: "Rico Investimentos", connectedAt: atLocalTime(96, 16, 5) },
+    ],
+  };
 }

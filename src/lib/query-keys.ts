@@ -23,12 +23,26 @@ export const queryKeys = {
   wallet: ["wallet"] as const,
   assetCatalog: ["wallet", "catalog"] as const,
 
+  history: ["history"] as const,
+
+  dividends: ["dividends"] as const,
+
+  reports: ["reports"] as const,
+
+  learning: {
+    tracks: ["learning", "tracks"] as const,
+    articles: ["learning", "articles"] as const,
+  },
+
+  profile: ["profile"] as const,
+
   protection: ["protection"] as const,
 
   tradingActivity: ["trading-activity"] as const,
 
   market: {
     highlights: ["market", "highlights"] as const,
+    movers: ["market", "movers"] as const,
   },
 
   activity: {

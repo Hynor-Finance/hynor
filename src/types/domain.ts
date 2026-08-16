@@ -239,3 +239,123 @@ export type ActivityEntry = {
   occurredAt: Timestamp;
   avatar: string;
 };
+
+// ---------------------------------------------------------------------- histórico
+
+/**
+ * Um lançamento já consolidado, como o histórico o exibe.
+ *
+ * Difere de `WalletEntry` por trazer o que a origem calcula — nome do ativo e
+ * total da operação —, para a tabela não refazer conta nenhuma.
+ */
+export type Transaction = {
+  id: string;
+  type: EntryType;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  /** Data da operação, `AAAA-MM-DD`. */
+  date: string;
+  quantity: Decimal;
+  price: Decimal;
+  fees: Decimal;
+  /** `quantidade × preço`, com as taxas somadas na compra e subtraídas na venda. */
+  total: Decimal;
+};
+
+export type HistorySummary = {
+  /** Quanto entrou em compras no período. */
+  invested: Decimal;
+  /** Quanto saiu em vendas. */
+  divested: Decimal;
+  fees: Decimal;
+  transactions: Transaction[];
+};
+
+// ------------------------------------------------------------------------ mercado
+
+export type MarketMover = {
+  symbol: string;
+  name: string;
+  price: Decimal;
+  /** Pontos percentuais do dia. Assinado. */
+  changePercent: number;
+  avatar: string;
+};
+
+export type MarketMovers = {
+  gainers: MarketMover[];
+  losers: MarketMover[];
+};
+
+// --------------------------------------------------------------------- relatórios
+
+export type DividendMonth = {
+  /** `AAAA-MM`. */
+  month: string;
+  value: Decimal;
+};
+
+export type DividendsReport = {
+  months: DividendMonth[];
+  /** Soma dos doze meses. */
+  total: Decimal;
+  /** Média mensal do período. */
+  average: Decimal;
+  /** Rendimento sobre o custo da carteira, em pontos percentuais. */
+  yieldOnCost: number;
+};
+
+export const REPORT_FORMATS = ["pdf", "csv", "xlsx"] as const;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
+
+export type ReportFile = {
+  id: string;
+  title: string;
+  description: string;
+  /** Rótulo do período coberto, ex. "2025" ou "Julho de 2026". */
+  period: string;
+  format: ReportFormat;
+  /** Tamanho aproximado, já formatado. */
+  size: string;
+};
+
+// ----------------------------------------------------------------------- educação
+
+export const TRACK_LEVELS = ["iniciante", "intermediario", "avancado"] as const;
+export type TrackLevel = (typeof TRACK_LEVELS)[number];
+
+export type LearningTrack = {
+  id: string;
+  title: string;
+  description: string;
+  level: TrackLevel;
+  lessons: number;
+  /** Aulas concluídas. Nunca maior que `lessons`. */
+  completed: number;
+  /** Duração total estimada, em minutos. */
+  minutes: number;
+};
+
+export type Article = {
+  id: string;
+  title: string;
+  category: string;
+  minutes: number;
+  publishedAt: Timestamp;
+};
+
+// ------------------------------------------------------------------------- perfil
+
+export type Profile = {
+  name: string;
+  email: string;
+  planLabel: string;
+  /** Desde quando é cliente, ISO. */
+  memberSince: Timestamp;
+  /** Iniciais usadas enquanto não há foto. */
+  initials: string;
+  twoFactorEnabled: boolean;
+  /** Corretoras conectadas. */
+  brokers: { id: string; name: string; connectedAt: Timestamp }[];
+};

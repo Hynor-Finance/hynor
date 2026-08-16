@@ -21,12 +21,19 @@ import { ApiError, problem, type Envelope } from "@/lib/api/envelope";
 import {
   mockAddWalletEntry,
   mockAssetCatalog,
+  mockArticles,
   mockAssetProtection,
+  mockDividends,
+  mockHistory,
+  mockLearningTracks,
   mockMarketHighlights,
+  mockMarketMovers,
   mockMarketSentiment,
   mockPerformance,
   mockPortfolio,
+  mockProfile,
   mockRecentActivity,
+  mockReports,
   mockTradingActivity,
   mockWallet,
   mockWalletEntries,
@@ -51,6 +58,13 @@ const HANDLERS: Record<string, Handler> = {
   "/wallet": () => mockWallet(),
   "/wallet/catalog": () => mockAssetCatalog(),
   "/wallet/entries": () => mockWalletEntries(),
+  "/history": () => mockHistory(),
+  "/market/movers": () => mockMarketMovers(),
+  "/dividends": () => mockDividends(),
+  "/reports": () => mockReports(),
+  "/learning/tracks": () => mockLearningTracks(),
+  "/learning/articles": () => mockArticles(),
+  "/profile": () => mockProfile(),
 
   "/performance": (params) => {
     const range = params.get("range") ?? "1m";
