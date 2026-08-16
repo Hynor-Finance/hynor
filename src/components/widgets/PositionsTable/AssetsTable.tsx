@@ -2,7 +2,7 @@
 
 import { CircleCheck, CircleX } from "lucide-react";
 
-import { AssetBadge } from "@/components/ui/AssetIcon";
+import { AssetIcon } from "@/components/ui/AssetIcon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Variation } from "@/components/ui/Variation";
 import {
@@ -138,7 +138,9 @@ export function AssetsTable({
                   {USES_LOGO.has(position.assetClass) ? (
                     <Avatar>{position.avatar}</Avatar>
                   ) : (
-                    <AssetBadge assetClass={position.assetClass} size="sm" />
+                    <span className="grid size-8 shrink-0 place-items-center">
+                      <AssetIcon assetClass={position.assetClass} className="size-5" />
+                    </span>
                   )}
                   <span className="min-w-0">
                     <span className="text-14 block font-medium">{position.symbol}</span>

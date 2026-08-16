@@ -69,6 +69,28 @@ html[data-privacy="on"] [data-sensitive] {
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
+/**
+ * Entrada de balao flutuante: aparece subindo um fio e crescendo de leve.
+ *
+ * O `translateX(-50%)` faz parte da animacao porque tambem e o que centraliza
+ * o balao no cursor — deixa-lo so no `style` seria sobrescrito pelo `transform`
+ * dos quadros.
+ */
+@utility pop-in {
+  animation: pop-in 140ms var(--ease-out-expressive);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 5px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 @keyframes skeleton-shimmer {
   from {
     background-position: 200% 0;

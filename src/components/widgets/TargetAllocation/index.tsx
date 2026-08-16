@@ -2,7 +2,7 @@
 
 import { Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 
-import { AssetBadge } from "@/components/ui/AssetIcon";
+import { AssetIcon } from "@/components/ui/AssetIcon";
 import { Card } from "@/components/ui/Card";
 import { AllocationDonut } from "@/components/widgets/AllocationBreakdown/Donut";
 import { ASSET_CLASS_LABEL, labelOf } from "@/lib/asset-classes";
@@ -81,7 +81,7 @@ export function TargetAllocation({ className }: { className?: string }) {
             {targets.map((target) => (
               <li key={target.assetClass} className="flex items-center gap-2">
                 <div className="border-border bg-surface-sunken flex h-14 flex-1 items-center gap-3 rounded-full border px-4">
-                  <AssetBadge assetClass={target.assetClass} size="sm" />
+                  <AssetIcon assetClass={target.assetClass} className="size-5" />
                   <span className="text-14 min-w-0 flex-1 truncate">
                     {labelOf(target.assetClass)}
                   </span>

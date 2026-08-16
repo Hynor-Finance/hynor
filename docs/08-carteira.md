@@ -54,11 +54,15 @@ A ação ao pé é **"Adicionar lançamento"** — registrar aporte, compra ou v
 aconteceu na corretora.
 
 **Alocação por classe.** Donut em **SVG puro**, ao lado da legenda. Apontar uma fatia
-— ou a linha correspondente da legenda — apaga as outras, destaca a linha e troca o
-miolo pelo que aquela fatia é: nome, participação e valor. É a informação que a
-legenda compacta deixou de fora, sem gastar largura fixa com ela. O donut mede 132px
-justamente porque o vão interno precisa de 93px para caber "R$ 62.299,00" em 11px sem
-encostar no anel.
+— ou a linha correspondente da legenda — apaga as outras, destaca a linha e abre um
+balão **preso ao cursor** com o que aquela fatia é: nome, participação e valor. É a
+informação que a legenda compacta deixou de fora, sem gastar largura fixa com ela.
+
+No cursor, e não no miolo do donut: o miolo cabia o texto, mas obrigava o olho a sair
+de onde o ponteiro está para ler o que ele aponta. O balão entra com `pop-in` — 140ms
+de opacidade e escala —, vai num portal para o `body` e é preso à janela pelas
+laterais, para não nascer metade fora da tela. O miolo do donut voltou a ser fixo, com
+a contagem de classes.
 
 A fatia captura o ponteiro com `pointer-events: stroke`: no padrão, o círculo inteiro
 — miolo incluído — seria alvo, e a última fatia desenhada roubaria o hover de todas as
@@ -117,10 +121,17 @@ arredondadas) para conviverem lado a lado sem parecerem de dois conjuntos, e usa
 `currentColor` para receber a cor da classe.
 
 Cada um em uma ideia: candles para ações, globo para ETFs internacionais, torre com
-janelas para FIIs, curva enquadrada para renda fixa, losango para cripto, certificado
-com selo para BDRs, gráfico de linha para stocks, duas torres para REITs, camadas
-empilhadas para fundos, frontão com colunas para Tesouro Direto, asterisco para
-outros.
+janelas para FIIs, símbolo de porcentagem para renda fixa, losango para cripto,
+certificado com selo para BDRs, linha de preço subindo para stocks, duas torres para
+REITs, camadas empilhadas para fundos, frontão com colunas para Tesouro Direto,
+asterisco para outros.
+
+**Sem moldura e em cinza.** Nada de contêiner arredondado nem cor de classe: a cor já
+está na bolinha da legenda, na fatia do donut e na barra de participação, e um quarto
+lugar transformava cada linha da lista num bloco colorido competindo com os números.
+Pelo mesmo motivo nenhum desenho é fechado numa borda — renda fixa e stocks foram
+redesenhados justamente porque a versão anterior vinha dentro de um quadrado
+arredondado, que lido a 20px parecia moldura, não ícone.
 
 Aparecem em três lugares: na linha da classe, na configuração de distribuição e —
 como avatar — nas linhas de ativo cuja classe não tem marca própria.

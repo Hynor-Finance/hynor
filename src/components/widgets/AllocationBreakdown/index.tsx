@@ -6,9 +6,13 @@ import { ASSET_COLOR } from "@/components/ui/Allocation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Widget } from "@/components/ui/Widget";
 import { AllocationDonut } from "@/components/widgets/AllocationBreakdown/Donut";
+import {
+  SliceTooltip,
+  type SlicePointer,
+} from "@/components/widgets/AllocationBreakdown/SliceTooltip";
 import { useWallet } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatShare } from "@/lib/format";
+import { formatShare } from "@/lib/format";
 import type { AssetClass, Wallet } from "@/types/domain";
 
 function AllocationSkeleton() {
@@ -36,9 +40,12 @@ function AllocationSkeleton() {
  * que a legenda precisa para nao truncar "ETFs Internacionais".
  *
  * **O valor volta no hover.** Apontar uma fatia — ou a linha correspondente da
- * legenda — apaga as outras, destaca a linha e troca o miolo do donut pelo que
- * aquela fatia e: nome, participacao e valor. E a informacao que a legenda
- * compacta deixou de fora, sem gastar largura fixa com ela.
+ * legenda — apaga as outras, destaca a linha e abre um balao **no cursor** com
+ * o que aquela fatia e: nome, participacao e valor. E a informacao que a
+ * legenda compacta deixou de fora, sem gastar largura fixa com ela.
+ *
+ * No cursor, e nao no miolo do donut: o miolo cabia o texto, mas obrigava o
+ * olho a sair de onde o ponteiro esta para ler o que ele aponta.
  *
  * O percentual leva uma casa decimal, ao contrario do card do painel: aqui os
  * numeros vem das posicoes reais, e arredondar 12,9% e 13,4% para "13%"
@@ -47,6 +54,17 @@ function AllocationSkeleton() {
 export function AllocationBreakdown({ className }: { className?: string }) {
   const query = useWallet();
   const [active, setActive] = useState<AssetClass | null>(null);
+  const [pointer, setPointer] = useState<SlicePointer | null>(null);
+
+  /** Uma leitura só por evento: posição do cursor e classe apontada andam juntas. */
+  function track(event: React.MouseEvent) {
+    setPointer({ x: event.clientX, y: event.clientY });
+  }
+
+  function clear() {
+    setActive(null);
+    setPointer(null);
+  }
 
   return (
     <Widget<Wallet>
@@ -59,12 +77,8 @@ export function AllocationBreakdown({ className }: { className?: string }) {
         const highlighted = wallet.groups.find((group) => group.assetClass === active) ?? null;
 
         return (
-          <div className="flex flex-1 items-center gap-5">
-            <div
-              data-sensitive
-              className="relative size-[132px] shrink-0"
-              onMouseLeave={() => setActive(null)}
-            >
+          <div className="flex flex-1 items-center gap-5" onMouseMove={track}>
+            <div data-sensitive className="relative size-[132px] shrink-0" onMouseLeave={clear}>
               <AllocationDonut
                 allocation={wallet.groups}
                 active={active}
@@ -72,28 +86,8 @@ export function AllocationBreakdown({ className }: { className?: string }) {
                 className="size-full"
               />
 
-              {/*
-                O miolo tem 88px de diâmetro. Cabe o rótulo curto, o percentual
-                e o valor — nesta ordem, porque a pergunta é "o que é isto?"
-                antes de "quanto é?".
-              */}
-              <p className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                {highlighted ? (
-                  // O vão interno tem 93px; o texto para antes do anel.
-                  <span className="w-[90px]">
-                    <span className="text-11 text-text-muted block truncate">
-                      {highlighted.label}
-                    </span>
-                    <span className="text-16 block font-semibold">
-                      {formatShare(highlighted.share, 1)}
-                    </span>
-                    <span className="text-11 text-text-muted block truncate">
-                      {formatCurrency(highlighted.value)}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="text-12 text-text-muted">{wallet.groups.length} classes</span>
-                )}
+              <p className="text-12 text-text-muted pointer-events-none absolute inset-0 grid place-items-center">
+                {wallet.groups.length} classes
               </p>
             </div>
 
@@ -108,7 +102,7 @@ export function AllocationBreakdown({ className }: { className?: string }) {
                   */}
                   <span
                     onMouseEnter={() => setActive(group.assetClass)}
-                    onMouseLeave={() => setActive(null)}
+                    onMouseLeave={clear}
                     className={cn(
                       "-mx-2 flex items-center gap-3 rounded-full px-2 py-1 transition-colors",
                       active === group.assetClass && "bg-surface-sunken",
@@ -129,6 +123,16 @@ export function AllocationBreakdown({ className }: { className?: string }) {
                 </li>
               ))}
             </ul>
+
+            {highlighted && pointer && (
+              <SliceTooltip
+                label={highlighted.label}
+                assetClass={highlighted.assetClass}
+                share={highlighted.share}
+                value={highlighted.value}
+                pointer={pointer}
+              />
+            )}
           </div>
         );
       }}

@@ -10,8 +10,11 @@ import type { AssetClass } from "@/types/domain";
  * 24px, traço de 1,6, pontas e junções arredondadas — para conviverem lado a
  * lado sem parecerem de dois conjuntos.
  *
- * Todos usam `currentColor`: a cor vem da classe de ativo, aplicada por quem
- * renderiza.
+ * **Sem moldura e sem cor de classe.** O traço sozinho, em cinza: a cor da
+ * classe já está na bolinha da legenda, na fatia do donut e na barra de
+ * participação, e repeti-la num quarto lugar transformava cada linha da lista
+ * num bloco colorido competindo com os números. Quem quiser outra cor passa
+ * `className` — o desenho usa `currentColor`.
  */
 const PATHS: Record<AssetClass, React.ReactNode> = {
   // Ações: dois candles com pavio — o gesto do mercado à vista.
@@ -43,12 +46,12 @@ const PATHS: Record<AssetClass, React.ReactNode> = {
     </>
   ),
 
-  // Renda fixa: curva previsível subindo dentro de um contorno fechado.
+  // Renda fixa: o símbolo de porcentagem — a taxa é o que define a classe.
   fixed: (
     <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5.5" />
-      <path d="M7.5 15.5c2.6-.6 5-3 6.5-6.5" />
-      <path d="M10.5 8.5h4v4" />
+      <circle cx="7.5" cy="7.5" r="2.75" />
+      <circle cx="16.5" cy="16.5" r="2.75" />
+      <path d="M18.5 5.5 5.5 18.5" />
     </>
   ),
 
@@ -69,12 +72,12 @@ const PATHS: Record<AssetClass, React.ReactNode> = {
     </>
   ),
 
-  // Stocks: linha de preço enquadrada, para não repetir os candles das ações.
+  // Stocks: linha de preço subindo, para não repetir os candles das ações.
   "stocks-us": (
     <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5.5" />
-      <path d="M7 15.5 10.5 11l2.5 2.5L17 8.5" />
-      <circle cx="17" cy="8.5" r="1.2" />
+      <path d="M3.5 19.5h17" />
+      <path d="m5.5 15.5 4.5-5 3 3 5.5-6.5" />
+      <path d="M14.5 7h4v4" />
     </>
   ),
 
@@ -114,21 +117,6 @@ const PATHS: Record<AssetClass, React.ReactNode> = {
   ),
 };
 
-/** Cor de traço de cada classe, escrita por extenso — o Tailwind não monta em runtime. */
-const ASSET_TEXT: Record<AssetClass, string> = {
-  stocks: "text-asset-stocks",
-  etf: "text-asset-etf",
-  reit: "text-asset-reit",
-  fixed: "text-asset-fixed",
-  crypto: "text-asset-crypto",
-  bdr: "text-asset-bdr",
-  "stocks-us": "text-asset-stocks-us",
-  "reits-us": "text-asset-reits-us",
-  funds: "text-asset-funds",
-  treasury: "text-asset-treasury",
-  other: "text-asset-other",
-};
-
 export function AssetIcon({
   assetClass,
   className,
@@ -146,40 +134,9 @@ export function AssetIcon({
       strokeLinejoin="round"
       aria-hidden
       focusable="false"
-      className={className}
+      className={cn("text-text-muted shrink-0", className)}
     >
       {PATHS[assetClass]}
     </svg>
-  );
-}
-
-/**
- * O ícone dentro do contêiner arredondado, na cor da classe.
- *
- * O fundo é a mesma cor a 10%, e a borda a 25%: o ícone precisa se destacar do
- * card sem virar um bloco chapado do lado do texto.
- */
-export function AssetBadge({
-  assetClass,
-  className,
-  size = "md",
-}: {
-  assetClass: AssetClass;
-  className?: string;
-  /** `sm` para dentro de tabela, `md` para a linha da classe. */
-  size?: "sm" | "md";
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center rounded-[10px] border border-current/25 bg-current/10",
-        size === "sm" ? "size-8" : "size-9",
-        ASSET_TEXT[assetClass],
-        className,
-      )}
-    >
-      <AssetIcon assetClass={assetClass} className={size === "sm" ? "size-4" : "size-[18px]"} />
-    </span>
   );
 }

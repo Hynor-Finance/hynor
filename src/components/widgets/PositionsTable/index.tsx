@@ -3,7 +3,7 @@
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
 import { useState } from "react";
 
-import { AssetBadge } from "@/components/ui/AssetIcon";
+import { AssetIcon } from "@/components/ui/AssetIcon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/StatusState";
 import { Variation } from "@/components/ui/Variation";
@@ -154,7 +154,7 @@ export function PositionsTable({ className }: { className?: string }) {
                       disabled={positions.length === 0}
                       className="group/row flex w-full items-center gap-4 p-4 text-left disabled:cursor-default"
                     >
-                      <AssetBadge assetClass={group.assetClass} />
+                      <AssetIcon assetClass={group.assetClass} className="size-5" />
                       <span className="text-14 min-w-0 flex-1 truncate font-medium">
                         {group.label}
                       </span>
