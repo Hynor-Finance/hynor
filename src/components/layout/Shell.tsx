@@ -1,4 +1,3 @@
-import { Dock } from "@/components/layout/Dock";
 import { Header } from "@/components/layout/Header";
 
 type ShellProps = {
@@ -12,7 +11,10 @@ type ShellProps = {
 };
 
 /**
- * Casca de toda rota: header, conteudo e dock.
+ * Casca de toda rota: header e conteudo.
+ *
+ * A dock **nao** entra aqui: ela vive no layout raiz, para sobreviver a troca
+ * de pagina e deixar o circulo indicador deslizar entre um item e outro.
  *
  * Fica num componente e nao no `layout.tsx` porque o titulo do header muda por
  * pagina — no painel e a saudacao, nas demais e o nome da secao. Um layout do
@@ -34,8 +36,6 @@ export function Shell({ title, subtitle, action, children }: ShellProps) {
 
       {/* pb generoso: a dock flutua sobre o conteudo. */}
       <main className="max-w-shell mx-auto px-6 pb-36">{children}</main>
-
-      <Dock />
     </div>
   );
 }

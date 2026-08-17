@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 
+import { Dock } from "@/components/layout/Dock";
+
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -27,7 +29,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off">
       <body className="min-h-dvh">
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+
+          {/*
+            A dock mora no layout, nao na casca de cada pagina.
+            Renderizada por rota, ela desmontava e remontava a cada navegacao,
+            e o circulo indicador aparecia direto na posicao nova em vez de
+            deslizar ate ela. No layout ela sobrevive a troca de pagina, que e
+            o que permite a transicao acontecer.
+          */}
+          <Dock />
+        </Providers>
       </body>
     </html>
   );

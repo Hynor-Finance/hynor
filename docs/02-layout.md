@@ -85,9 +85,30 @@ Sete itens, nesta ordem:
 | 6 | Relatórios | `Zap` | `/relatorios` |
 | 7 | Perfil | `CircleUser` | `/perfil` |
 
-O item central é um círculo de **86px** com `--shadow-dock-fab` própria — maior que
-a altura da dock (80px), então transborda por cima dela. É esse transbordo que
-produz a leitura de elemento elevado; um círculo menor que a dock não a tem.
+O círculo de **86px** com `--shadow-dock-fab` própria é maior que a altura da dock
+(80px), então transborda por cima dela. É esse transbordo que produz a leitura de
+elemento elevado; um círculo menor que a dock não a tem.
+
+**O círculo viaja.** Ele não é o item central: é o indicador de rota, e desliza até o
+item aceso em 320ms com o easing expressivo. Em `/` para no meio, exatamente onde o
+mockup o desenha — o estado padrão continua idêntico, e o movimento só aparece quando
+se navega. `/carteira/distribuicao` mantém Carteira acesa, porque é onde o usuário
+está.
+
+A posição sai de **índice de slot em variável CSS**, não de medição com `ref`: medir
+obrigaria a guardar o resultado em estado dentro de um efeito, o que dispara render em
+cascata a cada navegação. O `calc` faz a conta com a largura do slot de cada
+breakpoint — `índice × slot + (slot − círculo) / 2`. Abaixo de 640px dois itens somem
+da dock, então o índice visual é outro, e é o que a segunda variável carrega; se o item
+aceso for justamente um dos escondidos, o círculo desaparece em vez de apontar para o
+slot errado.
+
+**A dock mora no `layout.tsx`, não na casca de cada página.** Renderizada por rota, ela
+desmontava e remontava a cada navegação, e o círculo aparecia direto na posição nova em
+vez de deslizar até ela.
+
+A bolinha de 4px que marcava o item ativo saiu: com o círculo chegando até ele, eram
+dois indicadores dizendo a mesma coisa.
 
 > **Correção da especificação original.** O mockup traz uma casa para o Início e o
 > círculo central abrindo o seletor de widgets. **Não há ícone de casa:** o Início
@@ -99,9 +120,8 @@ produz a leitura de elemento elevado; um círculo menor que a dock não a tem.
 > simetria: com cinco itens fora do centro, número ímpar, o círculo não cairia no
 > meio exato da dock. Com três de cada lado, cai.
 
-**Estados.** Ícone inativo em `--color-text-muted`, ganha `--color-text` no hover.
-O item ativo fica branco e exibe uma **bolinha de 4px** logo abaixo do glifo,
-centralizada, em `--color-text`.
+**Estados.** Ícone inativo em `--color-text-muted`, ganha `--color-text` no hover. O
+item ativo fica branco, dentro do círculo.
 
 **Responsivo.** Abaixo de 640px a dock reduz para cinco ícones, escondendo Histórico
 e Relatórios — que migram para o menu de Perfil.

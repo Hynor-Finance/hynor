@@ -187,6 +187,7 @@ adiciona peso ao DOM.
 | Hover de tile / célula | 160ms | `ease-out` |
 | Troca de período do gráfico | 250ms | `ease-out` |
 | Abrir e fechar grupo de ativos | 260ms | `cubic-bezier(0.16, 1, 0.3, 1)` |
+| Círculo da dock entre dois itens | 320ms | `cubic-bezier(0.16, 1, 0.3, 1)` |
 
 Tudo dentro de:
 

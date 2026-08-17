@@ -23,17 +23,35 @@ type DockItem = {
   compactHidden?: boolean;
 };
 
-const LEFT_ITEMS: DockItem[] = [
+/**
+ * Os sete itens, na ordem do desenho. O Inicio fica no meio: nao ha icone de
+ * casa: os quatro quadrados da posicao central sao a rota `/`.
+ */
+const ITEMS: DockItem[] = [
   { label: "Educação", href: "/educacao", icon: GraduationCap },
   { label: "Carteira", href: "/carteira", icon: PieChart },
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
-];
-
-const RIGHT_ITEMS: DockItem[] = [
+  { label: "Início", href: "/", icon: LayoutGrid },
   { label: "Mercado", href: "/mercado", icon: Wallet },
   { label: "Relatórios", href: "/relatorios", icon: Zap, compactHidden: true },
   { label: "Perfil", href: "/perfil", icon: CircleUser },
 ];
+
+/**
+ * Qual item a rota atual acende.
+ *
+ * `startsWith` para as rotas internas — `/carteira/distribuicao` mantem
+ * Carteira acesa, porque e onde o usuario esta. `/` so casa exato, senao
+ * acenderia em tudo.
+ */
+function activeIndex(pathname: string): number {
+  const index = ITEMS.findIndex(
+    (item) => item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+  );
+
+  if (index >= 0) return index;
+  return pathname === "/" ? ITEMS.findIndex((item) => item.href === "/") : -1;
+}
 
 function DockLink({ item, active }: { item: DockItem; active: boolean }) {
   const Icon = item.icon;
@@ -46,15 +64,15 @@ function DockLink({ item, active }: { item: DockItem; active: boolean }) {
       className={cn(
         // Slot largo: no mockup o pitch entre icones e ~126px, nao o tamanho
         // do glifo. Abaixo de lg encolhe para caber em tela de telefone.
-        "relative grid h-14 w-16 place-items-center rounded-full transition-colors lg:w-[126px]",
+        //
+        // `relative` e `z-10` porque o circulo indicador passa por baixo: o
+        // glifo tem de continuar legivel quando ele chega.
+        "relative z-10 grid h-14 w-16 place-items-center rounded-full transition-colors lg:w-[126px]",
         item.compactHidden && "max-sm:hidden",
         active ? "text-text" : "text-text-muted hover:text-text",
       )}
     >
       <Icon size={24} strokeWidth={1.75} aria-hidden />
-      {active && (
-        <span aria-hidden className="bg-text absolute bottom-1.5 size-1 rounded-full" />
-      )}
     </Link>
   );
 }
@@ -63,14 +81,33 @@ function DockLink({ item, active }: { item: DockItem; active: boolean }) {
  * Navegacao principal. O produto abandona a sidebar: tudo vive nesta dock
  * flutuante, ancorada 24px acima do rodape e centralizada.
  *
- * Sete itens, como no mockup, mas nao os mesmos sete: o Inicio nao tem entrada
- * propria com icone de casa — e o circulo central, os quatro quadrados. O
- * seletor de widgets, que antes ocupava esse circulo, continua acessivel pelo
- * botao "Adicionar widget" do header. A vaga aberta na esquerda ficou com
- * Educacao, o que devolve tres itens de cada lado e o circulo ao meio exato.
+ * **O circulo viaja.** Ele era o botao central fixo; agora e o indicador de
+ * rota, e desliza ate o item aceso. Em `/` para no meio, exatamente onde o
+ * mockup o desenha — o estado padrao continua idêntico, e a viagem so aparece
+ * quando se navega.
+ *
+ * A bolinha de 4px que marcava o item ativo saiu: com o circulo chegando ate
+ * ele, eram dois indicadores dizendo a mesma coisa.
  */
 export function Dock() {
   const pathname = usePathname();
+  const index = activeIndex(pathname);
+
+  const active = index >= 0 ? ITEMS[index] : null;
+
+  /**
+   * Posicao do circulo, em indice de slot — e nao em pixels medidos.
+   *
+   * Medir com `ref` obrigaria a guardar o resultado em estado dentro de um
+   * efeito, o que dispara render em cascata a cada navegacao. Aqui o indice
+   * viaja como variavel CSS e o `calc` faz a conta com a largura do slot de
+   * cada breakpoint: `indice x slot + (slot − circulo) / 2`.
+   *
+   * Abaixo de 640px dois itens somem, entao o indice visual e outro: e o que
+   * `--dock-i-compact` carrega.
+   */
+  const compactIndex =
+    index < 0 ? 0 : ITEMS.slice(0, index).filter((item) => !item.compactHidden).length;
 
   return (
     <>
@@ -96,35 +133,38 @@ export function Dock() {
         aria-label="Navegação principal"
         className="shadow-dock fixed bottom-6 left-1/2 z-50 flex h-20 -translate-x-1/2 items-center rounded-full bg-[color-mix(in_srgb,var(--color-surface-dock)_95%,transparent)] px-4 backdrop-blur-xl lg:px-10"
       >
-        {LEFT_ITEMS.map((item) => (
-          <DockLink key={item.href} item={item} active={pathname === item.href} />
-        ))}
+        <div className="relative flex items-center">
+          {/*
+            Circulo de 86px a partir de lg — maior que a altura da dock, o que
+            o faz transbordar por cima e produzir a leitura de elemento
+            elevado. Sombra propria, nao herdada da dock.
 
-        {/*
-          Botao central: circulo de 86px, maior que a altura da dock (80px), o
-          que o faz transbordar por cima — e o que produz a leitura de elemento
-          elevado. Sombra propria, nao herdada da dock.
+            Escondido quando a rota ativa nao tem slot visivel: abaixo de 640px
+            Historico e Relatorios saem da dock, e apontar para um slot que nao
+            existe deixaria o circulo no item errado.
+          */}
+          {active && (
+            <span
+              aria-hidden
+              style={{
+                "--dock-i": String(index),
+                "--dock-i-compact": String(compactIndex),
+              } as React.CSSProperties}
+              className={cn(
+                "border-border bg-surface shadow-dock-fab absolute top-1/2 size-14 -translate-y-1/2 rounded-full border",
+                "left-[calc(var(--dock-i-compact)*4rem+0.25rem)]",
+                "sm:left-[calc(var(--dock-i)*4rem+0.25rem)]",
+                "lg:size-[86px] lg:left-[calc(var(--dock-i)*126px+20px)]",
+                "transition-[left] duration-[var(--duration-nav)] ease-[var(--ease-out-expressive)]",
+                active.compactHidden && "max-sm:hidden",
+              )}
+            />
+          )}
 
-          **E o Inicio.** Nao existe icone de casa na dock: os quatro quadrados
-          no centro sao a rota `/`.
-        */}
-        <div className="grid w-16 place-items-center lg:w-[126px]">
-          <Link
-            href="/"
-            aria-label="Início"
-            aria-current={pathname === "/" ? "page" : undefined}
-            className={cn(
-              "bg-surface text-text shadow-dock-fab grid size-14 -translate-y-0.5 place-items-center rounded-full border transition-colors lg:size-[86px]",
-              pathname === "/" ? "border-focus" : "border-border hover:border-focus",
-            )}
-          >
-            <LayoutGrid size={24} strokeWidth={1.75} aria-hidden />
-          </Link>
+          {ITEMS.map((item, position) => (
+            <DockLink key={item.href} item={item} active={position === index} />
+          ))}
         </div>
-
-        {RIGHT_ITEMS.map((item) => (
-          <DockLink key={item.href} item={item} active={pathname === item.href} />
-        ))}
       </nav>
     </>
   );

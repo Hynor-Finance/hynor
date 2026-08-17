@@ -78,7 +78,7 @@ export function QuickActions({ className }: { className?: string }) {
               <a
                 href={action.href}
                 // O conjunto inteiro — tile e rótulo — escala junto no hover.
-                className="group flex flex-col items-center gap-2.5 transition-transform duration-[--duration-hover] hover:scale-[1.04]"
+                className="group flex flex-col items-center gap-2.5 transition-transform duration-[var(--duration-hover)] hover:scale-[1.04]"
               >
                 <span
                   className={`rounded-tile grid aspect-square w-full place-items-center border ${action.tile}`}

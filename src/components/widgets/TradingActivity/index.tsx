@@ -164,7 +164,7 @@ export function TradingActivity({ className }: { className?: string }) {
                   aria-label={`${describeDate(day.date)}, ${day.trades} ${day.trades === 1 ? "operação" : "operações"}`}
                   onClick={() => setExpanded(true)}
                   className={cn(
-                    "rounded-cell transition-transform duration-[--duration-hover] hover:scale-125 hover:shadow-[0_0_0_2px_rgb(255_255_255/0.25)]",
+                    "rounded-cell transition-transform duration-[var(--duration-hover)] hover:scale-125 hover:shadow-[0_0_0_2px_rgb(255_255_255/0.25)]",
                     LEVEL_COLOR[day.level],
                   )}
                 />

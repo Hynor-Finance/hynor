@@ -148,6 +148,8 @@
   --duration-period-swap: 250ms;
   /* Abertura e fechamento de grupo na tabela de ativos. */
   --duration-disclosure: 260ms;
+  /* Viagem do circulo indicador da dock entre um item e outro. */
+  --duration-nav: 320ms;
 
   --blur-privacy: 7px;
 }

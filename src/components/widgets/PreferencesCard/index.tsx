@@ -39,7 +39,7 @@ function Switch({
       <span
         aria-hidden
         className={cn(
-          "absolute top-0.5 size-4 rounded-full transition-[left] duration-[--duration-hover]",
+          "absolute top-0.5 size-4 rounded-full transition-[left] duration-[var(--duration-hover)]",
           checked ? "bg-up left-[22px]" : "bg-text-muted left-0.5",
         )}
       />
