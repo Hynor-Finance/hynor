@@ -7,10 +7,14 @@ import {
   mockPerformance,
   mockPortfolio,
   mockRecentActivity,
+  mockAnalysisTools,
   mockDividends,
+  mockGlossary,
+  mockGuides,
   mockHistory,
   mockLearningTracks,
   mockProfile,
+  mockRecommendedPortfolios,
   mockReports,
   mockTradingActivity,
   mockWallet,
@@ -511,5 +515,99 @@ describe("mockProfile", () => {
     for (const instante of [profile.memberSince, ...profile.brokers.map((b) => b.connectedAt)]) {
       assert.match(instante, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
     }
+  });
+});
+
+describe("biblioteca de educação", () => {
+  it("todo guia tem nível conhecido, tempo e categoria", () => {
+    for (const guide of mockGuides()) {
+      assert.ok(["iniciante", "intermediario", "avancado"].includes(guide.level), guide.level);
+      assert.ok(guide.minutes > 0);
+      assert.ok(guide.category.length > 0);
+      assert.ok(guide.description.length > 0);
+    }
+  });
+
+  it("há guia exclusivo e guia aberto", () => {
+    const guides = mockGuides();
+    // O selo só significa algo se não estiver em todos.
+    assert.ok(guides.some((guide) => guide.exclusive));
+    assert.ok(guides.some((guide) => !guide.exclusive));
+  });
+
+  it("o glossário não repete termo e define todos", () => {
+    const terms = mockGlossary();
+    const nomes = terms.map((item) => item.term.toLowerCase());
+
+    assert.equal(new Set(nomes).size, nomes.length);
+    for (const item of terms) {
+      assert.ok(item.definition.length > 20, item.term);
+      assert.ok(item.category.length > 0, item.term);
+    }
+  });
+});
+
+describe("mockAnalysisTools", () => {
+  it("recurso com tela tem link, e recurso sem tela não finge ter", () => {
+    for (const tool of mockAnalysisTools()) {
+      if (tool.status === "disponivel") {
+        assert.ok(tool.href?.startsWith("/"), tool.id);
+      } else {
+        assert.equal(tool.href, undefined, tool.id);
+      }
+    }
+  });
+
+  it("tem recurso pronto e recurso por vir", () => {
+    const tools = mockAnalysisTools();
+    assert.ok(tools.some((tool) => tool.status === "disponivel"));
+    assert.ok(tools.some((tool) => tool.status === "breve"));
+  });
+});
+
+describe("mockRecommendedPortfolios", () => {
+  it("os três perfis existem, sem repetir", () => {
+    const perfis = mockRecommendedPortfolios().map((item) => item.profile);
+    assert.deepEqual([...perfis].sort(), ["arrojada", "conservadora", "moderada"]);
+  });
+
+  it("cada carteira recomendada soma exatamente 100%", () => {
+    for (const portfolio of mockRecommendedPortfolios()) {
+      assert.equal(
+        portfolio.allocation.reduce((total, slice) => total + slice.percent, 0),
+        100,
+        portfolio.profile,
+      );
+    }
+  });
+
+  it("nenhuma classe aparece duas vezes na mesma carteira", () => {
+    for (const portfolio of mockRecommendedPortfolios()) {
+      const classes = portfolio.allocation.map((slice) => slice.assetClass);
+      assert.equal(new Set(classes).size, classes.length, portfolio.profile);
+    }
+  });
+
+  it("o risco cresce do conservador ao arrojado", () => {
+    const porPerfil = new Map(
+      mockRecommendedPortfolios().map((item) => [item.profile, item]),
+    );
+    const bolsa = (perfil: "conservadora" | "moderada" | "arrojada") => {
+      const carteira = porPerfil.get(perfil);
+      return (
+        carteira?.allocation
+          .filter((slice) => ["stocks", "etf", "crypto"].includes(slice.assetClass))
+          .reduce((total, slice) => total + slice.percent, 0) ?? 0
+      );
+    };
+
+    // Se esta ordem se invertesse, os rótulos estariam mentindo.
+    assert.ok(bolsa("conservadora") < bolsa("moderada"));
+    assert.ok(bolsa("moderada") < bolsa("arrojada"));
+
+    const horizonte = (perfil: "conservadora" | "moderada" | "arrojada") =>
+      porPerfil.get(perfil)?.horizonYears ?? 0;
+    assert.ok(horizonte("conservadora") < horizonte("moderada"));
+    assert.ok(horizonte("moderada") < horizonte("arrojada"));
   });
 });

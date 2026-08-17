@@ -31,7 +31,16 @@ export const queryKeys = {
 
   learning: {
     tracks: ["learning", "tracks"] as const,
-    articles: ["learning", "articles"] as const,
+    guides: ["learning", "guides"] as const,
+    glossary: ["learning", "glossary"] as const,
+  },
+
+  analysis: {
+    tools: ["analysis", "tools"] as const,
+  },
+
+  portfolios: {
+    recommended: ["portfolios", "recommended"] as const,
   },
 
   profile: ["profile"] as const,

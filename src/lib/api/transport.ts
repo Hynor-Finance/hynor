@@ -21,10 +21,12 @@ import { ApiError, problem, type Envelope } from "@/lib/api/envelope";
 import {
   mockAddWalletEntry,
   mockAssetCatalog,
-  mockArticles,
+  mockAnalysisTools,
   mockAssetProtection,
   mockDividends,
   mockHistory,
+  mockGlossary,
+  mockGuides,
   mockLearningTracks,
   mockMarketHighlights,
   mockMarketSentiment,
@@ -32,6 +34,7 @@ import {
   mockPortfolio,
   mockProfile,
   mockRecentActivity,
+  mockRecommendedPortfolios,
   mockReports,
   mockTradingActivity,
   mockWallet,
@@ -61,7 +64,10 @@ const HANDLERS: Record<string, Handler> = {
   "/dividends": () => mockDividends(),
   "/reports": () => mockReports(),
   "/learning/tracks": () => mockLearningTracks(),
-  "/learning/articles": () => mockArticles(),
+  "/learning/guides": () => mockGuides(),
+  "/learning/glossary": () => mockGlossary(),
+  "/analysis/tools": () => mockAnalysisTools(),
+  "/portfolios/recommended": () => mockRecommendedPortfolios(),
   "/profile": () => mockProfile(),
 
   "/performance": (params) => {

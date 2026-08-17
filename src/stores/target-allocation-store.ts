@@ -34,6 +34,14 @@ type TargetAllocationState = {
   step: (assetClass: AssetClass, delta: number) => void;
   /** Acrescenta a classe com 0%, se ela ainda não estiver na lista. */
   add: (assetClass: AssetClass) => void;
+  /**
+   * Troca a distribuição inteira.
+   *
+   * Existe para as carteiras recomendadas: aplicar um perfil é uma decisão
+   * única, e fazê-la com dez chamadas de `setPercent` deixaria estados
+   * intermediários somando 130% no caminho.
+   */
+  replace: (targets: TargetSlice[]) => void;
   remove: (assetClass: AssetClass) => void;
   reset: () => void;
 };
@@ -72,6 +80,11 @@ export const useTargetAllocationStore = create<TargetAllocationState>()(
         set((state) => ({
           targets: state.targets.filter((target) => target.assetClass !== assetClass),
         })),
+
+      replace: (targets) =>
+        set({
+          targets: targets.map((target) => ({ ...target, percent: clamp(target.percent) })),
+        }),
 
       reset: () => set({ targets: DEFAULT_TARGETS }),
     }),

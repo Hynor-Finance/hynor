@@ -369,12 +369,65 @@ export type LearningTrack = {
   minutes: number;
 };
 
-export type Article = {
+/**
+ * Guia da biblioteca.
+ *
+ * `exclusive` marca o que só existe aqui — é o que diferencia a biblioteca de
+ * uma busca na internet, e por isso vira selo na tela.
+ */
+export type Guide = {
   id: string;
   title: string;
+  description: string;
+  /** Rótulo curto do assunto: "Ações", "FIIs", "Renda fixa"… */
   category: string;
+  level: TrackLevel;
   minutes: number;
-  publishedAt: Timestamp;
+  exclusive: boolean;
+};
+
+export type GlossaryTerm = {
+  id: string;
+  term: string;
+  definition: string;
+  category: string;
+};
+
+export const ANALYSIS_STATUS = ["disponivel", "breve"] as const;
+export type AnalysisStatus = (typeof ANALYSIS_STATUS)[number];
+
+/**
+ * Recurso de análise.
+ *
+ * `href` só existe quando o recurso já tem tela. Sem ele, o cartão diz "em
+ * breve" — é o mapa honesto do que o produto entrega hoje e do que ainda não.
+ */
+export type AnalysisTool = {
+  id: string;
+  title: string;
+  description: string;
+  status: AnalysisStatus;
+  href?: string;
+};
+
+export const PORTFOLIO_PROFILES = ["conservadora", "moderada", "arrojada"] as const;
+export type PortfolioProfile = (typeof PORTFOLIO_PROFILES)[number];
+
+/**
+ * Carteira recomendada por perfil.
+ *
+ * Sem projeção de retorno: número de rentabilidade futura em produto
+ * financeiro é promessa, e promessa não se desenha. O que caracteriza o perfil
+ * é a volatilidade esperada, qualitativa, e o horizonte sugerido.
+ */
+export type RecommendedPortfolio = {
+  profile: PortfolioProfile;
+  label: string;
+  description: string;
+  volatility: "baixa" | "média" | "alta";
+  /** Horizonte sugerido, em anos. */
+  horizonYears: number;
+  allocation: { assetClass: AssetClass; percent: number }[];
 };
 
 // ------------------------------------------------------------------------- perfil

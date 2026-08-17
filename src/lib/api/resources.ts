@@ -8,8 +8,10 @@
 import { request, send } from "@/lib/api/transport";
 import type {
   ActivityEntry,
-  Article,
+  AnalysisTool,
   AssetOption,
+  Guide,
+  GlossaryTerm,
   AssetProtection,
   MarketHighlight,
   MarketSentiment,
@@ -22,6 +24,7 @@ import type {
   LearningTrack,
   NewWalletEntry,
   Profile,
+  RecommendedPortfolio,
   ReportFile,
   Wallet,
   WalletEntry,
@@ -67,8 +70,20 @@ export function fetchLearningTracks(): Promise<LearningTrack[]> {
   return request<LearningTrack[]>("/learning/tracks");
 }
 
-export function fetchArticles(): Promise<Article[]> {
-  return request<Article[]>("/learning/articles");
+export function fetchGuides(): Promise<Guide[]> {
+  return request<Guide[]>("/learning/guides");
+}
+
+export function fetchGlossary(): Promise<GlossaryTerm[]> {
+  return request<GlossaryTerm[]>("/learning/glossary");
+}
+
+export function fetchAnalysisTools(): Promise<AnalysisTool[]> {
+  return request<AnalysisTool[]>("/analysis/tools");
+}
+
+export function fetchRecommendedPortfolios(): Promise<RecommendedPortfolio[]> {
+  return request<RecommendedPortfolio[]>("/portfolios/recommended");
 }
 
 export function fetchProfile(): Promise<Profile> {

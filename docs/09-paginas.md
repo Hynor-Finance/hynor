@@ -11,11 +11,11 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
-| `/educacao` | Educação | Trilhas, Sentimento, Para ler |
+| `/educacao` | Educação | Guias, Trilhas, Glossário, Carteiras recomendadas, Análise |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
-`MarketSentiment` em duas, `TradingActivity` em duas, `DividendsChart` em duas. Não são
+`MarketSentiment` no painel, `TradingActivity` em duas, `DividendsChart` em duas. Não são
 cópias: são os mesmos componentes, com os mesmos hooks e o mesmo cache do TanStack
 Query — abrir Relatórios depois de Proventos não refaz a busca, e trocar o mock pela
 API real muda todas as telas de uma vez.
@@ -86,9 +86,47 @@ cheio, os outros recuados, para o olho achar "onde estamos" sem legenda. O rendi
 é medido **sobre o custo**, não sobre o valor de mercado: mede o que se pagou, não o
 que o mercado decidiu hoje.
 
-**Educação.** Única página sem nenhum valor monetário — e por isso sem um
-`data-sensitive` sequer. Cada trilha mostra o progresso em barra **e** em texto: a
-barra responde "estou perto?" de relance, o texto responde "faltam quantas aulas?".
+**Educação.** Três áreas, na ordem em que se usa: **aprender**, **analisar** e
+**decidir**.
+
+*Aprender* são os guias, as trilhas e o glossário. O filtro dos guias é montado a
+partir do próprio conteúdo — não existe lista fixa de categorias, então um guia de
+assunto novo faz a aba aparecer sozinha. O selo "exclusivo" marca o que só existe aqui;
+é o que separa a biblioteca de uma busca na internet. Cada trilha mostra o progresso em
+barra **e** em texto: a barra responde "estou perto?" de relance, o texto responde
+"faltam quantas aulas?".
+
+A busca do glossário casa termo **e** definição, sem acento e sem pontuação: quem não
+sabe o nome do conceito procura pela ideia, e digitar "data com" tem de achar
+"Data-com". Os pares vão num `<dl>`, para o leitor de tela anunciar termo e definição
+como um par.
+
+*Analisar* é o **mapa honesto do produto**: o recurso que já tem tela leva a ela, e o
+que não tem ganha o selo "em breve" em vez de fingir ser clicável. Oito cartões que não
+levam a lugar nenhum ensinariam a não clicar em nada.
+
+*Decidir* são as carteiras recomendadas por perfil — conservadora, moderada e arrojada
+—, cada uma comparada com a **participação real** da sua carteira, classe por classe,
+com a diferença em pontos percentuais. A comparação usa a participação real, e não a
+meta que você definiu: a pergunta é "quão longe estou deste perfil", não "quão longe
+estou de mim mesmo".
+
+E é a única parte da página que **age**: "usar como minha meta" grava o perfil inteiro na
+distribuição-alvo, e a carteira passa a medir a diferença contra ele. Grava de uma vez,
+com a ação `replace` do store — aplicar classe por classe deixaria estados
+intermediários somando 130% no caminho.
+
+Sem projeção de retorno em nenhum dos perfis: número de rentabilidade futura em produto
+financeiro é promessa, e promessa não se desenha. O que caracteriza o perfil é a
+volatilidade esperada, qualitativa, e o horizonte sugerido.
+
+Altura fechada nos cards de trilhas e glossário, e não mínima: o glossário tem dezesseis
+termos e cresceria por mais de mil pixels, arrastando as trilhas ao lado para a mesma
+altura e espalhando quatro cards no vazio. Com a altura fechada, cada lista rola dentro
+do próprio card.
+
+A página não tem um `data-sensitive` sequer até a comparação de carteiras, onde a
+participação real da carteira aparece.
 
 **Perfil.** As preferências **mexem de verdade** nos três stores persistidos:
 privacidade, ordem do bento e distribuição-alvo. Uma tela de preferências que só

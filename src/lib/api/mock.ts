@@ -11,8 +11,10 @@
 
 import type {
   ActivityEntry,
-  Article,
+  AnalysisTool,
   AssetOption,
+  Guide,
+  GlossaryTerm,
   AssetClass,
   AssetProtection,
   Decimal,
@@ -31,6 +33,7 @@ import type {
   LearningTrack,
   NewWalletEntry,
   Profile,
+  RecommendedPortfolio,
   ReportFile,
   TradingDay,
   Transaction,
@@ -1022,35 +1025,216 @@ export function mockLearningTracks(): LearningTrack[] {
   ];
 }
 
-export function mockArticles(): Article[] {
+export function mockGuides(): Guide[] {
   return [
     {
-      id: "art-1",
-      title: "Rebalanceamento: quando mexer e quando não mexer na carteira",
-      category: "Estratégia",
-      minutes: 7,
-      publishedAt: atLocalTime(1, 9, 0),
+      id: "gui-primeira-carteira",
+      title: "Como montar a primeira carteira",
+      description:
+        "Do valor do primeiro aporte à escolha das classes, com um exemplo de R$ 1.000 por mês.",
+      category: "Montar carteira",
+      level: "iniciante",
+      minutes: 14,
+      exclusive: true,
     },
     {
-      id: "art-2",
-      title: "O que o preço médio esconde sobre a sua rentabilidade",
-      category: "Fundamentos",
-      minutes: 5,
-      publishedAt: atLocalTime(4, 14, 30),
-    },
-    {
-      id: "art-3",
-      title: "Como declarar FIIs no imposto de renda sem errar",
-      category: "Tributação",
+      id: "gui-acoes",
+      title: "Ações: o que você compra quando compra uma ação",
+      description: "Tipos de ação, direitos do acionista e o que muda entre ON e PN.",
+      category: "Ações",
+      level: "iniciante",
       minutes: 11,
-      publishedAt: atLocalTime(9, 8, 15),
+      exclusive: false,
     },
     {
-      id: "art-4",
-      title: "Juros compostos: a conta que ninguém faz no papel",
-      category: "Fundamentos",
-      minutes: 6,
-      publishedAt: atLocalTime(16, 17, 45),
+      id: "gui-fiis",
+      title: "FIIs de papel e de tijolo",
+      description: "Como cada tipo ganha dinheiro, e por que o risco não é o mesmo.",
+      category: "FIIs",
+      level: "intermediario",
+      minutes: 13,
+      exclusive: false,
+    },
+    {
+      id: "gui-etfs",
+      title: "ETFs internacionais sem susto",
+      description: "Câmbio, tributação e a diferença entre ETF lá fora e BDR de ETF aqui.",
+      category: "ETFs",
+      level: "intermediario",
+      minutes: 16,
+      exclusive: true,
+    },
+    {
+      id: "gui-renda-fixa",
+      title: "Renda fixa: pré, pós e híbrido",
+      description: "Quando cada um protege e quando cada um decepciona.",
+      category: "Renda fixa",
+      level: "iniciante",
+      minutes: 12,
+      exclusive: false,
+    },
+    {
+      id: "gui-indicadores",
+      title: "Indicadores que dizem algo — e os que não dizem",
+      description: "P/L, P/VP, dividend yield e ROE, com as armadilhas de cada um.",
+      category: "Indicadores",
+      level: "avancado",
+      minutes: 19,
+      exclusive: true,
+    },
+    {
+      id: "gui-estudo-caso",
+      title: "Estudo de caso: a carteira que dobrou e a que travou",
+      description: "Duas carteiras reais de 2019 a 2026, lado a lado, com os erros no meio.",
+      category: "Estudos de caso",
+      level: "avancado",
+      minutes: 22,
+      exclusive: true,
+    },
+    {
+      id: "gui-rebalanceamento",
+      title: "Rebalancear sem quebrar a estratégia",
+      description: "Por faixa ou por calendário: quando mexer, quanto mexer e o custo de mexer.",
+      category: "Montar carteira",
+      level: "intermediario",
+      minutes: 15,
+      exclusive: false,
+    },
+  ];
+}
+
+export function mockGlossary(): GlossaryTerm[] {
+  return [
+    { id: "glo-data-com", term: "Data-com", definition: "Último dia para ter o ativo em carteira e receber o provento anunciado. Quem compra depois não recebe.", category: "Proventos" },
+    { id: "glo-jcp", term: "JCP", definition: "Juros sobre capital próprio. Remunera o acionista como o dividendo, mas com 15% retidos na fonte.", category: "Proventos" },
+    { id: "glo-dy", term: "Dividend yield", definition: "Proventos dos últimos doze meses divididos pelo preço da ação. Olhar só para ele premia empresa que pagou demais.", category: "Indicadores" },
+    { id: "glo-pl", term: "P/L", definition: "Preço dividido pelo lucro por ação. Quantos anos de lucro atual pagariam o preço de hoje.", category: "Indicadores" },
+    { id: "glo-pvp", term: "P/VP", definition: "Preço sobre valor patrimonial. Em FII, mede quanto se paga acima ou abaixo do valor dos imóveis.", category: "Indicadores" },
+    { id: "glo-roe", term: "ROE", definition: "Retorno sobre o patrimônio líquido. Quanto de lucro a empresa gera para cada real de capital próprio.", category: "Indicadores" },
+    { id: "glo-preco-medio", term: "Preço médio", definition: "Custo total da posição dividido pela quantidade. Vender não muda o preço médio do que sobrou.", category: "Carteira" },
+    { id: "glo-rebalanceamento", term: "Rebalanceamento", definition: "Voltar cada classe à participação-alvo, comprando o que ficou abaixo ou vendendo o que passou.", category: "Carteira" },
+    { id: "glo-diversificacao", term: "Diversificação", definition: "Repartir o patrimônio entre riscos que não andam juntos. Ter dez ações do mesmo setor não diversifica.", category: "Carteira" },
+    { id: "glo-cdi", term: "CDI", definition: "Taxa média dos empréstimos entre bancos. É a régua da renda fixa brasileira.", category: "Renda fixa" },
+    { id: "glo-ipca", term: "IPCA", definition: "Índice oficial de inflação. Título indexado a ele protege o poder de compra.", category: "Renda fixa" },
+    { id: "glo-tesouro-selic", term: "Tesouro Selic", definition: "Título público pós-fixado na Selic. É o de menor oscilação de preço da renda fixa pública.", category: "Renda fixa" },
+    { id: "glo-bdr", term: "BDR", definition: "Recibo negociado na B3 que representa ação de empresa estrangeira.", category: "Internacional" },
+    { id: "glo-etf", term: "ETF", definition: "Fundo negociado em bolsa que replica um índice. Uma cota compra a carteira inteira do índice.", category: "Internacional" },
+    { id: "glo-volatilidade", term: "Volatilidade", definition: "Intensidade da oscilação do preço. Mede sacolejo, não perda: cair e voltar é volatilidade, não prejuízo.", category: "Risco" },
+    { id: "glo-liquidez", term: "Liquidez", definition: "Facilidade de virar dinheiro sem derrubar o preço. Ativo ilíquido só tem o preço que aparece no dia da venda.", category: "Risco" },
+  ];
+}
+
+/**
+ * Recursos de analise.
+ *
+ * `href` so em quem ja tem tela. O resto fica como "em breve" — mapa honesto do
+ * que o produto entrega hoje, em vez de oito cartoes que nao levam a lugar
+ * nenhum.
+ */
+export function mockAnalysisTools(): AnalysisTool[] {
+  return [
+    {
+      id: "ana-rentabilidade",
+      title: "Rentabilidade avançada",
+      description: "Resultado por período, com custo, resultado não realizado e taxas separados.",
+      status: "disponivel",
+      href: "/carteira",
+    },
+    {
+      id: "ana-evolucao",
+      title: "Evolução patrimonial",
+      description: "A série do patrimônio em cinco janelas, de um dia ao período inteiro.",
+      status: "disponivel",
+      href: "/relatorios",
+    },
+    {
+      id: "ana-diversificacao",
+      title: "Análise de diversificação",
+      description: "Participação real de cada classe contra a meta que você definiu.",
+      status: "disponivel",
+      href: "/carteira/distribuicao",
+    },
+    {
+      id: "ana-metas",
+      title: "Metas de investimento",
+      description: "Distribuição-alvo por classe, com o quanto falta aportar em cada uma.",
+      status: "disponivel",
+      href: "/carteira/distribuicao",
+    },
+    {
+      id: "ana-renda-passiva",
+      title: "Projeção de renda passiva",
+      description: "Quanto a carteira tende a pagar por mês mantendo o ritmo de aportes.",
+      status: "breve",
+    },
+    {
+      id: "ana-projecao",
+      title: "Projeção de patrimônio",
+      description: "Cenários de patrimônio futuro a partir do aporte e do retorno esperado.",
+      status: "breve",
+    },
+    {
+      id: "ana-benchmarks",
+      title: "Comparação com CDI, IPCA, Ibovespa e S&P 500",
+      description: "Sua rentabilidade contra as quatro réguas, no mesmo gráfico.",
+      status: "breve",
+    },
+    {
+      id: "ana-multi",
+      title: "Carteiras e ativos ilimitados",
+      description: "Mais de uma carteira na mesma conta, sem limite de ativos em cada.",
+      status: "breve",
+    },
+  ];
+}
+
+export function mockRecommendedPortfolios(): RecommendedPortfolio[] {
+  return [
+    {
+      profile: "conservadora",
+      label: "Conservadora",
+      description:
+        "Protege o principal e aceita render menos. A maior parte em renda fixa, com uma fatia pequena de bolsa para não ficar de fora.",
+      volatility: "baixa",
+      horizonYears: 2,
+      allocation: [
+        { assetClass: "fixed", percent: 45 },
+        { assetClass: "treasury", percent: 25 },
+        { assetClass: "reit", percent: 15 },
+        { assetClass: "stocks", percent: 10 },
+        { assetClass: "etf", percent: 5 },
+      ],
+    },
+    {
+      profile: "moderada",
+      label: "Moderada",
+      description:
+        "Divide o risco entre bolsa e renda fixa. Aceita oscilação no meio do caminho em troca de mais retorno no fim dele.",
+      volatility: "média",
+      horizonYears: 5,
+      allocation: [
+        { assetClass: "stocks", percent: 30 },
+        { assetClass: "reit", percent: 20 },
+        { assetClass: "fixed", percent: 20 },
+        { assetClass: "etf", percent: 20 },
+        { assetClass: "crypto", percent: 5 },
+        { assetClass: "treasury", percent: 5 },
+      ],
+    },
+    {
+      profile: "arrojada",
+      label: "Arrojada",
+      description:
+        "Concentra em bolsa e internacional. Só faz sentido para quem não vai precisar do dinheiro na primeira queda.",
+      volatility: "alta",
+      horizonYears: 10,
+      allocation: [
+        { assetClass: "stocks", percent: 40 },
+        { assetClass: "etf", percent: 25 },
+        { assetClass: "reit", percent: 15 },
+        { assetClass: "crypto", percent: 10 },
+        { assetClass: "fixed", percent: 10 },
+      ],
     },
   ];
 }

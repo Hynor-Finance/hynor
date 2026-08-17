@@ -17,11 +17,13 @@ import {
 
 import {
   addWalletEntry,
-  fetchArticles,
+  fetchAnalysisTools,
   fetchAssetCatalog,
   fetchAssetProtection,
   fetchDividends,
   fetchHistory,
+  fetchGlossary,
+  fetchGuides,
   fetchLearningTracks,
   fetchMarketHighlights,
   fetchMarketSentiment,
@@ -29,6 +31,7 @@ import {
   fetchPortfolio,
   fetchProfile,
   fetchRecentActivity,
+  fetchRecommendedPortfolios,
   fetchReports,
   fetchTradingActivity,
   fetchWallet,
@@ -36,8 +39,10 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import type {
   ActivityEntry,
-  Article,
+  AnalysisTool,
   AssetOption,
+  Guide,
+  GlossaryTerm,
   AssetProtection,
   MarketHighlight,
   MarketSentiment,
@@ -50,6 +55,7 @@ import type {
   LearningTrack,
   NewWalletEntry,
   Profile,
+  RecommendedPortfolio,
   ReportFile,
   Wallet,
   WalletEntry,
@@ -145,11 +151,36 @@ export function useLearningTracks(): UseQueryResult<LearningTrack[]> {
   });
 }
 
-export function useArticles(): UseQueryResult<Article[]> {
+/** Biblioteca e glossario mudam por edicao, nao por minuto. */
+export function useGuides(): UseQueryResult<Guide[]> {
   return useQuery({
-    queryKey: queryKeys.learning.articles,
-    queryFn: fetchArticles,
-    staleTime: 15 * 60_000,
+    queryKey: queryKeys.learning.guides,
+    queryFn: fetchGuides,
+    staleTime: 60 * 60_000,
+  });
+}
+
+export function useGlossary(): UseQueryResult<GlossaryTerm[]> {
+  return useQuery({
+    queryKey: queryKeys.learning.glossary,
+    queryFn: fetchGlossary,
+    staleTime: 60 * 60_000,
+  });
+}
+
+export function useAnalysisTools(): UseQueryResult<AnalysisTool[]> {
+  return useQuery({
+    queryKey: queryKeys.analysis.tools,
+    queryFn: fetchAnalysisTools,
+    staleTime: Infinity,
+  });
+}
+
+export function useRecommendedPortfolios(): UseQueryResult<RecommendedPortfolio[]> {
+  return useQuery({
+    queryKey: queryKeys.portfolios.recommended,
+    queryFn: fetchRecommendedPortfolios,
+    staleTime: 60 * 60_000,
   });
 }
 

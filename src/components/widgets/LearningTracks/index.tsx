@@ -48,7 +48,11 @@ export function LearningTracks({ className }: { className?: string }) {
       className={className}
     >
       {(tracks) => (
-        <ul className="grid flex-1 gap-3 sm:grid-cols-2">
+        /*
+          `overflow-y-auto` com `min-h-0`: dentro de um card de altura fechada, o
+          grid rola em vez de esticar as quatro trilhas para caber.
+        */
+        <ul className="-mr-1 grid min-h-0 flex-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
           {tracks.map((track) => {
             const done = track.completed >= track.lessons;
             const percent = Math.round((track.completed / track.lessons) * 100);
