@@ -9,7 +9,7 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/carteira` | Carteira | Patrimônio investido, Performance, Alocação, Meus ativos |
 | `/carteira/distribuicao` | Distribuição da carteira | Metas por classe |
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
-| `/proventos` | Proventos | Resumo de 12 meses, Evolução, Agenda, Por ativo |
+| `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
 | `/educacao` | Educação | Trilhas, Sentimento, Para ler |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
@@ -44,8 +44,27 @@ entram na tabela regressiva — sem o tipo, não há como conferir o informe de
 rendimentos.
 
 O card "Por ativo" conta só o que **caiu na conta**: anunciado ainda não é renda. A
-barra é proporcional ao maior, não a 100% — com 2,6% do total, o último ficaria
+barra é proporcional ao maior, não a 100% — com 1,7% do total, o último ficaria
 invisível numa régua de cem.
+
+### Clicar num mês
+
+Cada mês do gráfico é clicável e filtra a agenda pelo **mês de crédito** — a mesma data
+que forma a barra, para que a lista some exatamente aquela altura. Um chip acima da
+tabela diz qual mês está em foco e o limpa.
+
+Isso exigiu **derivar a série mensal dos próprios pagamentos**. Antes ela era um array
+de doze constantes, sem relação com a agenda: clicar em março mostraria pagamentos que
+não somavam a barra de março. Há teste para a reconciliação, mês a mês.
+
+E o filtro é pela data de pagamento, não pela data-com — por isso março lista dois
+rendimentos com data-com em fevereiro: o direito nasceu em fevereiro, o dinheiro caiu em
+março.
+
+**O eixo X do Recharts virou uma fileira de `<button>` de verdade.** Dentro do SVG o
+rótulo não recebe foco nem estado, e sem isso escolher um mês seria privilégio de quem
+usa mouse. A barra também responde ao clique, para quem mira nela. Doze colunas iguais
+alinham cada rótulo debaixo da própria barra, que é como o Recharts divide o plot.
 
 > **Substituiu a página de Mercado**, por decisão do usuário. Junto dela saiu o widget
 > "Altas e baixas", que não tinha outra tela — está no histórico do git se voltar a

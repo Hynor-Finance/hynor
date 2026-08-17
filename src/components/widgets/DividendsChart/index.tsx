@@ -1,11 +1,11 @@
 "use client";
 
-import { Bar, BarChart, Cell, ResponsiveContainer, XAxis } from "recharts";
+import { Bar, BarChart, Cell, ResponsiveContainer } from "recharts";
 
 import { Skeleton } from "@/components/ui/Skeleton";
-import { cn } from "@/lib/cn";
 import { Widget } from "@/components/ui/Widget";
 import { useDividends } from "@/hooks/queries";
+import { cn } from "@/lib/cn";
 import { formatCurrency, formatMonthAbbr, formatPercent } from "@/lib/format";
 import type { DividendsReport } from "@/types/domain";
 
@@ -13,6 +13,13 @@ import type { DividendsReport } from "@/types/domain";
 function monthStart(month: string): Date {
   const [year, index] = month.split("-").map(Number);
   return new Date(year, index - 1, 1);
+}
+
+/** `"2026-08"` -> `"agosto de 2026"`, para o rótulo lido em voz alta. */
+function monthLong(month: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
+    monthStart(month),
+  );
 }
 
 function DividendsSkeleton() {
@@ -39,12 +46,18 @@ function DividendsSkeleton() {
  * Proventos dos ultimos doze meses.
  *
  * Barras, nao linha: cada mes e um evento fechado, e a linha sugeriria uma
- * continuidade que dividendo nao tem. **O mes corrente e destacado** — os
- * outros ficam num verde recuado, para o olho achar "onde estamos" sem legenda.
+ * continuidade que dividendo nao tem.
+ *
+ * **Cada mes e clicavel** quando `onSelectMonth` chega. O eixo X do Recharts
+ * virou uma fileira de `<button>` de verdade: dentro do SVG o rotulo nao recebe
+ * foco nem estado, e sem isso escolher um mes seria privilegio de quem usa
+ * mouse. A barra tambem responde ao clique, para quem mira nela.
  */
 export function DividendsChart({
   className,
   showTotals = true,
+  selectedMonth = null,
+  onSelectMonth,
 }: {
   className?: string;
   /**
@@ -54,6 +67,10 @@ export function DividendsChart({
    * três números — repetir seria pedir para o olho comparar dois iguais.
    */
   showTotals?: boolean;
+  /** `AAAA-MM` em foco, ou `null` para nenhum. */
+  selectedMonth?: string | null;
+  /** Ausente = gráfico só de leitura, como em Relatórios. */
+  onSelectMonth?: (month: string | null) => void;
 }) {
   const query = useDividends();
 
@@ -71,6 +88,13 @@ export function DividendsChart({
           value: Number(month.value),
         }));
         const last = data.length - 1;
+
+        /** Sem selecao, o mes corrente fica aceso: e o "onde estamos". */
+        const highlighted = selectedMonth
+          ? data.findIndex((entry) => entry.month === selectedMonth)
+          : last;
+
+        const select = (month: string) => onSelectMonth?.(month === selectedMonth ? null : month);
 
         return (
           <div className="flex flex-1 flex-col">
@@ -98,25 +122,61 @@ export function DividendsChart({
                     )} em ${data[last]?.label}.`}
                   </desc>
 
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    interval={0}
-                    tick={{ fill: "var(--color-text-faint)", fontSize: 11 }}
-                  />
-
-                  <Bar dataKey="value" radius={[6, 6, 2, 2]} isAnimationActive={false}>
+                  <Bar
+                    dataKey="value"
+                    radius={[6, 6, 2, 2]}
+                    isAnimationActive={false}
+                    onClick={(_entry, index) => {
+                      if (onSelectMonth) select(data[index].month);
+                    }}
+                    className={onSelectMonth ? "cursor-pointer" : undefined}
+                  >
                     {data.map((entry, index) => (
                       <Cell
                         key={entry.month}
-                        fill={index === last ? "var(--color-up)" : "var(--color-up)"}
-                        fillOpacity={index === last ? 1 : 0.35}
+                        fill="var(--color-up)"
+                        fillOpacity={index === highlighted ? 1 : 0.35}
                       />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+
+            {/*
+              Doze colunas iguais, a mesma divisão que o Recharts faz do plot:
+              é o que mantém cada rótulo debaixo da própria barra.
+            */}
+            <div className="mt-3 grid grid-cols-12 gap-1">
+              {data.map((entry, index) =>
+                onSelectMonth ? (
+                  <button
+                    key={entry.month}
+                    type="button"
+                    aria-pressed={entry.month === selectedMonth}
+                    aria-label={`${monthLong(entry.month)}, ${formatCurrency(entry.value)}`}
+                    onClick={() => select(entry.month)}
+                    className={cn(
+                      "text-11 rounded-full py-1 transition-colors",
+                      index === highlighted
+                        ? "text-text bg-surface-sunken"
+                        : "text-text-faint hover:text-text-muted",
+                    )}
+                  >
+                    {entry.label}
+                  </button>
+                ) : (
+                  <span
+                    key={entry.month}
+                    className={cn(
+                      "text-11 py-1 text-center",
+                      index === highlighted ? "text-text-muted" : "text-text-faint",
+                    )}
+                  >
+                    {entry.label}
+                  </span>
+                ),
+              )}
             </div>
           </div>
         );

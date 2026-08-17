@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check } from "lucide-react";
+import { CalendarClock, Check, X } from "lucide-react";
 import { useState } from "react";
 
 import { AssetIcon } from "@/components/ui/AssetIcon";
@@ -43,6 +43,14 @@ function shortDate(date: string) {
   return formatRelativeDateTime(`${date}T12:00:00`).split(",")[0];
 }
 
+/** `"2026-03"` -> `"março de 2026"`. */
+function monthLong(month: string) {
+  const [year, index] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
+    new Date(year, index - 1, 1),
+  );
+}
+
 function AgendaSkeleton() {
   return (
     <div className="flex flex-col gap-4">
@@ -71,7 +79,21 @@ function AgendaSkeleton() {
  * pagamento. A data de pagamento e quando o dinheiro cai — e o que separa
  * "anunciado" de "recebido" nesta tabela.
  */
-export function DividendsAgenda({ className }: { className?: string }) {
+export function DividendsAgenda({
+  className,
+  selectedMonth = null,
+  onClearMonth,
+}: {
+  className?: string;
+  /**
+   * Mês escolhido no gráfico, `AAAA-MM`.
+   *
+   * Filtra pela data de **crédito**, que é a mesma que forma a barra: clicar em
+   * março tem de listar exatamente os pagamentos que somam aquela altura.
+   */
+  selectedMonth?: string | null;
+  onClearMonth?: () => void;
+}) {
   const query = useDividends();
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -92,21 +114,46 @@ export function DividendsAgenda({ className }: { className?: string }) {
     >
       {(report) => {
         const rows = report.payments.filter(
-          (payment) => filter === "all" || payment.status === filter,
+          (payment) =>
+            (filter === "all" || payment.status === filter) &&
+            (!selectedMonth || payment.payDate.slice(0, 7) === selectedMonth),
+        );
+
+        const chip = selectedMonth && (
+          <p className="mb-4 flex items-center gap-2">
+            <span className="text-13 text-text-muted">Crédito em</span>
+            <button
+              type="button"
+              onClick={onClearMonth}
+              className="text-13 border-border bg-surface-sunken hover:border-focus flex h-8 items-center gap-1.5 rounded-full border px-3 font-medium transition-colors"
+            >
+              {monthLong(selectedMonth)}
+              <X size={13} strokeWidth={2.5} aria-hidden />
+              <span className="sr-only">— limpar o mês e ver todos</span>
+            </button>
+          </p>
         );
 
         if (rows.length === 0) {
           return (
-            <EmptyState
-              icon={CalendarClock}
-              title="Nada neste filtro"
-              description="Quando um provento for anunciado, ele aparece aqui com data-com e data de pagamento."
-            />
+            <>
+              {chip}
+              <EmptyState
+                icon={CalendarClock}
+                title={selectedMonth ? "Nenhum crédito neste mês" : "Nada neste filtro"}
+                description={
+                  selectedMonth
+                    ? "Escolha outro mês no gráfico ou limpe o filtro para ver a agenda inteira."
+                    : "Quando um provento for anunciado, ele aparece aqui com data-com e data de pagamento."
+                }
+              />
+            </>
           );
         }
 
         return (
           <div className="-mx-1 overflow-x-auto px-1">
+            {chip}
             <table className="w-full min-w-[720px] border-collapse text-left">
               <caption className="sr-only">
                 Proventos anunciados e recebidos, com natureza, data-com, data de pagamento, valor

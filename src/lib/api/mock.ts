@@ -770,75 +770,104 @@ export function mockHistory(): HistorySummary {
 
 // --------------------------------------------------------------------- relatórios
 
-const MONTH_DIVIDEND_CENTS = [
-  62_140, 71_880, 58_920, 84_310, 66_450, 79_020, 91_640, 68_730, 74_180, 88_910,
-  70_260, 96_480,
-];
-
 /**
  * Proventos pagos e anunciados.
  *
- * `daysAgo` negativo e pagamento no futuro — o que a agenda mostra como
- * anunciado. FII paga todo mes; acao paga trimestre a trimestre; titulo
- * publico paga juros semestrais. As datas sao fixas para a agenda ficar igual
- * entre duas capturas, como o resto do mock.
+ * Gerados por regra, nao a mao: FII paga todo mes, acao paga por trimestre e
+ * titulo publico paga juros semestrais. Treze meses de janela — doze fechados
+ * mais o corrente — para o grafico ter os doze pontos que promete e a agenda
+ * ter o que mostrar em qualquer mes que o usuario clicar.
+ *
+ * Tudo deriva da data de hoje e de constantes fixas, sem `Math.random`: duas
+ * capturas de tela do mesmo dia saem iguais.
  */
-const PAYMENT_SEEDS: {
+type PaymentRule = {
   symbol: string;
   kind: DividendKind;
-  /** Dias atras da data-com. Negativo = ainda vai acontecer. */
-  exDaysAgo: number;
-  /** Dias entre a data-com e o pagamento. */
+  /** Meses em que paga. `1` = todo mes; `3` = trimestral; `6` = semestral. */
+  everyMonths: number;
+  /** Deslocamento do ciclo, para os trimestrais nao cairem todos no mesmo mes. */
+  offset: number;
+  /** Dia do mes da data-com. */
+  exDay: number;
+  /** Dias entre a data-com e o credito. */
   settleDays: number;
+  /** Valor por cota em centavos, e a variacao que ele ganha por mes de ciclo. */
   perShareCents: number;
+  perShareStep: number;
   quantity: number;
-}[] = [
-  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: -6, settleDays: 8, perShareCents: 10, quantity: 3400 },
-  { symbol: "XPML11", kind: "rendimento", exDaysAgo: -2, settleDays: 12, perShareCents: 78, quantity: 300 },
-  { symbol: "ITUB4", kind: "jcp", exDaysAgo: 4, settleDays: 26, perShareCents: 22, quantity: 1000 },
-  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 27, settleDays: 8, perShareCents: 10, quantity: 3400 },
-  { symbol: "XPML11", kind: "rendimento", exDaysAgo: 31, settleDays: 12, perShareCents: 76, quantity: 300 },
-  { symbol: "VALE3", kind: "dividendo", exDaysAgo: 44, settleDays: 21, perShareCents: 218, quantity: 240 },
-  { symbol: "SELIC 2029", kind: "juros", exDaysAgo: 52, settleDays: 2, perShareCents: 18_640, quantity: 4 },
-  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 58, settleDays: 8, perShareCents: 9, quantity: 2000 },
-  { symbol: "PETR4", kind: "dividendo", exDaysAgo: 66, settleDays: 34, perShareCents: 142, quantity: 800 },
-  { symbol: "XPML11", kind: "rendimento", exDaysAgo: 62, settleDays: 12, perShareCents: 74, quantity: 300 },
-  { symbol: "ITUB4", kind: "jcp", exDaysAgo: 96, settleDays: 26, perShareCents: 21, quantity: 1000 },
-  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 89, settleDays: 8, perShareCents: 9, quantity: 2000 },
-  { symbol: "IVVB11", kind: "rendimento", exDaysAgo: 118, settleDays: 15, perShareCents: 96, quantity: 140 },
-  { symbol: "PETR4", kind: "dividendo", exDaysAgo: 158, settleDays: 34, perShareCents: 138, quantity: 500 },
-  { symbol: "SELIC 2029", kind: "juros", exDaysAgo: 234, settleDays: 2, perShareCents: 17_920, quantity: 3 },
+};
+
+/**
+ * Quantidade: a posicao de hoje, nao a da epoca.
+ *
+ * Reconstruir a carteira em cada data-com exigiria replicar aqui a conta de
+ * `applyEntries` sobre o historico — precisao que nao muda nada na leitura da
+ * tela e que a fase 2 vai resolver com um `join` no banco.
+ */
+const PAYMENT_RULES: PaymentRule[] = [
+  { symbol: "MXRF11", kind: "rendimento", everyMonths: 1, offset: 0, exDay: 21, settleDays: 8, perShareCents: 10, perShareStep: 0, quantity: 3400 },
+  { symbol: "XPML11", kind: "rendimento", everyMonths: 1, offset: 0, exDay: 17, settleDays: 12, perShareCents: 74, perShareStep: 1, quantity: 300 },
+  { symbol: "ITUB4", kind: "jcp", everyMonths: 3, offset: 1, exDay: 13, settleDays: 26, perShareCents: 21, perShareStep: 1, quantity: 1000 },
+  { symbol: "PETR4", kind: "dividendo", everyMonths: 3, offset: 2, exDay: 9, settleDays: 34, perShareCents: 138, perShareStep: 4, quantity: 800 },
+  { symbol: "VALE3", kind: "dividendo", everyMonths: 6, offset: 0, exDay: 4, settleDays: 21, perShareCents: 212, perShareStep: 6, quantity: 240 },
+  { symbol: "SELIC 2029", kind: "juros", everyMonths: 6, offset: 3, exDay: 26, settleDays: 2, perShareCents: 17_920, perShareStep: 720, quantity: 4 },
+  { symbol: "IVVB11", kind: "rendimento", everyMonths: 6, offset: 1, exDay: 12, settleDays: 15, perShareCents: 92, perShareStep: 4, quantity: 140 },
 ];
 
-function mockDividendPayments(): DividendPayment[] {
-  const payments = PAYMENT_SEEDS.map((seed, index) => {
-    const asset = ALL_ASSETS.find((item) => item.symbol === seed.symbol);
-    const totalCents = Math.round(seed.quantity * seed.perShareCents);
+/** Janela do relatorio: doze meses fechados mais o corrente. */
+const DIVIDEND_MONTHS = 13;
 
-    return {
-      id: `div-${index}`,
-      symbol: seed.symbol,
-      name: asset?.name ?? seed.symbol,
-      assetClass: asset?.assetClass ?? "other",
-      kind: seed.kind,
-      exDate: dateDaysAgo(seed.exDaysAgo),
-      payDate: dateDaysAgo(seed.exDaysAgo - seed.settleDays),
-      perShare: centsToDecimal(seed.perShareCents),
-      quantity: String(seed.quantity),
-      total: centsToDecimal(totalCents),
-      /*
-        O que separa anunciado de pago é a **data de pagamento**, não a
-        data-com. Passar a data-com só garante o direito: enquanto o crédito
-        não cai, o dinheiro não está na conta.
-      */
-      status: seed.exDaysAgo - seed.settleDays < 0 ? ("announced" as const) : ("paid" as const),
-    };
-  });
+/** `AAAA-MM-DD` de uma data local, sem passar por UTC. */
+function isoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function mockDividendPayments(): DividendPayment[] {
+  const today = startOfToday();
+  const payments: DividendPayment[] = [];
+
+  for (let back = DIVIDEND_MONTHS - 1; back >= 0; back -= 1) {
+    const cycle = DIVIDEND_MONTHS - 1 - back;
+
+    for (const rule of PAYMENT_RULES) {
+      if ((cycle + rule.offset) % rule.everyMonths !== 0) continue;
+
+      const exDate = new Date(today.getFullYear(), today.getMonth() - back, rule.exDay);
+      const payDate = new Date(exDate);
+      payDate.setDate(payDate.getDate() + rule.settleDays);
+
+      const perShareCents =
+        rule.perShareCents + rule.perShareStep * Math.floor(cycle / rule.everyMonths);
+      const totalCents = Math.round(rule.quantity * perShareCents);
+
+      payments.push({
+        id: `div-${rule.symbol}-${isoDate(exDate)}`,
+        symbol: rule.symbol,
+        name: ALL_ASSETS.find((item) => item.symbol === rule.symbol)?.name ?? rule.symbol,
+        assetClass: ALL_ASSETS.find((item) => item.symbol === rule.symbol)?.assetClass ?? "other",
+        kind: rule.kind,
+        exDate: isoDate(exDate),
+        payDate: isoDate(payDate),
+        perShare: centsToDecimal(perShareCents),
+        quantity: String(rule.quantity),
+        total: centsToDecimal(totalCents),
+        /*
+          O que separa anunciado de pago e a **data de pagamento**, nao a
+          data-com. Passar a data-com so garante o direito: enquanto o credito
+          nao cai, o dinheiro nao esta na conta.
+        */
+        status: payDate > today ? "announced" : "paid",
+      });
+    }
+  }
 
   // Anunciados primeiro, e dentro de cada bloco do mais recente ao mais antigo.
   return payments.sort((a, b) => {
     if (a.status !== b.status) return a.status === "announced" ? -1 : 1;
-    return b.exDate.localeCompare(a.exDate);
+    return b.payDate.localeCompare(a.payDate);
   });
 }
 
@@ -867,17 +896,36 @@ function mockDividendsBySymbol(payments: DividendPayment[]): DividendBySymbol[] 
 }
 
 export function mockDividends(): DividendsReport {
-  const now = startOfToday();
-
-  const months: DividendMonth[] = MONTH_DIVIDEND_CENTS.map((cents, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - (11 - index), 1);
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-
-    return { month: `${date.getFullYear()}-${month}`, value: centsToDecimal(cents) };
-  });
-
+  const today = startOfToday();
   const payments = mockDividendPayments();
-  const totalCents = MONTH_DIVIDEND_CENTS.reduce((sum, cents) => sum + cents, 0);
+
+  /**
+   * A serie mensal sai dos proprios pagamentos, agrupados pela data de
+   * **credito**.
+   *
+   * Antes era um array de doze constantes, sem relacao com a agenda: clicar
+   * numa barra mostraria pagamentos que nao somavam aquele valor. Derivar da
+   * mesma origem e o que permite a barra e a lista contarem a mesma historia.
+   */
+  const bucket = new Map<string, number>();
+  for (let back = 11; back >= 0; back -= 1) {
+    const date = new Date(today.getFullYear(), today.getMonth() - back, 1);
+    bucket.set(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`, 0);
+  }
+
+  for (const payment of payments) {
+    if (payment.status !== "paid") continue;
+    const key = payment.payDate.slice(0, 7);
+    if (!bucket.has(key)) continue;
+    bucket.set(key, (bucket.get(key) ?? 0) + Math.round(Number(payment.total) * 100));
+  }
+
+  const months: DividendMonth[] = [...bucket.entries()].map(([month, cents]) => ({
+    month,
+    value: centsToDecimal(cents),
+  }));
+
+  const totalCents = [...bucket.values()].reduce((sum, cents) => sum + cents, 0);
   // Sobre o custo da carteira, não sobre o valor de mercado: é o que mede o
   // rendimento do que se pagou, e não o do que o mercado decidiu hoje.
   const costCents = 22_725_560;

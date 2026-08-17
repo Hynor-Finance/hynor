@@ -400,6 +400,81 @@ describe("mockDividends", () => {
     const { yieldOnCost } = mockDividends();
     assert.ok(yieldOnCost > 0 && yieldOnCost < 100, `${yieldOnCost}`);
   });
+
+  it("cada barra é a soma dos pagamentos creditados naquele mês", () => {
+    const report = mockDividends();
+
+    /*
+      É a garantia que sustenta a interação: clicar num mês do gráfico filtra a
+      agenda por ele, e as duas leituras têm de fechar no mesmo número. Enquanto
+      a série era um array de constantes, não fechavam.
+    */
+    for (const month of report.months) {
+      const creditados = report.payments.filter(
+        (payment) => payment.status === "paid" && payment.payDate.startsWith(month.month),
+      );
+
+      assert.equal(
+        creditados.reduce((total, payment) => total + cents(payment.total), 0),
+        cents(month.value),
+        `mês ${month.month}`,
+      );
+    }
+  });
+
+  it("provento anunciado não entra na série nem no total", () => {
+    const report = mockDividends();
+    const anunciados = report.payments.filter((payment) => payment.status === "announced");
+
+    // A carteira tem sempre algo anunciado: FII paga todo mês.
+    assert.ok(anunciados.length > 0);
+    for (const payment of anunciados) {
+      const mes = report.months.find((month) => payment.payDate.startsWith(month.month));
+      if (!mes) continue;
+      // Se o crédito futuro cai num mês da janela, ele não pode ter sido somado.
+      const pagos = report.payments.filter(
+        (outro) => outro.status === "paid" && outro.payDate.startsWith(mes.month),
+      );
+      assert.equal(
+        pagos.reduce((total, outro) => total + cents(outro.total), 0),
+        cents(mes.value),
+      );
+    }
+  });
+
+  it("o total de cada pagamento é quantidade × valor por cota", () => {
+    for (const payment of mockDividends().payments) {
+      assert.equal(
+        cents(payment.total),
+        Math.round(Number(payment.quantity) * cents(payment.perShare)),
+        payment.id,
+      );
+    }
+  });
+
+  it("a data-com nunca é posterior ao pagamento", () => {
+    for (const payment of mockDividends().payments) {
+      assert.ok(payment.exDate <= payment.payDate, payment.id);
+    }
+  });
+
+  it("o consolidado por ativo soma só o que foi creditado", () => {
+    const report = mockDividends();
+    const pagos = report.payments.filter((payment) => payment.status === "paid");
+
+    for (const item of report.bySymbol) {
+      assert.equal(
+        pagos
+          .filter((payment) => payment.symbol === item.symbol)
+          .reduce((total, payment) => total + cents(payment.total), 0),
+        cents(item.total),
+        item.symbol,
+      );
+    }
+
+    const soma = report.bySymbol.reduce((total, item) => total + item.share, 0);
+    assert.ok(Math.abs(soma - 100) <= 0.1, `soma das participações: ${soma}`);
+  });
 });
 
 describe("mockLearningTracks e mockReports", () => {
