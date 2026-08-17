@@ -20,7 +20,6 @@ import type {
   DividendsReport,
   HistorySummary,
   LearningTrack,
-  MarketMovers,
   NewWalletEntry,
   Profile,
   ReportFile,
@@ -54,10 +53,6 @@ export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
 
 export function fetchHistory(): Promise<HistorySummary> {
   return request<HistorySummary>("/history");
-}
-
-export function fetchMarketMovers(): Promise<MarketMovers> {
-  return request<MarketMovers>("/market/movers");
 }
 
 export function fetchDividends(): Promise<DividendsReport> {

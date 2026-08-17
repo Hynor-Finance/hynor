@@ -9,16 +9,16 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/carteira` | Carteira | Patrimônio investido, Performance, Alocação, Meus ativos |
 | `/carteira/distribuicao` | Distribuição da carteira | Metas por classe |
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
-| `/mercado` | Mercado | Sentimento, Performance, Altas e baixas, Destaques |
-| `/relatorios` | Relatórios | Proventos, Performance, Relatórios |
+| `/proventos` | Proventos | Resumo de 12 meses, Evolução, Agenda, Por ativo |
+| `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
 | `/educacao` | Educação | Trilhas, Sentimento, Para ler |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
-`MarketSentiment` em três, `TradingActivity` em duas. Não são cópias: são os mesmos
-componentes, com os mesmos hooks e o mesmo cache do TanStack Query — abrir Mercado
-depois do painel não refaz a busca, e trocar o mock pela API real muda todas as telas
-de uma vez.
+`MarketSentiment` em duas, `TradingActivity` em duas, `DividendsChart` em duas. Não são
+cópias: são os mesmos componentes, com os mesmos hooks e o mesmo cache do TanStack
+Query — abrir Relatórios depois de Proventos não refaz a busca, e trocar o mock pela
+API real muda todas as telas de uma vez.
 
 ## O que cada página resolve
 
@@ -28,10 +28,29 @@ número grande é o **aporte líquido** — compras menos vendas —, que não �
 o custo da carteira: vender e recomprar mexe no custo e não no que se aportou. A ação
 do header abre o lançamento em branco.
 
-**Mercado.** Três dos quatro widgets já existiam. O novo é "Altas e baixas", com
-controle segmentado em vez de duas colunas: em três décimos de tela, duas listas de
-cinco linhas truncam o nome do ativo em quatro letras. Nada aqui leva
-`data-sensitive` — preço e variação de mercado são públicos.
+**Proventos.** Quatro perguntas, uma por card: **quanto** rendeu em doze meses, **como**
+evoluiu mês a mês, **quando** cai o próximo e **de onde** vem. Tudo sai de um hook só,
+`useDividends` — são leituras diferentes do mesmo fato, e quebrar em quatro buscas
+multiplicaria a latência sem ganhar nada.
+
+Duas datas por pagamento, e as duas importam: a **data-com** decide quem recebe — quem
+compra depois dela fica de fora, mesmo tendo o ativo no dia do crédito — e a **data de
+pagamento** é quando o dinheiro cai. É ela que separa "a receber" de "recebido": passar
+a data-com só garante o direito.
+
+A natureza do provento não é rótulo cosmético. Dividendo é isento, JCP tem 15% retido
+na fonte, rendimento de FII é isento para pessoa física e juros de título público
+entram na tabela regressiva — sem o tipo, não há como conferir o informe de
+rendimentos.
+
+O card "Por ativo" conta só o que **caiu na conta**: anunciado ainda não é renda. A
+barra é proporcional ao maior, não a 100% — com 2,6% do total, o último ficaria
+invisível numa régua de cem.
+
+> **Substituiu a página de Mercado**, por decisão do usuário. Junto dela saiu o widget
+> "Altas e baixas", que não tinha outra tela — está no histórico do git se voltar a
+> fazer sentido. Sentimento do mercado e Destaques continuam no painel, então dado de
+> mercado não desapareceu do produto.
 
 **Relatórios.** Proventos em barras, não em linha: cada mês é um evento fechado, e a
 linha sugeriria uma continuidade que dividendo não tem. O mês corrente vem em verde

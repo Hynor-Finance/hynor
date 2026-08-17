@@ -272,28 +272,56 @@ export type HistorySummary = {
   transactions: Transaction[];
 };
 
-// ------------------------------------------------------------------------ mercado
-
-export type MarketMover = {
-  symbol: string;
-  name: string;
-  price: Decimal;
-  /** Pontos percentuais do dia. Assinado. */
-  changePercent: number;
-  avatar: string;
-};
-
-export type MarketMovers = {
-  gainers: MarketMover[];
-  losers: MarketMover[];
-};
-
 // --------------------------------------------------------------------- relatórios
 
 export type DividendMonth = {
   /** `AAAA-MM`. */
   month: string;
   value: Decimal;
+};
+
+export const DIVIDEND_KINDS = ["dividendo", "jcp", "rendimento", "juros"] as const;
+/**
+ * Natureza do provento.
+ *
+ * Não é detalhe cosmético: dividendo é isento, JCP tem 15% retido na fonte, e
+ * rendimento de FII é isento para pessoa física. O rótulo é o que permite
+ * conferir o informe de rendimentos.
+ */
+export type DividendKind = (typeof DIVIDEND_KINDS)[number];
+
+export type DividendPayment = {
+  id: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  kind: DividendKind;
+  /**
+   * Data-com: último dia para ter o ativo e receber. `AAAA-MM-DD`.
+   *
+   * Quem compra depois dela não recebe este provento — é a data que decide, e
+   * não a do pagamento.
+   */
+  exDate: string;
+  /** Data do crédito em conta. `AAAA-MM-DD`. */
+  payDate: string;
+  /** Valor por cota ou ação. */
+  perShare: Decimal;
+  /** Quantidade em carteira na data-com. */
+  quantity: Decimal;
+  total: Decimal;
+  /** `announced` = data-com no futuro, ainda não creditado. */
+  status: "paid" | "announced";
+};
+
+export type DividendBySymbol = {
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  /** Recebido nos últimos doze meses. */
+  total: Decimal;
+  /** Participação no total de proventos, em pontos percentuais. */
+  share: number;
 };
 
 export type DividendsReport = {
@@ -304,6 +332,10 @@ export type DividendsReport = {
   average: Decimal;
   /** Rendimento sobre o custo da carteira, em pontos percentuais. */
   yieldOnCost: number;
+  /** Pagamentos, do mais recente ao mais antigo — anunciados primeiro. */
+  payments: DividendPayment[];
+  /** Consolidado por ativo nos doze meses, do maior para o menor. */
+  bySymbol: DividendBySymbol[];
 };
 
 export const REPORT_FORMATS = ["pdf", "csv", "xlsx"] as const;

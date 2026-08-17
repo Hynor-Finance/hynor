@@ -42,7 +42,6 @@ export const queryKeys = {
 
   market: {
     highlights: ["market", "highlights"] as const,
-    movers: ["market", "movers"] as const,
   },
 
   activity: {

@@ -49,6 +49,7 @@ desalinharia por meia largura de barra no Windows.
    gap. O conteúdo muda por página, porque a ação muda:
    - `/` → "Adicionar widget", a única rota com bento para montar;
    - `/carteira` → "Configurar carteira", que leva à distribuição-alvo;
+  - `/historico` → "Adicionar lançamento";
    - `/carteira/distribuicao` → "Voltar à carteira".
 2. Três botões circulares de 44px, mesmo fundo e borda:
    - **Recompensas** (ícone de presente);
@@ -81,7 +82,7 @@ Sete itens, nesta ordem:
 | 2 | Carteira | `PieChart` | `/carteira` |
 | 3 | Histórico | `Clock` | `/historico` |
 | 4 | **Central — Início** | `LayoutGrid` | `/` |
-| 5 | Mercado | `Wallet` | `/mercado` |
+| 5 | Proventos | `HandCoins` | `/proventos` |
 | 6 | Relatórios | `Zap` | `/relatorios` |
 | 7 | Perfil | `CircleUser` | `/perfil` |
 

@@ -5,8 +5,8 @@ import {
   Clock,
   GraduationCap,
   LayoutGrid,
+  HandCoins,
   PieChart,
-  Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -32,7 +32,7 @@ const ITEMS: DockItem[] = [
   { label: "Carteira", href: "/carteira", icon: PieChart },
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
   { label: "Início", href: "/", icon: LayoutGrid },
-  { label: "Mercado", href: "/mercado", icon: Wallet },
+  { label: "Proventos", href: "/proventos", icon: HandCoins },
   { label: "Relatórios", href: "/relatorios", icon: Zap, compactHidden: true },
   { label: "Perfil", href: "/perfil", icon: CircleUser },
 ];

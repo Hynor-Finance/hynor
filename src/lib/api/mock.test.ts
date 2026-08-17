@@ -10,7 +10,6 @@ import {
   mockDividends,
   mockHistory,
   mockLearningTracks,
-  mockMarketMovers,
   mockProfile,
   mockReports,
   mockTradingActivity,
@@ -400,24 +399,6 @@ describe("mockDividends", () => {
   it("o rendimento sobre o custo é positivo e plausível", () => {
     const { yieldOnCost } = mockDividends();
     assert.ok(yieldOnCost > 0 && yieldOnCost < 100, `${yieldOnCost}`);
-  });
-});
-
-describe("mockMarketMovers", () => {
-  it("altas sobem e baixas caem", () => {
-    const movers = mockMarketMovers();
-
-    assert.ok(movers.gainers.every((m) => m.changePercent > 0));
-    assert.ok(movers.losers.every((m) => m.changePercent < 0));
-  });
-
-  it("cada lado vem ordenado pela intensidade do movimento", () => {
-    const movers = mockMarketMovers();
-    const ordenado = (valores: number[]) =>
-      valores.every((valor, index) => index === 0 || Math.abs(valores[index - 1]) >= Math.abs(valor));
-
-    assert.ok(ordenado(movers.gainers.map((m) => m.changePercent)));
-    assert.ok(ordenado(movers.losers.map((m) => m.changePercent)));
   });
 });
 

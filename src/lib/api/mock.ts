@@ -22,11 +22,13 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  DividendBySymbol,
+  DividendKind,
   DividendMonth,
+  DividendPayment,
   DividendsReport,
   HistorySummary,
   LearningTrack,
-  MarketMovers,
   NewWalletEntry,
   Profile,
   ReportFile,
@@ -766,33 +768,103 @@ export function mockHistory(): HistorySummary {
   };
 }
 
-// ------------------------------------------------------------------------ mercado
-
-export function mockMarketMovers(): MarketMovers {
-  return {
-    gainers: [
-      { symbol: "MGLU3", name: "Magazine Luiza ON", price: "12.48", changePercent: 6.42, avatar: "🛍️" },
-      { symbol: "AZUL4", name: "Azul PN", price: "9.87", changePercent: 4.91, avatar: "✈️" },
-      { symbol: "BTC", name: "Bitcoin", price: "622480.00", changePercent: 3.74, avatar: "₿" },
-      { symbol: "WEGE3", name: "WEG ON", price: "53.12", changePercent: 2.18, avatar: "⚙️" },
-      { symbol: "IVVB11", name: "iShares S&P 500", price: "155.79", changePercent: 0.52, avatar: "🇺🇸" },
-    ],
-    losers: [
-      { symbol: "CVCB3", name: "CVC Brasil ON", price: "2.14", changePercent: -5.31, avatar: "🧳" },
-      { symbol: "AMER3", name: "Americanas ON", price: "0.87", changePercent: -4.18, avatar: "🏬" },
-      { symbol: "PETR4", name: "Petrobras PN", price: "34.73", changePercent: -1.11, avatar: "🛢️" },
-      { symbol: "MXRF11", name: "Maxi Renda FII", price: "10.39", changePercent: -0.19, avatar: "🏢" },
-      { symbol: "CSNA3", name: "CSN ON", price: "11.02", changePercent: -0.09, avatar: "🏗️" },
-    ],
-  };
-}
-
 // --------------------------------------------------------------------- relatórios
 
 const MONTH_DIVIDEND_CENTS = [
   62_140, 71_880, 58_920, 84_310, 66_450, 79_020, 91_640, 68_730, 74_180, 88_910,
   70_260, 96_480,
 ];
+
+/**
+ * Proventos pagos e anunciados.
+ *
+ * `daysAgo` negativo e pagamento no futuro — o que a agenda mostra como
+ * anunciado. FII paga todo mes; acao paga trimestre a trimestre; titulo
+ * publico paga juros semestrais. As datas sao fixas para a agenda ficar igual
+ * entre duas capturas, como o resto do mock.
+ */
+const PAYMENT_SEEDS: {
+  symbol: string;
+  kind: DividendKind;
+  /** Dias atras da data-com. Negativo = ainda vai acontecer. */
+  exDaysAgo: number;
+  /** Dias entre a data-com e o pagamento. */
+  settleDays: number;
+  perShareCents: number;
+  quantity: number;
+}[] = [
+  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: -6, settleDays: 8, perShareCents: 10, quantity: 3400 },
+  { symbol: "XPML11", kind: "rendimento", exDaysAgo: -2, settleDays: 12, perShareCents: 78, quantity: 300 },
+  { symbol: "ITUB4", kind: "jcp", exDaysAgo: 4, settleDays: 26, perShareCents: 22, quantity: 1000 },
+  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 27, settleDays: 8, perShareCents: 10, quantity: 3400 },
+  { symbol: "XPML11", kind: "rendimento", exDaysAgo: 31, settleDays: 12, perShareCents: 76, quantity: 300 },
+  { symbol: "VALE3", kind: "dividendo", exDaysAgo: 44, settleDays: 21, perShareCents: 218, quantity: 240 },
+  { symbol: "SELIC 2029", kind: "juros", exDaysAgo: 52, settleDays: 2, perShareCents: 18_640, quantity: 4 },
+  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 58, settleDays: 8, perShareCents: 9, quantity: 2000 },
+  { symbol: "PETR4", kind: "dividendo", exDaysAgo: 66, settleDays: 34, perShareCents: 142, quantity: 800 },
+  { symbol: "XPML11", kind: "rendimento", exDaysAgo: 62, settleDays: 12, perShareCents: 74, quantity: 300 },
+  { symbol: "ITUB4", kind: "jcp", exDaysAgo: 96, settleDays: 26, perShareCents: 21, quantity: 1000 },
+  { symbol: "MXRF11", kind: "rendimento", exDaysAgo: 89, settleDays: 8, perShareCents: 9, quantity: 2000 },
+  { symbol: "IVVB11", kind: "rendimento", exDaysAgo: 118, settleDays: 15, perShareCents: 96, quantity: 140 },
+  { symbol: "PETR4", kind: "dividendo", exDaysAgo: 158, settleDays: 34, perShareCents: 138, quantity: 500 },
+  { symbol: "SELIC 2029", kind: "juros", exDaysAgo: 234, settleDays: 2, perShareCents: 17_920, quantity: 3 },
+];
+
+function mockDividendPayments(): DividendPayment[] {
+  const payments = PAYMENT_SEEDS.map((seed, index) => {
+    const asset = ALL_ASSETS.find((item) => item.symbol === seed.symbol);
+    const totalCents = Math.round(seed.quantity * seed.perShareCents);
+
+    return {
+      id: `div-${index}`,
+      symbol: seed.symbol,
+      name: asset?.name ?? seed.symbol,
+      assetClass: asset?.assetClass ?? "other",
+      kind: seed.kind,
+      exDate: dateDaysAgo(seed.exDaysAgo),
+      payDate: dateDaysAgo(seed.exDaysAgo - seed.settleDays),
+      perShare: centsToDecimal(seed.perShareCents),
+      quantity: String(seed.quantity),
+      total: centsToDecimal(totalCents),
+      /*
+        O que separa anunciado de pago é a **data de pagamento**, não a
+        data-com. Passar a data-com só garante o direito: enquanto o crédito
+        não cai, o dinheiro não está na conta.
+      */
+      status: seed.exDaysAgo - seed.settleDays < 0 ? ("announced" as const) : ("paid" as const),
+    };
+  });
+
+  // Anunciados primeiro, e dentro de cada bloco do mais recente ao mais antigo.
+  return payments.sort((a, b) => {
+    if (a.status !== b.status) return a.status === "announced" ? -1 : 1;
+    return b.exDate.localeCompare(a.exDate);
+  });
+}
+
+function mockDividendsBySymbol(payments: DividendPayment[]): DividendBySymbol[] {
+  const pagos = payments.filter((payment) => payment.status === "paid");
+  const totalCents = pagos.reduce((sum, payment) => sum + Math.round(Number(payment.total) * 100), 0);
+
+  const porSimbolo = new Map<string, { payment: DividendPayment; cents: number }>();
+  for (const payment of pagos) {
+    const atual = porSimbolo.get(payment.symbol);
+    porSimbolo.set(payment.symbol, {
+      payment,
+      cents: (atual?.cents ?? 0) + Math.round(Number(payment.total) * 100),
+    });
+  }
+
+  return [...porSimbolo.values()]
+    .map(({ payment, cents }) => ({
+      symbol: payment.symbol,
+      name: payment.name,
+      assetClass: payment.assetClass,
+      total: centsToDecimal(cents),
+      share: totalCents === 0 ? 0 : round2((cents / totalCents) * 100),
+    }))
+    .sort((a, b) => Number(b.total) - Number(a.total));
+}
 
 export function mockDividends(): DividendsReport {
   const now = startOfToday();
@@ -804,6 +876,7 @@ export function mockDividends(): DividendsReport {
     return { month: `${date.getFullYear()}-${month}`, value: centsToDecimal(cents) };
   });
 
+  const payments = mockDividendPayments();
   const totalCents = MONTH_DIVIDEND_CENTS.reduce((sum, cents) => sum + cents, 0);
   // Sobre o custo da carteira, não sobre o valor de mercado: é o que mede o
   // rendimento do que se pagou, e não o do que o mercado decidiu hoje.
@@ -814,6 +887,8 @@ export function mockDividends(): DividendsReport {
     total: centsToDecimal(totalCents),
     average: centsToDecimal(Math.round(totalCents / months.length)),
     yieldOnCost: Math.round((totalCents / costCents) * 10000) / 100,
+    payments,
+    bySymbol: mockDividendsBySymbol(payments),
   };
 }
 

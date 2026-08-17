@@ -3,6 +3,7 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis } from "recharts";
 
 import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/cn";
 import { Widget } from "@/components/ui/Widget";
 import { useDividends } from "@/hooks/queries";
 import { formatCurrency, formatMonthAbbr, formatPercent } from "@/lib/format";
@@ -41,7 +42,19 @@ function DividendsSkeleton() {
  * continuidade que dividendo nao tem. **O mes corrente e destacado** — os
  * outros ficam num verde recuado, para o olho achar "onde estamos" sem legenda.
  */
-export function DividendsChart({ className }: { className?: string }) {
+export function DividendsChart({
+  className,
+  showTotals = true,
+}: {
+  className?: string;
+  /**
+   * Cabeçalho com total, média e yield.
+   *
+   * Desligado na página de Proventos, onde o card de resumo ao lado já diz os
+   * três números — repetir seria pedir para o olho comparar dois iguais.
+   */
+  showTotals?: boolean;
+}) {
   const query = useDividends();
 
   return (
@@ -61,17 +74,19 @@ export function DividendsChart({ className }: { className?: string }) {
 
         return (
           <div className="flex flex-1 flex-col">
-            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-              <p data-sensitive className="text-34 font-semibold">
-                {formatCurrency(report.total)}
-              </p>
-              <p className="text-13 text-text-muted">
-                <span data-sensitive>{formatCurrency(report.average)}</span> por mês ·{" "}
-                <span data-sensitive>{formatPercent(report.yieldOnCost)}</span> sobre o custo
-              </p>
-            </div>
+            {showTotals && (
+              <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <p data-sensitive className="text-34 font-semibold">
+                  {formatCurrency(report.total)}
+                </p>
+                <p className="text-13 text-text-muted">
+                  <span data-sensitive>{formatCurrency(report.average)}</span> por mês ·{" "}
+                  <span data-sensitive>{formatPercent(report.yieldOnCost)}</span> sobre o custo
+                </p>
+              </div>
+            )}
 
-            <div data-sensitive className="mt-6 min-h-0 flex-1">
+            <div data-sensitive className={cn("min-h-0 flex-1", showTotals && "mt-6")}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                   {/* `title` e `desc` porque o Recharts deixa o `<svg>` focável

@@ -26,7 +26,6 @@ import {
   fetchMarketHighlights,
   fetchMarketSentiment,
   fetchPerformance,
-  fetchMarketMovers,
   fetchPortfolio,
   fetchProfile,
   fetchRecentActivity,
@@ -49,7 +48,6 @@ import type {
   DividendsReport,
   HistorySummary,
   LearningTrack,
-  MarketMovers,
   NewWalletEntry,
   Profile,
   ReportFile,
@@ -119,13 +117,6 @@ export function useHistory(): UseQueryResult<HistorySummary> {
   return useQuery({
     queryKey: queryKeys.history,
     queryFn: fetchHistory,
-  });
-}
-
-export function useMarketMovers(): UseQueryResult<MarketMovers> {
-  return useQuery({
-    queryKey: queryKeys.market.movers,
-    queryFn: fetchMarketMovers,
   });
 }
 
