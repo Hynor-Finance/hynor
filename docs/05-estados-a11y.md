@@ -86,10 +86,14 @@ de foco sem nome.
 E não é só o `<svg>`: ele põe `tabindex` em grupos internos, e o user-agent desenha o
 anel de foco **azul** deles no clique — cinco pixels de cor de outro produto por cima do
 card. Daí a regra global `svg :focus:not(:focus-visible) { outline: none }`: o foco de
-verdade vive nos controles HTML, que mantêm o contorno de 2px em `--color-focus`. Gráfico que carrega informação recebe `title` e `desc`; gráfico
-decorativo, como o sparkline do portfólio, recebe `accessibilityLayer={false}` e
-`aria-hidden`. Nunca `aria-hidden` sozinho: nó focável dentro de subárvore oculta é
-pior que o defeito original.
+verdade vive nos controles HTML, que mantêm o contorno de 2px em `--color-focus`.
+
+Gráfico que carrega informação recebe `title` e `desc`. Gráfico decorativo, como o
+sparkline do portfólio, recebe `accessibilityLayer={false}` e `aria-hidden` — nunca
+`aria-hidden` sozinho: nó focável dentro de subárvore oculta é pior que o defeito
+original. E gráfico que tem controles HTML próprios, como as barras clicáveis de
+proventos, dispensa a camada: ela só somaria um `tabindex` sem estado ao lado de botões
+que já o têm.
 
 **O que não é sensível.** `data-sensitive` cobre valor monetário e percentual de
 patrimônio. Índice de mercado e sentimento do mercado não entram — são dados
