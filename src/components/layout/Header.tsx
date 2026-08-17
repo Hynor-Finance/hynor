@@ -101,7 +101,13 @@ export function Header({
         <Logo variant="symbol" className="h-11 w-auto shrink-0 sm:hidden" />
       </div>
 
-      <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
+      {/*
+        `ps-16` a partir de lg: o titulo caminha 64px para dentro da coluna do
+        conteudo — o passo que separa "colado no primeiro card" de "andando para
+        o centro". Fica no padding, e nao na largura minima da marca, para valer
+        em qualquer largura de janela, e nao so acima de 1440.
+      */}
+      <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto lg:ps-16">
         <h1 className="text-18 font-semibold">{title}</h1>
         <p className="text-13 text-text-muted mt-1 truncate">{subtitle}</p>
       </div>

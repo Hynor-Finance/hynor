@@ -26,13 +26,17 @@ alinhada aos botões circulares da direita. Ver `07-marca.md`.
 personalizada "Olá, Pedro 👋" — com linha secundária de contexto em 13px
 `--color-text-muted`: "Aqui está o resumo do seu mercado hoje."
 
-**O título alinha com o container do conteúdo**, mesmo com a marca no canto da
-janela. O bloco da marca recebe uma largura mínima igual à distância que falta para
-chegar lá: `max(0px, calc(50% − 720px))`, onde 720 é metade dos 1440 do container.
-Acima de 1440 o valor é positivo e empurra o título até a borda do primeiro card; em
-1440 ou menos ele é negativo, o `max()` zera, e o título volta a vir logo depois da
-marca — que é o único arranjo possível quando a borda do container e a da janela são
-a mesma linha.
+**O título alinha com o container do conteúdo e caminha 64px para dentro dele**, mesmo
+com a marca no canto da janela. São dois movimentos somados:
+
+- o bloco da marca recebe a largura mínima que falta para chegar ao container —
+  `max(0px, calc(50% − 720px))`, onde 720 é metade dos 1440. Acima de 1440 o valor é
+  positivo e empurra o título até a borda do primeiro card; em 1440 ou menos é negativo,
+  o `max()` zera, e o título volta a vir logo depois da marca — o único arranjo possível
+  quando a borda do container e a da janela são a mesma linha;
+- e o próprio título leva `ps-16` a partir de `lg`, o passo que separa "colado no
+  primeiro card" de "andando para o centro". Fica no padding, e não na largura mínima da
+  marca, para valer em qualquer largura de janela.
 
 `50%` e não `50vw`: `vw` inclui a barra de rolagem e o container não, o que
 desalinharia por meia largura de barra no Windows.
