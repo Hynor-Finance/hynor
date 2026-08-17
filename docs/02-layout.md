@@ -22,14 +22,25 @@ vão inferior, ao lado de "Madsen Capital" quebrado em duas linhas — renderiza
 `<Logo className="h-11 w-auto" />` (SVG inline, nunca imagem raster). Altura 44px,
 alinhada aos botões circulares da direita. Ver `07-marca.md`.
 
-**Centro-esquerda.** Título da rota em **20px peso 600** — no painel, a saudação
+**Centro-esquerda.** Título da rota em **18px peso 600** — no painel, a saudação
 personalizada "Olá, Pedro 👋" — com linha secundária de contexto em 13px
 `--color-text-muted`: "Aqui está o resumo do seu mercado hoje."
 
-> **Desvio deliberado do mockup.** O mockup desenha a saudação em 24px. Reduzida a 20
-> por decisão do usuário: com o header ocupando a largura da janela, 24px puxava peso
-> demais para um texto que não é dado, e disputava hierarquia com o valor de 34px do
-> card de portfólio.
+**O título alinha com o container do conteúdo**, mesmo com a marca no canto da
+janela. O bloco da marca recebe uma largura mínima igual à distância que falta para
+chegar lá: `max(0px, calc(50% − 720px))`, onde 720 é metade dos 1440 do container.
+Acima de 1440 o valor é positivo e empurra o título até a borda do primeiro card; em
+1440 ou menos ele é negativo, o `max()` zera, e o título volta a vir logo depois da
+marca — que é o único arranjo possível quando a borda do container e a da janela são
+a mesma linha.
+
+`50%` e não `50vw`: `vw` inclui a barra de rolagem e o container não, o que
+desalinharia por meia largura de barra no Windows.
+
+> **Desvio deliberado do mockup.** O mockup desenha a saudação em 24px. Reduzida a 18
+> por decisão do usuário, em dois passos: com o header ocupando a largura da janela,
+> 24px puxava peso demais para um texto que não é dado, e disputava hierarquia com o
+> valor de 34px do card de portfólio.
 
 **Direita.** Nesta ordem:
 

@@ -82,13 +82,27 @@ export function Header({
     // Abaixo de 640px a saudacao quebra para uma segunda linha de largura
     // total (`order-last`), deixando logo e acoes dividirem a primeira.
     <header className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", className)}>
-      <Logo className="hidden h-11 w-auto shrink-0 sm:block" />
-      {/* So um dos dois fica no fluxo: `display:none` tambem o remove da
-          arvore de acessibilidade, entao nao ha rotulo duplicado. */}
-      <Logo variant="symbol" className="h-11 w-auto shrink-0 sm:hidden" />
+      {/*
+        A marca fica no canto da janela, mas o titulo alinha com o container do
+        conteudo. A largura minima deste bloco e a distancia que falta para
+        chegar la: com `C` de largura util do header, o container comeca em
+        `C/2 − 720` a partir daqui (720 = metade dos 1440 do container). Acima
+        de 1440 o valor e positivo e empurra o titulo ate a borda do primeiro
+        card; em 1440 ou menos e negativo, o `max()` zera, e o titulo volta a
+        vir logo depois da marca.
+
+        `50%` e nao `50vw` de proposito: `vw` inclui a barra de rolagem e o
+        container nao, o que desalinharia por meia largura de barra no Windows.
+      */}
+      <div className="flex shrink-0 items-center lg:min-w-[max(0px,calc(50%-(var(--container-shell)/2)))]">
+        <Logo className="hidden h-11 w-auto shrink-0 sm:block" />
+        {/* So um dos dois fica no fluxo: `display:none` tambem o remove da
+            arvore de acessibilidade, entao nao ha rotulo duplicado. */}
+        <Logo variant="symbol" className="h-11 w-auto shrink-0 sm:hidden" />
+      </div>
 
       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
-        <h1 className="text-20 font-semibold">{title}</h1>
+        <h1 className="text-18 font-semibold">{title}</h1>
         <p className="text-13 text-text-muted mt-1 truncate">{subtitle}</p>
       </div>
 

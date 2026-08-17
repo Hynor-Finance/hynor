@@ -79,9 +79,10 @@
   --text-14--line-height: 1.4;
   --text-16: 16px;
   --text-16--line-height: 1.35;
-  --text-20: 20px;
-  --text-20--line-height: 1.25;
-  --text-20--letter-spacing: -0.02em;
+  /* Titulo de rota. Abaixo de 20px o tracking volta ao normal — ver a regra
+     de tracking em `01-design-tokens.md`. */
+  --text-18: 18px;
+  --text-18--line-height: 1.3;
   --text-22: 22px;
   --text-22--line-height: 1.1;
   --text-22--letter-spacing: -0.025em;

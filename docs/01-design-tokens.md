@@ -135,7 +135,7 @@ nem uma demonstração do defeito consegue desligá-la.
 | Número do gauge | 48px | 300 | `--color-text` |
 | Símbolo `%` do gauge | 22px | 300 | `--color-text`, alinhado ao topo |
 | Valor total do portfólio | 34px | 600 | `--color-text` |
-| Título da rota / saudação | 20px | 600 | `--color-text` |
+| Título da rota / saudação | 18px | 600 | `--color-text` |
 | Título do card de proteção | 26px | 600 | branco puro |
 | Título de card | 16px | 500 | `--color-text` |
 | Símbolo de ativo | 14px | 500 | `--color-text` |
