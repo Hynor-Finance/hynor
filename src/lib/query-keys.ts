@@ -34,8 +34,9 @@ export const queryKeys = {
     glossary: ["learning", "glossary"] as const,
   },
 
-  analysis: {
-    tools: ["analysis", "tools"] as const,
+  analyses: {
+    all: ["analyses"] as const,
+    post: (slug: string) => ["analyses", slug] as const,
   },
 
   portfolios: {

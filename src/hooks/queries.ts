@@ -17,7 +17,8 @@ import {
 
 import {
   addWalletEntry,
-  fetchAnalysisTools,
+  fetchAnalysisPost,
+  fetchAnalysisPosts,
   fetchAssetCatalog,
   fetchAssetProtection,
   fetchDividends,
@@ -38,7 +39,7 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import type {
   ActivityEntry,
-  AnalysisTool,
+  AnalysisPost,
   AssetOption,
   Guide,
   GlossaryTerm,
@@ -158,11 +159,20 @@ export function useGlossary(): UseQueryResult<GlossaryTerm[]> {
   });
 }
 
-export function useAnalysisTools(): UseQueryResult<AnalysisTool[]> {
+/** Conteúdo editorial: muda quando a equipe publica, não de minuto em minuto. */
+export function useAnalysisPosts(): UseQueryResult<AnalysisPost[]> {
   return useQuery({
-    queryKey: queryKeys.analysis.tools,
-    queryFn: fetchAnalysisTools,
-    staleTime: Infinity,
+    queryKey: queryKeys.analyses.all,
+    queryFn: fetchAnalysisPosts,
+    staleTime: 15 * 60_000,
+  });
+}
+
+export function useAnalysisPost(slug: string): UseQueryResult<AnalysisPost> {
+  return useQuery({
+    queryKey: queryKeys.analyses.post(slug),
+    queryFn: () => fetchAnalysisPost(slug),
+    staleTime: 15 * 60_000,
   });
 }
 

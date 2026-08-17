@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { Shell } from "@/components/layout/Shell";
-import { AnalysisTools } from "@/components/widgets/AnalysisTools";
+import { AnalysisPosts } from "@/components/widgets/AnalysisPosts";
 import { Glossary } from "@/components/widgets/Glossary";
 import { LearningGuides } from "@/components/widgets/LearningGuides";
 import { RecommendedPortfolios } from "@/components/widgets/RecommendedPortfolios";
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
  * Educacao.
  *
  * Tres areas, na ordem em que se usa: **aprender** (guias e glossario),
- * **decidir** (carteiras recomendadas, comparadas com a sua) e **analisar** (o
- * mapa do que o produto oferece).
+ * **decidir** (carteiras recomendadas, comparadas com a sua) e **ler a analise
+ * da equipe** — conteudo editorial assinado, com pagina propria por texto.
  *
  * As carteiras recomendadas sao a unica parte que **age**: dao para aplicar
  * como distribuicao-alvo, e a carteira passa a medir a diferenca contra o
@@ -36,7 +36,8 @@ export default function EducationPage() {
         <Glossary className="h-[520px] sm:col-span-2 lg:col-span-4 lg:self-start" />
         <RecommendedPortfolios className="sm:col-span-2 lg:col-span-6" />
 
-        <AnalysisTools className="sm:col-span-2 lg:col-span-10" />
+        {/* Três na vitrine; a lista inteira vive em `/analises`. */}
+        <AnalysisPosts limit={3} className="sm:col-span-2 lg:col-span-10" />
       </div>
     </Shell>
   );

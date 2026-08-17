@@ -11,7 +11,9 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
-| `/educacao` | Educação | Guias, Glossário, Carteiras recomendadas, Análise |
+| `/educacao` | Educação | Guias, Glossário, Carteiras recomendadas, Análises da equipe |
+| `/analises` | Análises | Todas as análises publicadas |
+| `/analises/[slug]` | Análise | A postagem inteira |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
@@ -99,9 +101,32 @@ sabe o nome do conceito procura pela ideia, e digitar "data com" tem de achar
 "Data-com". Os pares vão num `<dl>`, para o leitor de tela anunciar termo e definição
 como um par.
 
-*Analisar* é o **mapa honesto do produto**: o recurso que já tem tela leva a ela, e o
-que não tem ganha o selo "em breve" em vez de fingir ser clicável. Oito cartões que não
-levam a lugar nenhum ensinariam a não clicar em nada.
+*Ler a análise da equipe* é conteúdo editorial: texto assinado, com data e leitura
+estimada. Sem assinatura, análise vira boato — por isso cada cartão traz autor e quando
+saiu. A Educação mostra três; `/analises` mostra todas, com o mesmo componente e o mesmo
+cache.
+
+**A capa é desenhada, não fotografada.** Enquanto não há imagem carregada, ela sai do
+próprio conteúdo: o fundo na cor da classe do ativo, a linha na direção que a análise
+defende e o código do ativo em corpo grande. Foto de banco de imagens diria menos e
+envelheceria pior.
+
+O fundo diz *de que assunto* é a análise; a linha diz *para onde*. São duas cores, e nem
+sempre concordam — uma curva verde descendo numa análise de queda contradiria a regra
+mais básica do sistema. Por isso a linha segue `--color-up`, `--color-down` ou
+`--color-text-muted`, e ambas as camadas ficam em opacidade baixa: a plena carga, verde
+de "ação" somado a vermelho de "queda" vira um marrom que não é nenhum dos dois.
+
+O campo `cover` já existe no tipo: quando a fase 2 permitir upload, a imagem entra no
+lugar do desenho sem mexer em tipo, componente nem tela.
+
+**A postagem tem rota própria**, `/analises/<slug>`, com coluna de leitura limitada a 68
+caracteres — linha mais longa faz o olho perder a volta ao início da próxima. É a única
+tela do produto onde o texto é o conteúdo, e não o rótulo de um número. Ao fim, os
+pontos-chave repetem o que o corpo já disse: é o que sobra para quem leu na diagonal.
+
+Um 404 ali não é erro de rede, é link velho — então a saída oferecida é a lista de
+análises, não um "tentar novamente" que falharia igual.
 
 *Decidir* são as carteiras recomendadas por perfil — conservadora, moderada e arrojada
 —, cada uma comparada com a **participação real** da sua carteira, classe por classe,

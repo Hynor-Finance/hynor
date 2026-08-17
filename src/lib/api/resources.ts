@@ -8,7 +8,7 @@
 import { request, send } from "@/lib/api/transport";
 import type {
   ActivityEntry,
-  AnalysisTool,
+  AnalysisPost,
   AssetOption,
   Guide,
   GlossaryTerm,
@@ -73,8 +73,12 @@ export function fetchGlossary(): Promise<GlossaryTerm[]> {
   return request<GlossaryTerm[]>("/learning/glossary");
 }
 
-export function fetchAnalysisTools(): Promise<AnalysisTool[]> {
-  return request<AnalysisTool[]>("/analysis/tools");
+export function fetchAnalysisPosts(): Promise<AnalysisPost[]> {
+  return request<AnalysisPost[]>("/analyses");
+}
+
+export function fetchAnalysisPost(slug: string): Promise<AnalysisPost> {
+  return request<AnalysisPost>(`/analyses/post?slug=${encodeURIComponent(slug)}`);
 }
 
 export function fetchRecommendedPortfolios(): Promise<RecommendedPortfolio[]> {

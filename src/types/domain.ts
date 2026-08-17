@@ -382,21 +382,44 @@ export type GlossaryTerm = {
   category: string;
 };
 
-export const ANALYSIS_STATUS = ["disponivel", "breve"] as const;
-export type AnalysisStatus = (typeof ANALYSIS_STATUS)[number];
+export const ANALYSIS_DIRECTIONS = ["alta", "baixa", "neutro"] as const;
+/** Leitura da análise sobre o ativo. Vira selo e desenho da capa. */
+export type AnalysisDirection = (typeof ANALYSIS_DIRECTIONS)[number];
+
+export type AnalysisAuthor = {
+  name: string;
+  role: string;
+  /** Iniciais usadas enquanto não há foto. */
+  initials: string;
+};
 
 /**
- * Recurso de análise.
+ * Análise publicada pela equipe.
  *
- * `href` só existe quando o recurso já tem tela. Sem ele, o cartão diz "em
- * breve" — é o mapa honesto do que o produto entrega hoje e do que ainda não.
+ * `cover` é a URL da imagem de capa quando existir. Enquanto não existe, a
+ * capa é **desenhada** a partir do ativo e da direção — ver `PostCover`. O
+ * campo já está aqui para que subir uma imagem na fase 2 não mexa em tipo,
+ * componente nem tela.
  */
-export type AnalysisTool = {
+export type AnalysisPost = {
   id: string;
+  /** Identificador da URL: `/analises/<slug>`. */
+  slug: string;
   title: string;
-  description: string;
-  status: AnalysisStatus;
-  href?: string;
+  excerpt: string;
+  /** Corpo em parágrafos. Markdown seria peso sem uso nesta fase. */
+  body: string[];
+  /** O que a análise sustenta, em frases curtas. */
+  takeaways: string[];
+  /** Ativo analisado, quando a análise é sobre um. */
+  symbol?: string;
+  assetClass?: AssetClass;
+  direction: AnalysisDirection;
+  author: AnalysisAuthor;
+  publishedAt: Timestamp;
+  minutes: number;
+  cover?: string;
+  tags: string[];
 };
 
 export const PORTFOLIO_PROFILES = ["conservadora", "moderada", "arrojada"] as const;

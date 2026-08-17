@@ -7,7 +7,7 @@ import {
   mockPerformance,
   mockPortfolio,
   mockRecentActivity,
-  mockAnalysisTools,
+  mockAnalysisPosts,
   mockDividends,
   mockGlossary,
   mockGuides,
@@ -530,21 +530,39 @@ describe("biblioteca de educação", () => {
   });
 });
 
-describe("mockAnalysisTools", () => {
-  it("recurso com tela tem link, e recurso sem tela não finge ter", () => {
-    for (const tool of mockAnalysisTools()) {
-      if (tool.status === "disponivel") {
-        assert.ok(tool.href?.startsWith("/"), tool.id);
-      } else {
-        assert.equal(tool.href, undefined, tool.id);
-      }
+describe("mockAnalysisPosts", () => {
+  it("toda análise tem slug único, corpo e pontos-chave", () => {
+    const posts = mockAnalysisPosts();
+    const slugs = posts.map((post) => post.slug);
+
+    assert.equal(new Set(slugs).size, slugs.length);
+    for (const post of posts) {
+      assert.match(post.slug, /^[a-z0-9-]+$/);
+      assert.ok(post.body.length >= 3, post.slug);
+      assert.ok(post.takeaways.length >= 2, post.slug);
+      assert.ok(post.minutes > 0);
+      assert.ok(post.tags.length > 0, post.slug);
     }
   });
 
-  it("tem recurso pronto e recurso por vir", () => {
-    const tools = mockAnalysisTools();
-    assert.ok(tools.some((tool) => tool.status === "disponivel"));
-    assert.ok(tools.some((tool) => tool.status === "breve"));
+  it("toda análise é assinada e datada", () => {
+    for (const post of mockAnalysisPosts()) {
+      assert.ok(post.author.name.length > 0, post.slug);
+      assert.equal(post.author.initials.length, 2, post.slug);
+      // Sem assinatura e sem data, análise vira boato.
+      assert.match(post.publishedAt, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
+    }
+  });
+
+  it("a direção é uma das três leituras possíveis", () => {
+    for (const post of mockAnalysisPosts()) {
+      assert.ok(["alta", "baixa", "neutro"].includes(post.direction), post.direction);
+    }
+  });
+
+  it("vem da mais recente para a mais antiga", () => {
+    const datas = mockAnalysisPosts().map((post) => post.publishedAt);
+    assert.deepEqual(datas, [...datas].sort().reverse());
   });
 });
 

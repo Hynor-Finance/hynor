@@ -21,7 +21,7 @@ import { ApiError, problem, type Envelope } from "@/lib/api/envelope";
 import {
   mockAddWalletEntry,
   mockAssetCatalog,
-  mockAnalysisTools,
+  mockAnalysisPosts,
   mockAssetProtection,
   mockDividends,
   mockHistory,
@@ -64,7 +64,19 @@ const HANDLERS: Record<string, Handler> = {
   "/reports": () => mockReports(),
   "/learning/guides": () => mockGuides(),
   "/learning/glossary": () => mockGlossary(),
-  "/analysis/tools": () => mockAnalysisTools(),
+  "/analyses": () => mockAnalysisPosts(),
+
+  "/analyses/post": (params) => {
+    const slug = params.get("slug") ?? "";
+    const post = mockAnalysisPosts().find((item) => item.slug === slug);
+
+    if (!post) {
+      throw new ApiError(
+        problem(404, "Análise não encontrada", `Nenhuma análise com o slug "${slug}".`, "/analyses/post"),
+      );
+    }
+    return post;
+  },
   "/portfolios/recommended": () => mockRecommendedPortfolios(),
   "/profile": () => mockProfile(),
 
