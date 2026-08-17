@@ -57,7 +57,12 @@ export function AnalysisTools({ className }: { className?: string }) {
       className={className}
     >
       {(tools) => (
-        <ul className="flex flex-1 flex-col gap-1">
+        /*
+          Duas colunas a partir de `lg`: são oito recursos, e numa faixa de dez
+          colunas a lista de uma coluna deixaria o texto perdido à esquerda com
+          a seta a meia tela de distância.
+        */
+        <ul className="grid flex-1 gap-x-8 lg:grid-cols-2">
           {tools.map((tool) => (
             <li key={tool.id}>
               {tool.href ? (

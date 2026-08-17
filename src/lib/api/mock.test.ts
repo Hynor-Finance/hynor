@@ -12,7 +12,6 @@ import {
   mockGlossary,
   mockGuides,
   mockHistory,
-  mockLearningTracks,
   mockProfile,
   mockRecommendedPortfolios,
   mockReports,
@@ -481,23 +480,7 @@ describe("mockDividends", () => {
   });
 });
 
-describe("mockLearningTracks e mockReports", () => {
-  it("nenhuma trilha tem mais aulas concluídas do que aulas", () => {
-    for (const track of mockLearningTracks()) {
-      assert.ok(track.completed <= track.lessons, track.title);
-      assert.ok(track.completed >= 0);
-    }
-  });
-
-  it("há trilha concluída, em andamento e não iniciada", () => {
-    const tracks = mockLearningTracks();
-
-    // As três exercitam os três estados do card: Revisar, Continuar, Começar.
-    assert.ok(tracks.some((t) => t.completed === t.lessons));
-    assert.ok(tracks.some((t) => t.completed > 0 && t.completed < t.lessons));
-    assert.ok(tracks.some((t) => t.completed === 0));
-  });
-
+describe("mockReports", () => {
   it("todo relatório tem formato conhecido", () => {
     for (const report of mockReports()) {
       assert.ok(["pdf", "csv", "xlsx"].includes(report.format), report.format);

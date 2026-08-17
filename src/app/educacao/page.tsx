@@ -4,7 +4,6 @@ import { Shell } from "@/components/layout/Shell";
 import { AnalysisTools } from "@/components/widgets/AnalysisTools";
 import { Glossary } from "@/components/widgets/Glossary";
 import { LearningGuides } from "@/components/widgets/LearningGuides";
-import { LearningTracks } from "@/components/widgets/LearningTracks";
 import { RecommendedPortfolios } from "@/components/widgets/RecommendedPortfolios";
 
 export const metadata: Metadata = {
@@ -15,9 +14,9 @@ export const metadata: Metadata = {
 /**
  * Educacao.
  *
- * Tres areas, na ordem em que se usa: **aprender** (guias, trilhas, glossario),
- * **analisar** (o mapa do que o produto oferece) e **decidir** (carteiras
- * recomendadas, comparadas com a sua).
+ * Tres areas, na ordem em que se usa: **aprender** (guias e glossario),
+ * **decidir** (carteiras recomendadas, comparadas com a sua) e **analisar** (o
+ * mapa do que o produto oferece).
  *
  * As carteiras recomendadas sao a unica parte que **age**: dao para aplicar
  * como distribuicao-alvo, e a carteira passa a medir a diferenca contra o
@@ -30,16 +29,14 @@ export default function EducationPage() {
         <LearningGuides className="sm:col-span-2 lg:col-span-10" />
 
         {/*
-          Altura fixa nos dois, e não mínima: o glossário tem dezesseis termos e
-          cresceria por mais de mil pixels, arrastando as trilhas ao lado para a
-          mesma altura e espalhando quatro cards no vazio. Com a altura fechada,
-          a lista rola dentro do próprio card.
+          Altura fechada no glossário, e não mínima: são dezesseis termos, e
+          deixá-lo crescer arrastaria o card vizinho para mais de mil pixels.
+          `self-start` mantém a altura dele independente da linha.
         */}
-        <LearningTracks className="sm:col-span-2 lg:col-span-6 lg:h-[480px]" />
-        <Glossary className="h-[480px] sm:col-span-2 lg:col-span-4" />
-
+        <Glossary className="h-[520px] sm:col-span-2 lg:col-span-4 lg:self-start" />
         <RecommendedPortfolios className="sm:col-span-2 lg:col-span-6" />
-        <AnalysisTools className="sm:col-span-2 lg:col-span-4 lg:self-start" />
+
+        <AnalysisTools className="sm:col-span-2 lg:col-span-10" />
       </div>
     </Shell>
   );

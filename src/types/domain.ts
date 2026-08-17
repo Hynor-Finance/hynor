@@ -354,20 +354,9 @@ export type ReportFile = {
 
 // ----------------------------------------------------------------------- educação
 
-export const TRACK_LEVELS = ["iniciante", "intermediario", "avancado"] as const;
-export type TrackLevel = (typeof TRACK_LEVELS)[number];
-
-export type LearningTrack = {
-  id: string;
-  title: string;
-  description: string;
-  level: TrackLevel;
-  lessons: number;
-  /** Aulas concluídas. Nunca maior que `lessons`. */
-  completed: number;
-  /** Duração total estimada, em minutos. */
-  minutes: number;
-};
+/** Nível de profundidade do conteúdo, do guia introdutório ao estudo de caso. */
+export const CONTENT_LEVELS = ["iniciante", "intermediario", "avancado"] as const;
+export type ContentLevel = (typeof CONTENT_LEVELS)[number];
 
 /**
  * Guia da biblioteca.
@@ -381,7 +370,7 @@ export type Guide = {
   description: string;
   /** Rótulo curto do assunto: "Ações", "FIIs", "Renda fixa"… */
   category: string;
-  level: TrackLevel;
+  level: ContentLevel;
   minutes: number;
   exclusive: boolean;
 };

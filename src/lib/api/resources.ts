@@ -21,7 +21,6 @@ import type {
   TradingActivity,
   DividendsReport,
   HistorySummary,
-  LearningTrack,
   NewWalletEntry,
   Profile,
   RecommendedPortfolio,
@@ -64,10 +63,6 @@ export function fetchDividends(): Promise<DividendsReport> {
 
 export function fetchReports(): Promise<ReportFile[]> {
   return request<ReportFile[]>("/reports");
-}
-
-export function fetchLearningTracks(): Promise<LearningTrack[]> {
-  return request<LearningTrack[]>("/learning/tracks");
 }
 
 export function fetchGuides(): Promise<Guide[]> {

@@ -11,7 +11,7 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
-| `/educacao` | Educação | Guias, Trilhas, Glossário, Carteiras recomendadas, Análise |
+| `/educacao` | Educação | Guias, Glossário, Carteiras recomendadas, Análise |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
@@ -89,12 +89,10 @@ que o mercado decidiu hoje.
 **Educação.** Três áreas, na ordem em que se usa: **aprender**, **analisar** e
 **decidir**.
 
-*Aprender* são os guias, as trilhas e o glossário. O filtro dos guias é montado a
-partir do próprio conteúdo — não existe lista fixa de categorias, então um guia de
-assunto novo faz a aba aparecer sozinha. O selo "exclusivo" marca o que só existe aqui;
-é o que separa a biblioteca de uma busca na internet. Cada trilha mostra o progresso em
-barra **e** em texto: a barra responde "estou perto?" de relance, o texto responde
-"faltam quantas aulas?".
+*Aprender* são os guias e o glossário. O filtro dos guias é montado a partir do próprio
+conteúdo — não existe lista fixa de categorias, então um guia de assunto novo faz a aba
+aparecer sozinha. O selo "exclusivo" marca o que só existe aqui; é o que separa a
+biblioteca de uma busca na internet.
 
 A busca do glossário casa termo **e** definição, sem acento e sem pontuação: quem não
 sabe o nome do conceito procura pela ideia, e digitar "data com" tem de achar
@@ -120,10 +118,13 @@ Sem projeção de retorno em nenhum dos perfis: número de rentabilidade futura 
 financeiro é promessa, e promessa não se desenha. O que caracteriza o perfil é a
 volatilidade esperada, qualitativa, e o horizonte sugerido.
 
-Altura fechada nos cards de trilhas e glossário, e não mínima: o glossário tem dezesseis
-termos e cresceria por mais de mil pixels, arrastando as trilhas ao lado para a mesma
-altura e espalhando quatro cards no vazio. Com a altura fechada, cada lista rola dentro
-do próprio card.
+Altura fechada no glossário, e não mínima: são dezesseis termos, e deixá-lo crescer
+arrastaria o card vizinho para mais de mil pixels. Com a altura fechada, a lista rola
+dentro do próprio card, e `self-start` mantém essa altura independente da linha.
+
+A lista de análise vai em duas colunas a partir de `lg`: são oito recursos numa faixa de
+dez colunas, e numa coluna só o texto ficaria perdido à esquerda com a seta a meia tela
+de distância.
 
 A página não tem um `data-sensitive` sequer até a comparação de carteiras, onde a
 participação real da carteira aparece.

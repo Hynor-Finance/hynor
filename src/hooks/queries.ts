@@ -24,7 +24,6 @@ import {
   fetchHistory,
   fetchGlossary,
   fetchGuides,
-  fetchLearningTracks,
   fetchMarketHighlights,
   fetchMarketSentiment,
   fetchPerformance,
@@ -52,7 +51,6 @@ import type {
   TradingActivity,
   DividendsReport,
   HistorySummary,
-  LearningTrack,
   NewWalletEntry,
   Profile,
   RecommendedPortfolio,
@@ -139,14 +137,6 @@ export function useReports(): UseQueryResult<ReportFile[]> {
   return useQuery({
     queryKey: queryKeys.reports,
     queryFn: fetchReports,
-    staleTime: 60 * 60_000,
-  });
-}
-
-export function useLearningTracks(): UseQueryResult<LearningTrack[]> {
-  return useQuery({
-    queryKey: queryKeys.learning.tracks,
-    queryFn: fetchLearningTracks,
     staleTime: 60 * 60_000,
   });
 }

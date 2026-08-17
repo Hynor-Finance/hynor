@@ -8,9 +8,9 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Widget } from "@/components/ui/Widget";
 import { useGuides } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
-import type { Guide, TrackLevel } from "@/types/domain";
+import type { ContentLevel, Guide } from "@/types/domain";
 
-const LEVEL_LABEL: Record<TrackLevel, string> = {
+const LEVEL_LABEL: Record<ContentLevel, string> = {
   iniciante: "Iniciante",
   intermediario: "Intermediário",
   avancado: "Avançado",

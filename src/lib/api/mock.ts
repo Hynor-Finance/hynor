@@ -30,7 +30,6 @@ import type {
   DividendPayment,
   DividendsReport,
   HistorySummary,
-  LearningTrack,
   NewWalletEntry,
   Profile,
   RecommendedPortfolio,
@@ -983,47 +982,6 @@ export function mockReports(): ReportFile[] {
 }
 
 // ----------------------------------------------------------------------- educação
-
-export function mockLearningTracks(): LearningTrack[] {
-  return [
-    {
-      id: "trk-primeiros",
-      title: "Primeiros passos na bolsa",
-      description: "Como funciona uma corretora, o que é uma ação e o que acontece num pregão.",
-      level: "iniciante",
-      lessons: 12,
-      completed: 12,
-      minutes: 95,
-    },
-    {
-      id: "trk-fiis",
-      title: "Fundos imobiliários na prática",
-      description: "Tipos de FII, como ler um relatório gerencial e o que olhar antes de comprar.",
-      level: "intermediario",
-      lessons: 9,
-      completed: 5,
-      minutes: 78,
-    },
-    {
-      id: "trk-renda-fixa",
-      title: "Renda fixa sem mistério",
-      description: "CDB, LCI, Tesouro e a diferença entre pré, pós e híbrido.",
-      level: "iniciante",
-      lessons: 8,
-      completed: 2,
-      minutes: 64,
-    },
-    {
-      id: "trk-valuation",
-      title: "Valuation de empresas",
-      description: "Fluxo de caixa descontado, múltiplos e as armadilhas de cada método.",
-      level: "avancado",
-      lessons: 14,
-      completed: 0,
-      minutes: 186,
-    },
-  ];
-}
 
 export function mockGuides(): Guide[] {
   return [
