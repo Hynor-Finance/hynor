@@ -79,6 +79,9 @@
   --text-14--line-height: 1.4;
   --text-16: 16px;
   --text-16--line-height: 1.35;
+  --text-20: 20px;
+  --text-20--line-height: 1.25;
+  --text-20--letter-spacing: -0.02em;
   --text-22: 22px;
   --text-22--line-height: 1.1;
   --text-22--letter-spacing: -0.025em;

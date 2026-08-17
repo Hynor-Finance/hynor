@@ -112,8 +112,8 @@ Três pesos, só três:
 | 500 | Rótulos, ênfase leve, símbolos de ativo |
 | 600 | Números protagonistas, títulos, saudação |
 
-**Tracking.** Todo texto acima de 20px recebe `letter-spacing` entre `-0.02em` e
-`-0.03em`. Abaixo de 20px, tracking normal.
+**Tracking.** Todo texto **de 20px para cima** recebe `letter-spacing` entre `-0.02em`
+e `-0.03em`. Abaixo de 20px, tracking normal.
 
 **Tabular-nums.** Aplicado globalmente em `body`:
 
@@ -135,7 +135,7 @@ nem uma demonstração do defeito consegue desligá-la.
 | Número do gauge | 48px | 300 | `--color-text` |
 | Símbolo `%` do gauge | 22px | 300 | `--color-text`, alinhado ao topo |
 | Valor total do portfólio | 34px | 600 | `--color-text` |
-| Saudação "Olá, Pedro" | 24px | 600 | `--color-text` |
+| Título da rota / saudação | 20px | 600 | `--color-text` |
 | Título do card de proteção | 26px | 600 | branco puro |
 | Título de card | 16px | 500 | `--color-text` |
 | Símbolo de ativo | 14px | 500 | `--color-text` |

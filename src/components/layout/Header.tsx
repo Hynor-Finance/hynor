@@ -88,7 +88,7 @@ export function Header({
       <Logo variant="symbol" className="h-11 w-auto shrink-0 sm:hidden" />
 
       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
-        <h1 className="text-24 font-semibold">{title}</h1>
+        <h1 className="text-20 font-semibold">{title}</h1>
         <p className="text-13 text-text-muted mt-1 truncate">{subtitle}</p>
       </div>
 

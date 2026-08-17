@@ -5,17 +5,31 @@ flutuante, e a área de conteúdo é um bento grid inteiramente arrastável.
 
 ## Header
 
-Faixa superior, altura ~88px, sem borda inferior — a separação vem do gap para o
+Faixa superior, altura ~104px, sem borda inferior — a separação vem do gap para o
 grid.
+
+**O header não mora no container de 1440px; o conteúdo sim.** Marca e ações vão para
+os cantos da janela, o bento continua centralizado e limitado. Numa tela de 1920 o
+header preso ao container deixava 240px de vazio de cada lado, com a logo flutuando
+longe da borda.
+
+O padding lateral é o mesmo `px-6` do container, e não um valor menor: a 1440px — a
+largura de referência — a logo alinha exatamente com a borda do primeiro card, e acima
+disso ela caminha para o canto junto com a janela.
 
 **Esquerda.** O lockup da marca — monograma "M" com gráfico de barras ascendentes no
 vão inferior, ao lado de "Madsen Capital" quebrado em duas linhas — renderizado por
 `<Logo className="h-11 w-auto" />` (SVG inline, nunca imagem raster). Altura 44px,
 alinhada aos botões circulares da direita. Ver `07-marca.md`.
 
-**Centro-esquerda.** Saudação personalizada — "Olá, Pedro 👋" em 24px peso 600 —
-com linha secundária de contexto em 13px `--color-text-muted`: "Aqui está o resumo
-do seu mercado hoje."
+**Centro-esquerda.** Título da rota em **20px peso 600** — no painel, a saudação
+personalizada "Olá, Pedro 👋" — com linha secundária de contexto em 13px
+`--color-text-muted`: "Aqui está o resumo do seu mercado hoje."
+
+> **Desvio deliberado do mockup.** O mockup desenha a saudação em 24px. Reduzida a 20
+> por decisão do usuário: com o header ocupando a largura da janela, 24px puxava peso
+> demais para um texto que não é dado, e disputava hierarquia com o valor de 34px do
+> card de portfólio.
 
 **Direita.** Nesta ordem:
 

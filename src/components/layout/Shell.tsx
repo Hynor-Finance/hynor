@@ -12,18 +12,29 @@ type ShellProps = {
 };
 
 /**
- * Casca de toda rota: container de 1440px, header, conteudo e dock.
+ * Casca de toda rota: header, conteudo e dock.
  *
  * Fica num componente e nao no `layout.tsx` porque o titulo do header muda por
  * pagina — no painel e a saudacao, nas demais e o nome da secao. Um layout do
  * App Router nao tem como saber qual das duas renderizar.
+ *
+ * **O header nao mora no container de 1440px, o conteudo sim.** Marca e acoes
+ * vao para os cantos da janela; o bento continua centralizado e limitado. Numa
+ * tela de 1920 o header preso ao container deixava 240px de vazio de cada
+ * lado, com a logo flutuando longe da borda.
+ *
+ * O padding lateral e o mesmo `px-6` do container, e nao um valor menor: assim
+ * a 1440px — a largura de referencia — a logo alinha exatamente com a borda do
+ * primeiro card, e acima disso ela caminha para o canto junto com a janela.
  */
 export function Shell({ title, subtitle, action, children }: ShellProps) {
   return (
-    <div className="max-w-shell mx-auto px-6">
-      <Header className="py-9" title={title} subtitle={subtitle} action={action} />
+    <div>
+      <Header className="px-6 py-7" title={title} subtitle={subtitle} action={action} />
+
       {/* pb generoso: a dock flutua sobre o conteudo. */}
-      <main className="pb-36">{children}</main>
+      <main className="max-w-shell mx-auto px-6 pb-36">{children}</main>
+
       <Dock />
     </div>
   );
