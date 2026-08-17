@@ -94,10 +94,34 @@ export function DividendsChart({
           ? data.findIndex((entry) => entry.month === selectedMonth)
           : last;
 
+        const focused = data[highlighted] ?? data[last];
+        /** Quantos creditos formam a barra em foco — a barra sozinha nao diz. */
+        const credits = report.payments.filter(
+          (payment) => payment.status === "paid" && payment.payDate.startsWith(focused.month),
+        ).length;
+
         const select = (month: string) => onSelectMonth?.(month === selectedMonth ? null : month);
 
         return (
           <div className="flex flex-1 flex-col">
+            {/*
+              O cabeçalho descreve **a barra em foco**, que é sempre uma só: a
+              do mês escolhido ou, sem escolha, a do mês corrente. Assim o
+              número aparece na hora do clique sem mudar a altura do card —
+              renderizar só quando há seleção empurraria o gráfico para baixo.
+            */}
+            {onSelectMonth && (
+              <div>
+                <p data-sensitive className="text-22 font-semibold">
+                  {formatCurrency(focused.value)}
+                </p>
+                <p className="text-12 text-text-muted mt-0.5">
+                  {monthLong(focused.month)} · {credits}{" "}
+                  {credits === 1 ? "crédito" : "créditos"}
+                </p>
+              </div>
+            )}
+
             {showTotals && (
               <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
                 <p data-sensitive className="text-34 font-semibold">
@@ -110,9 +134,24 @@ export function DividendsChart({
               </div>
             )}
 
-            <div data-sensitive className={cn("min-h-0 flex-1", showTotals && "mt-6")}>
+            <div
+              data-sensitive
+              className={cn("min-h-0 flex-1", (showTotals || onSelectMonth) && "mt-5")}
+            >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                <BarChart
+                  data={data}
+                  margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                  /*
+                    A camada de acessibilidade do Recharts poe `tabindex` no
+                    `<svg>` — e o navegador desenha o contorno de foco dele em
+                    azul ao clicar, por cima do card. Aqui ela e redundante: a
+                    fileira de botoes de mes ja da o caminho de teclado, com
+                    estado e rotulo proprios. `title` e `desc` continuam,
+                    porque o nome acessivel do grafico segue sendo util.
+                  */
+                  accessibilityLayer={false}
+                >
                   {/* `title` e `desc` porque o Recharts deixa o `<svg>` focável
                       e emite um `<title>` vazio — ver Etapa 9. */}
                   <title>Proventos recebidos nos últimos doze meses</title>

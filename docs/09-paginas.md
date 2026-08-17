@@ -61,10 +61,19 @@ E o filtro é pela data de pagamento, não pela data-com — por isso março lis
 rendimentos com data-com em fevereiro: o direito nasceu em fevereiro, o dinheiro caiu em
 março.
 
+**O cabeçalho do card descreve a barra em foco** — a do mês escolhido ou, sem escolha, a
+do mês corrente. Valor em 22px, e abaixo o mês por extenso com quantos créditos formam
+aquela barra. Sempre presente: renderizar só quando há seleção empurraria o gráfico para
+baixo a cada clique.
+
 **O eixo X do Recharts virou uma fileira de `<button>` de verdade.** Dentro do SVG o
 rótulo não recebe foco nem estado, e sem isso escolher um mês seria privilégio de quem
 usa mouse. A barra também responde ao clique, para quem mira nela. Doze colunas iguais
 alinham cada rótulo debaixo da própria barra, que é como o Recharts divide o plot.
+
+Com os botões no lugar, a camada de acessibilidade do Recharts saiu deste gráfico: ela
+punha `tabindex` no `<svg>` e o navegador desenhava o anel de foco **azul** dele por cima
+do card. `title` e `desc` ficam, porque o nome acessível do gráfico continua útil.
 
 > **Substituiu a página de Mercado**, por decisão do usuário. Junto dela saiu o widget
 > "Altas e baixas", que não tinha outra tela — está no histórico do git se voltar a

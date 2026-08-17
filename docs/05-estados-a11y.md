@@ -81,7 +81,12 @@ tecla por dia.
 
 **Gráficos do Recharts.** Ele deixa o `<svg>` focável para oferecer navegação por
 setas entre os pontos, e emite um `<title>` vazio junto — o resultado é uma parada
-de foco sem nome. Gráfico que carrega informação recebe `title` e `desc`; gráfico
+de foco sem nome.
+
+E não é só o `<svg>`: ele põe `tabindex` em grupos internos, e o user-agent desenha o
+anel de foco **azul** deles no clique — cinco pixels de cor de outro produto por cima do
+card. Daí a regra global `svg :focus:not(:focus-visible) { outline: none }`: o foco de
+verdade vive nos controles HTML, que mantêm o contorno de 2px em `--color-focus`. Gráfico que carrega informação recebe `title` e `desc`; gráfico
 decorativo, como o sparkline do portfólio, recebe `accessibilityLayer={false}` e
 `aria-hidden`. Nunca `aria-hidden` sozinho: nó focável dentro de subárvore oculta é
 pior que o defeito original.

@@ -31,6 +31,17 @@
     outline-offset: 2px;
   }
 
+  /**
+   * O Recharts poe `tabindex` em grupos internos do `<svg>`, e o user-agent
+   * desenha o anel de foco **azul** deles no clique — cinco pixels de cor de
+   * outro produto por cima do card. O foco de verdade vive nos controles HTML,
+   * que continuam com a regra acima; para o clique dentro do grafico, nenhum
+   * anel.
+   */
+  svg :focus:not(:focus-visible) {
+    outline: none;
+  }
+
   /* O produto nao tem modo claro. Impede que o UA pinte controles nativos
      com paleta clara caso o SO esteja em light. */
   ::selection {
