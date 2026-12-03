@@ -1,7 +1,7 @@
 "use client";
 
 import { ASSET_COLOR } from "@/components/ui/Allocation";
-import { AssetIcon } from "@/components/ui/AssetIcon";
+import { AssetLogo } from "@/components/ui/AssetLogo";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Widget } from "@/components/ui/Widget";
 import { useDividends } from "@/hooks/queries";
@@ -55,7 +55,7 @@ export function DividendsByAsset({ className }: { className?: string }) {
           <ul className="flex flex-1 flex-col gap-4">
             {report.bySymbol.map((item) => (
               <li key={item.symbol} className="flex items-center gap-3">
-                <AssetIcon assetClass={item.assetClass} className="size-5" />
+                <AssetLogo assetClass={item.assetClass} symbol={item.symbol} />
 
                 <span className="min-w-0 flex-1">
                   <span className="text-14 block font-medium">{item.symbol}</span>

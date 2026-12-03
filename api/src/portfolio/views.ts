@@ -281,6 +281,8 @@ export function buildRecentActivity(assets: AssetRow[], entries: EntryRow[], lim
         amount: money(entry.type === "buy" ? -total : total),
         // When it was recorded — the trade date is in the history table.
         occurredAt: entry.createdAt.toISOString(),
+        // The client fetches the logo by class and ticker.
+        assetClass: asset.assetClass,
         avatar: CLASS_AVATAR[asset.assetClass],
       };
     });

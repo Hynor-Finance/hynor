@@ -11,6 +11,8 @@ import { EnvelopeInterceptor, ProblemFilter } from "./common/http.ts";
 import { CONFIG, loadConfig } from "./config.ts";
 import { DatabaseModule } from "./db/database.ts";
 import { HealthController } from "./health/health.controller.ts";
+import { LogoController } from "./logos/logo.controller.ts";
+import { LogoService } from "./logos/logo.service.ts";
 import { MarketService } from "./market/market.service.ts";
 import { PortfolioController } from "./portfolio/portfolio.controller.ts";
 import { PortfolioService } from "./portfolio/portfolio.service.ts";
@@ -29,12 +31,13 @@ class ConfigModule {}
     // Generous for normal use; the auth routes tighten it with @Throttle.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [AuthController, ProfileController, HealthController, PortfolioController],
+  controllers: [AuthController, ProfileController, HealthController, PortfolioController, LogoController],
   providers: [
     AuthService,
     Cookies,
     AttemptLimiter,
     MarketService,
+    LogoService,
     PortfolioService,
     // Order matters: rate limit first, so a flood never reaches the database.
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -351,6 +351,8 @@ export type ActivityEntry = {
   /** Assinado: negativo é saída. */
   amount: Decimal;
   occurredAt: Timestamp;
+  /** Opcional: o mock das fases anteriores não traz. Sem ela, fica o emoji. */
+  assetClass?: AssetClass;
   avatar: string;
 };
 

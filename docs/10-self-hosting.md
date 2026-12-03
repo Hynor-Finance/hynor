@@ -101,11 +101,18 @@ código garante sozinho:
 ### O que sai da instalação
 
 Só dados de mercado. A API chama Yahoo Finance, CoinGecko, o Banco Central e a B3
-(proventos) levando
+(proventos), e as fontes de logos — `icons.brapi.dev` (B3), Financial Modeling Prep
+(EUA) e CoinCap (cripto) — levando
 **apenas tickers, ids de moeda, número de série e datas** — nunca nome, e-mail,
 quantidades ou valores — com um `User-Agent` genérico. Quem quiser zero tráfego
 externo põe `MARKET_DATA=off` no `.env`: cada ativo passa a valer o último preço
-lançado, a comparação com CDI/Ibovespa some e não há proventos automáticos.
+lançado, a comparação com CDI/Ibovespa some, não há proventos automáticos e os
+ativos voltam ao ícone da classe.
+
+Os logos passam **pela API**, nunca direto do navegador para a fonte: senão cada
+visita entregaria a terceiros a lista de tickers da carteira, a partir do IP de
+quem usa. A API busca cada logo uma vez e guarda em cache por 30 dias (ausências,
+7) num diretório temporário do container — `LOGO_CACHE_DIR` muda o lugar.
 
 O que fica com quem hospeda: HTTPS, backup, atualizar de tempos em tempos
 (`git pull` e `docker compose up -d --build`) e não versionar o `.env`.

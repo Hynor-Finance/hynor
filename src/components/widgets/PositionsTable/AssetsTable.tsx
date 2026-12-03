@@ -3,8 +3,7 @@
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { AssetIcon } from "@/components/ui/AssetIcon";
-import { Avatar } from "@/components/ui/Avatar";
+import { AssetLogo } from "@/components/ui/AssetLogo";
 import { Variation } from "@/components/ui/Variation";
 import {
   AssetOptionsMenu,
@@ -14,17 +13,7 @@ import { RebalanceHint } from "@/components/widgets/PositionsTable/RebalanceHint
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatQuantity, formatShare } from "@/lib/format";
 import { targetPerPosition } from "@/lib/target-allocation";
-import type { AssetClass, Decimal, Position } from "@/types/domain";
-
-/**
- * Classes em que o ativo tem marca própria.
- *
- * Empresa tem logo; cota de fundo imobiliário, título público e criptomoeda
- * não têm — nesses casos o ícone da classe diz mais do que um emoji genérico
- * repetido linha após linha. O avatar de ação continua sendo emoji até os
- * logos existirem como asset; a forma e o tamanho já são os finais.
- */
-const USES_LOGO = new Set<AssetClass>(["stocks", "stocks-us", "bdr"]);
+import type { Decimal, Position } from "@/types/domain";
 
 const SHORT_DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 const shortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T00:00:00Z`));
@@ -140,13 +129,7 @@ export function AssetsTable({
             <tr key={position.id} className="border-border border-b last:border-b-0">
               <th scope="row" className="py-3 pr-4 font-normal">
                 <span className="flex items-center gap-3">
-                  {USES_LOGO.has(position.assetClass) ? (
-                    <Avatar>{position.avatar}</Avatar>
-                  ) : (
-                    <span className="grid size-8 shrink-0 place-items-center">
-                      <AssetIcon assetClass={position.assetClass} className="size-5" />
-                    </span>
-                  )}
+                  <AssetLogo assetClass={position.assetClass} symbol={position.symbol} />
                   <span className="min-w-0">
                     <span className="text-14 block font-medium">{position.symbol}</span>
                     <span className="text-13 text-text-muted block truncate">{position.name}</span>

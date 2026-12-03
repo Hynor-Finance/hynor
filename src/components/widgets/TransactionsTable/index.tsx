@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, Receipt, Split, Trash2, X } from "lucide-r
 import Link from "next/link";
 import { useState } from "react";
 
-import { AssetIcon } from "@/components/ui/AssetIcon";
+import { AssetLogo } from "@/components/ui/AssetLogo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/StatusState";
@@ -209,7 +209,7 @@ export function TransactionsTable({ className, symbol }: { className?: string; s
                   <tr key={transaction.id} className="border-border border-b last:border-b-0">
                     <th scope="row" className="py-3 pr-4 font-normal">
                       <span className="flex items-center gap-3">
-                        <AssetIcon assetClass={transaction.assetClass} className="size-5" />
+                        <AssetLogo assetClass={transaction.assetClass} symbol={transaction.symbol} />
                         <span className="min-w-0">
                           <span className="text-14 block font-medium">{transaction.symbol}</span>
                           <span className="text-13 text-text-muted block truncate">

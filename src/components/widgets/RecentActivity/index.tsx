@@ -1,5 +1,6 @@
 "use client";
 
+import { AssetLogo } from "@/components/ui/AssetLogo";
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SignedCurrency } from "@/components/ui/Variation";
@@ -57,7 +58,11 @@ export function RecentActivity({ className }: { className?: string }) {
         <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
           {entries.map((entry) => (
             <li key={entry.id} className="flex items-center gap-3">
-              <Avatar shape="square">{entry.avatar}</Avatar>
+              {entry.assetClass ? (
+                <AssetLogo assetClass={entry.assetClass} symbol={entry.symbol} size="lg" />
+              ) : (
+                <Avatar shape="square">{entry.avatar}</Avatar>
+              )}
 
               <div className="min-w-0 flex-1">
                 <p className="text-14 truncate font-medium">{entry.symbol}</p>

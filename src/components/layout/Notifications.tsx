@@ -1,8 +1,9 @@
 "use client";
 
-import { Bell, BellOff, HandCoins } from "lucide-react";
+import { Bell, BellOff } from "lucide-react";
 import Link from "next/link";
 
+import { AssetLogo } from "@/components/ui/AssetLogo";
 import { Popover } from "@/components/ui/Popover";
 import { useDividends } from "@/hooks/queries";
 import { creditDate } from "@/lib/dividends";
@@ -82,9 +83,7 @@ export function Notifications({ className }: { className: string }) {
                     onClick={close}
                     className="hover:bg-surface flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors"
                   >
-                    <span className="bg-up/10 text-up grid size-8 shrink-0 place-items-center rounded-full">
-                      <HandCoins size={16} strokeWidth={1.75} aria-hidden />
-                    </span>
+                    <AssetLogo assetClass={payment.assetClass} symbol={payment.symbol} />
                     <span className="min-w-0 flex-1">
                       <span className="text-14 block truncate font-medium">
                         {payment.symbol} · {KIND_LABEL[payment.kind]}
