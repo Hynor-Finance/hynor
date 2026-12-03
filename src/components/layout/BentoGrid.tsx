@@ -2,22 +2,24 @@
 
 import {
   DndContext,
+  DragOverlay,
+  MeasuringStrategy,
+  pointerWithin,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
   type Announcements,
-  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
 import {
   SortableContext,
-  arrayMove,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { Check, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ResizeHandle, type HandlePlacement } from "@/components/layout/ResizeHandle";
 import { SortableSlot } from "@/components/layout/SortableSlot";
@@ -40,6 +42,7 @@ import {
   type Column,
 } from "@/lib/bento-resize";
 import { cn } from "@/lib/cn";
+import { swapPreview } from "@/lib/layout-order";
 import { useLayoutStore, useWidgetOrder } from "@/stores/layout-store";
 
 /**
@@ -209,17 +212,37 @@ export function BentoGrid() {
   /** Widget sendo redimensionado e o tamanho a mostrar sobre ele. */
   const [resizing, setResizing] = useState<{ id: string; label: string } | null>(null);
 
-  /** Esc sai do modo de edicao; sair da pagina tambem. */
+  /**
+   * Arraste em curso: o widget, a ordem do inicio do gesto e o card sob o
+   * ponteiro. A previa e derivada disto a cada render — nada e gravado ate
+   * soltar.
+   */
+  const [drag, setDrag] = useState<{ active: string; base: string[]; over: string | null } | null>(null);
+
+  /**
+   * Esc, ou clique fora do card em edicao e da barra, sai do modo. O lapis de
+   * outro card para a propagacao do proprio clique, entao trocar de card nao
+   * passa por aqui.
+   */
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !gesture.current) setEditing(false);
+      if (event.key === "Escape" && !gesture.current) setEditing(null);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (target.closest(`[data-bento-cell="${editing}"], [data-bento-toolbar]`)) return;
+      setEditing(null);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [editing, setEditing]);
 
-  useEffect(() => () => setEditing(false), [setEditing]);
+  useEffect(() => () => setEditing(null), [setEditing]);
 
   const sensors = useSensors(
     /**
@@ -255,18 +278,63 @@ export function BentoGrid() {
     };
   }, [order, titleOf]);
 
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
+  /** O que a tela mostra: a previa durante o arraste, a ordem salva fora dele. */
+  const shown = drag ? swapPreview(drag.base, drag.active, drag.over) : order;
 
-    const from = order.indexOf(String(active.id));
-    const to = order.indexOf(String(over.id));
-    if (from < 0 || to < 0) return;
-
-    setOrder(arrayMove(order, from, to));
+  function onDragStart({ active }: DragStartEvent) {
+    setDrag({ active: String(active.id), base: order, over: null });
   }
 
+  function onDragOver({ active, over }: DragOverEvent) {
+    // Sobre o proprio contorno, ou no vao entre cards: a previa fica como
+    // esta. Voltar a ordem a cada vao faria o painel piscar no caminho.
+    if (!over || over.id === active.id) return;
+    setDrag((current) => (current ? { ...current, over: String(over.id) } : current));
+  }
+
+  function onDragEnd() {
+    if (drag && shown.some((id, index) => id !== order[index])) setOrder(shown);
+    setDrag(null);
+  }
+
+  /**
+   * Os cards que trocam de lugar deslizam ate o novo, em vez de saltar
+   * (tecnica FLIP): mede onde cada um estava, onde ficou, e anima a
+   * diferenca. So quando a ordem muda — mostrar, ocultar e redimensionar ja
+   * tem transicao propria.
+   */
+  const orderKey = shown.join("|");
+  const lastOrderKey = useRef(orderKey);
+  const lastRects = useRef(new Map<string, DOMRect>());
+
+  useLayoutEffect(() => {
+    const moved = lastOrderKey.current !== orderKey;
+    lastOrderKey.current = orderKey;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rects = new Map<string, DOMRect>();
+
+    cellRefs.current.forEach((cell, id) => {
+      if (moved) cell.getAnimations().forEach((animation) => animation.cancel());
+      const rect = cell.getBoundingClientRect();
+      rects.set(id, rect);
+
+      const before = lastRects.current.get(id);
+      if (!moved || still || !before || rect.width === 0) return;
+      const dx = before.left - rect.left;
+      const dy = before.top - rect.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+      cell.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+        { duration: 300, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      );
+    });
+
+    lastRects.current = rects;
+  });
+
   const hiddenSet = new Set(hidden);
-  const placed = order.flatMap((id, index) => {
+  const placed = shown.flatMap((id, index) => {
     const widget = CATALOG.find((entry) => entry.id === id);
     const position = POSITIONS[index];
     return widget && position ? [{ widget, position, hidden: hiddenSet.has(id) }] : [];
@@ -430,6 +498,7 @@ export function BentoGrid() {
   const labelTimer = useRef<number | undefined>(undefined);
 
   const allHidden = placed.every((item) => item.hidden);
+  const draggedWidget = drag ? CATALOG.find((entry) => entry.id === drag.active) : undefined;
 
   return (
     <DndContext
@@ -443,8 +512,19 @@ export function BentoGrid() {
        */
       id="bento"
       sensors={sensors}
-      collisionDetection={closestCenter}
+      /*
+        O alvo e o card sob o ponteiro, nao o de centro mais proximo: com
+        cards de tamanhos tao diferentes, "mais proximo" escolheria um vizinho
+        que o usuario nem esta apontando.
+      */
+      collisionDetection={pointerWithin}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
+      onDragCancel={() => setDrag(null)}
+      // A previa move os cards durante o gesto: os alvos precisam ser
+      // remedidos a cada passo, ou o ponteiro miraria posicoes antigas.
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
     >
       <SortableContext
@@ -503,6 +583,7 @@ export function BentoGrid() {
                           if (node) cellRefs.current.set(widget.id, node);
                           else cellRefs.current.delete(widget.id);
                         }}
+                        data-bento-cell={widget.id}
                         inert={isHidden}
                         aria-hidden={isHidden || undefined}
                         style={{ flexGrow: isHidden ? 0 : heightOf({ widget, position, hidden: isHidden }) }}
@@ -520,8 +601,8 @@ export function BentoGrid() {
                           disabled={isHidden}
                           className="h-full"
                           onHide={() => setHidden(widget.id, true)}
-                          editing={editing}
-                          onToggleEdit={() => setEditing(true)}
+                          editing={editing === widget.id}
+                          onToggleEdit={() => setEditing(widget.id)}
                           jiggleDelay={`${-(order.indexOf(widget.id) * 90)}ms`}
                           handle={
                             <ResizeHandle
@@ -554,14 +635,32 @@ export function BentoGrid() {
           </div>
         )}
 
+        {/*
+          Copia do card que segue o ponteiro. O original fica parado no lugar
+          previsto, como contorno — e assim que o usuario ve onde vai cair.
+        */}
+        <DragOverlay dropAnimation={{ duration: 260, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}>
+          {draggedWidget ? (
+            <div className="shadow-dock rounded-card h-full w-full rotate-1 cursor-grabbing">
+              {draggedWidget.render ? (
+                <draggedWidget.render className="h-full w-full" />
+              ) : (
+                <PlaceholderCard title={draggedWidget.title} note={draggedWidget.note} className="h-full w-full" />
+              )}
+            </div>
+          ) : null}
+        </DragOverlay>
+
         {editing && (
           <div
+            data-bento-toolbar
             role="toolbar"
             aria-label="Edição do painel"
             className="shadow-dock bg-surface-dock border-border drop-in fixed bottom-32 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border py-2 ps-5 pe-2"
           >
             <p className="text-13 text-text-muted me-2 max-lg:hidden">
-              Arraste o card para mover e o canto para redimensionar
+              <span className="text-text font-medium">{titleOf(editing)}</span> · arraste o canto
+              para redimensionar
             </p>
             <button
               type="button"
@@ -573,7 +672,7 @@ export function BentoGrid() {
             </button>
             <button
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={() => setEditing(null)}
               className="text-13 bg-text text-bg press flex h-9 items-center gap-1.5 rounded-full px-4 font-medium hover:opacity-90"
             >
               <Check size={14} strokeWidth={2.5} aria-hidden />

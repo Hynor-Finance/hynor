@@ -32,9 +32,12 @@ type LayoutState = {
   setHeights: (heights: Record<string, number>) => void;
   /** So os tamanhos voltam ao padrao; ordem e widgets ocultos ficam. */
   resetSizes: () => void;
-  /** Modo de edicao do painel: cards balancam e mostram a alca. Nao persiste. */
-  editing: boolean;
-  setEditing: (editing: boolean) => void;
+  /**
+   * Widget em edicao — o do lapis clicado. So ele balanca e mostra a alca.
+   * `null` fora do modo. Nao persiste.
+   */
+  editing: string | null;
+  setEditing: (id: string | null) => void;
   /** Ordem, tamanhos e todos os widgets de volta. */
   reset: () => void;
 };
@@ -56,7 +59,7 @@ export const useLayoutStore = create<LayoutState>()(
       setSpans: (spans) => set((state) => ({ spans: { ...state.spans, ...spans } })),
       setHeights: (heights) => set((state) => ({ heights: { ...state.heights, ...heights } })),
       resetSizes: () => set({ spans: {}, heights: {} }),
-      editing: false,
+      editing: null,
       setEditing: (editing) => set({ editing }),
       reset: () => set({ order: [], hidden: [], spans: {}, heights: {} }),
     }),

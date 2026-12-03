@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { resolveOrder } from "./layout-order.ts";
+import { resolveOrder, swapPreview } from "./layout-order.ts";
 
 const CATALOG = ["portfolio", "sentiment", "performance", "quick-actions"] as const;
 
@@ -57,5 +57,23 @@ describe("resolveOrder", () => {
     const persisted = ["sentiment"];
     resolveOrder(persisted, CATALOG);
     assert.deepEqual(persisted, ["sentiment"]);
+  });
+});
+
+describe("swapPreview", () => {
+  const base = ["a", "b", "c", "d"];
+
+  it("troca só o arrastado com o que está sob o ponteiro", () => {
+    assert.deepEqual(swapPreview(base, "a", "c"), ["c", "b", "a", "d"]);
+  });
+
+  it("parte sempre da ordem do início: passar por c e depois por d devolve c", () => {
+    assert.deepEqual(swapPreview(base, "a", "d"), ["d", "b", "c", "a"]);
+  });
+
+  it("sem alvo, ou sobre si mesmo, a ordem fica como estava", () => {
+    assert.deepEqual(swapPreview(base, "a", null), base);
+    assert.deepEqual(swapPreview(base, "a", "a"), base);
+    assert.deepEqual(swapPreview(base, "x", "a"), base);
   });
 });

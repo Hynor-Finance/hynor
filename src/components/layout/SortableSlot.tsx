@@ -17,9 +17,9 @@ type SortableSlotProps = {
   onHide?: () => void;
   /** Widget oculto: nao arrasta nem recebe drop. */
   disabled?: boolean;
-  /** Modo de edicao do painel: balanca, mostra os controles e trava o conteudo. */
+  /** Este card esta em edicao: balanca, mostra a alca e trava o conteudo. */
   editing?: boolean;
-  /** Entra no modo de edicao — o lapis. */
+  /** Poe este card em edicao — o lapis. */
   onToggleEdit?: () => void;
   /** Alca de redimensionar, posicionada por quem a cria. So no modo de edicao. */
   handle?: React.ReactNode;
@@ -98,7 +98,9 @@ export function SortableSlot({
       style={{
         // `Translate`, nao `Transform`: escala em card com grafico dentro
         // borra o texto e desalinha o eixo do Recharts.
-        transform: CSS.Translate.toString(transform),
+        // Com a copia flutuante (`DragOverlay`) seguindo o ponteiro, o no
+        // original fica parado no lugar previsto, servindo de contorno.
+        transform: isDragging ? undefined : CSS.Translate.toString(transform),
         animationDelay: jiggleDelay,
       }}
       className={cn(
@@ -110,7 +112,7 @@ export function SortableSlot({
          */
         "group/slot relative min-w-0 cursor-grab touch-none",
         // Sombra so aqui: o card arrastado e o unico que de fato flutua.
-        isDragging && "rounded-card shadow-dock z-20 cursor-grabbing [&_*]:pointer-events-none",
+        isDragging && "cursor-grabbing [&_*]:pointer-events-none",
         editing && !isDragging && "jiggle",
         className,
       )}
@@ -160,8 +162,8 @@ export function SortableSlot({
       {onToggleEdit && !editing && (
         <button
           type="button"
-          aria-label={`Editar tamanho e posição dos widgets, a partir de ${title}`}
-          title="Editar tamanho e posição"
+          aria-label={`Redimensionar ${title}`}
+          title="Redimensionar"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={onToggleEdit}
           className={cn(
@@ -196,14 +198,25 @@ export function SortableSlot({
         card esta solto.
       */}
       <div
-        inert={editing}
+        inert={editing || isDragging}
         className={cn(
-          "rounded-card h-full w-full",
-          editing && "outline-focus pointer-events-none outline-1 outline-offset-2 outline-dashed",
+          "rounded-card h-full w-full transition-opacity duration-[var(--duration-hover)]",
+          editing && "outline-up/60 pointer-events-none outline-1 outline-offset-2 outline-dashed",
+          // O card some e fica o contorno: e onde ele cai se soltar agora.
+          isDragging && "opacity-0",
         )}
       >
         {children}
       </div>
+
+      {isDragging && (
+        <div
+          aria-hidden
+          className="border-up/60 bg-up/5 rounded-card text-13 text-up pointer-events-none absolute inset-0 grid place-items-center border-2 border-dashed font-medium"
+        >
+          Solte aqui
+        </div>
+      )}
     </div>
   );
 }
