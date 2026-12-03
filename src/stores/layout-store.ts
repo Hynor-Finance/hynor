@@ -17,6 +17,14 @@ type LayoutState = {
    * saber que a ordem passou a viajar pela rede.
    */
   setOrder: (order: string[]) => void;
+  /**
+   * Widgets tirados do painel. A posicao continua reservada na ordem: quem
+   * volta, volta para o mesmo lugar.
+   */
+  hidden: string[];
+  setHidden: (id: string, hidden: boolean) => void;
+  /** Ordem original e todos os widgets de volta. */
+  reset: () => void;
 };
 
 export const useLayoutStore = create<LayoutState>()(
@@ -24,6 +32,14 @@ export const useLayoutStore = create<LayoutState>()(
     (set) => ({
       order: [],
       setOrder: (order) => set({ order }),
+      hidden: [],
+      setHidden: (id, hidden) =>
+        set((state) => ({
+          hidden: hidden
+            ? [...state.hidden.filter((item) => item !== id), id]
+            : state.hidden.filter((item) => item !== id),
+        })),
+      reset: () => set({ order: [], hidden: [] }),
     }),
     {
       name: LAYOUT_STORAGE_KEY,

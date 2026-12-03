@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The API is its own package, with its own tsconfig and toolchain.
+    "api/**",
   ]),
 ]);
 

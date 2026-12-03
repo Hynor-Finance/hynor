@@ -102,6 +102,46 @@ html[data-privacy="on"] [data-sensitive] {
   }
 }
 
+/**
+ * Entrada de painel ancorado (popover do header, paleta de busca): desce um
+ * fio e cresce de leve a partir do canto do gatilho.
+ */
+@utility drop-in {
+  animation: drop-in 160ms var(--ease-out-expressive);
+  transform-origin: top right;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/**
+ * Retorno de toque: o controle afunda um pouco ao ser pressionado. Sem isso o
+ * clique num botao que abre algo devagar parece nao ter sido registrado.
+ */
+@utility press {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--ease-out-expressive);
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
 @keyframes skeleton-shimmer {
   from {
     background-position: 200% 0;

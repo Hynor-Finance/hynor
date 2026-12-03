@@ -8,9 +8,10 @@ import { AddEntryModal } from "@/components/widgets/PositionsTable/AddEntryModal
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/StatusState";
 import { SignedCurrency, Variation } from "@/components/ui/Variation";
-import { useWallet } from "@/hooks/queries";
+import { useMarketStatus, useWallet } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatRelativeDateTime } from "@/lib/format";
+import type { Wallet } from "@/types/domain";
 
 function SummarySkeleton() {
   return (
@@ -31,12 +32,39 @@ function SummarySkeleton() {
 }
 
 /**
+ * De onde vêm os preços. Quem olha o patrimônio precisa saber se é a cotação
+ * de agora ou o preço que digitou meses atrás — e quais ativos ficaram de fora.
+ */
+function PriceNote({ wallet }: { wallet: Wallet }) {
+  const status = useMarketStatus();
+  if (wallet.positions.length === 0) return null;
+
+  const unquoted = wallet.positions
+    .filter((position) => position.priceSource !== "quote")
+    .map((position) => position.symbol);
+  const updated = status.data?.updatedAt ? formatRelativeDateTime(status.data.updatedAt) : null;
+
+  let text: string;
+  if (status.data && !status.data.enabled) {
+    text = "Cotações desligadas nesta instalação: cada ativo vale o último preço lançado.";
+  } else if (wallet.priceSource === "last-trade") {
+    text = "Avaliado pelo último preço lançado de cada ativo. As cotações aparecem após a próxima atualização.";
+  } else {
+    const list = unquoted.length > 3 ? `${unquoted.slice(0, 3).join(", ")} e mais ${unquoted.length - 3}` : unquoted.join(", ");
+    text =
+      (updated ? `Cotações atualizadas ${updated.startsWith("Hoje") || updated.startsWith("Ontem") ? updated.toLowerCase() : `em ${updated}`}.` : "Avaliado por cotações.") +
+      (unquoted.length ? ` Sem cotação gratuita, pelo último preço lançado: ${list}.` : "");
+  }
+  return <p className="text-12 text-text-muted mt-4">{text}</p>;
+}
+
+/**
  * Resumo da carteira.
  *
  * Mesma anatomia do card de portfolio do painel — valor grande, pill de
  * variacao alinhada ao topo dele, e uma acao ao pe. A diferenca esta no meio:
  * la vai a quebra por classe, aqui vai a conta que a classe nao mostra —
- * quanto custou, quanto rendeu e quanto sobrou em caixa.
+ * quanto custou, quanto rende o que ficou e quanto rendeu o que ja foi vendido.
  */
 export function WalletSummary({ className }: { className?: string }) {
   const query = useWallet();
@@ -83,18 +111,40 @@ export function WalletSummary({ className }: { className?: string }) {
               </dd>
             </div>
 
+            {query.data.priceSource !== "last-trade" && query.data.dailyChange !== undefined && (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-13 text-text-muted">Variação do dia</dt>
+                <dd className="flex items-baseline gap-2">
+                  <SignedCurrency value={query.data.dailyChange} />
+                  <Variation value={query.data.dailyChangePercent ?? 0} />
+                </dd>
+              </div>
+            )}
+
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-13 text-text-muted">Disponível em caixa</dt>
-              <dd data-sensitive className="text-14">
-                {formatCurrency(query.data.cash)}
+              <dt className="text-13 text-text-muted">Resultado realizado</dt>
+              <dd>
+                <SignedCurrency value={query.data.realizedProfit} />
               </dd>
             </div>
+
+            {/* Sem controle de caixa, a linha some — "R$ 0,00" seria mentira. */}
+            {query.data.cash !== null && (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-13 text-text-muted">Disponível em caixa</dt>
+                <dd data-sensitive className="text-14">
+                  {formatCurrency(query.data.cash)}
+                </dd>
+              </div>
+            )}
           </dl>
+
+          <PriceNote wallet={query.data} />
 
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="text-13 border-border bg-surface-sunken hover:border-focus mt-5 flex h-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors"
+            className="text-13 border-border bg-surface-sunken hover:border-focus mt-5 flex h-11 items-center justify-center gap-1.5 rounded-full border font-medium press"
           >
             <Plus size={16} strokeWidth={2} aria-hidden />
             Adicionar lançamento

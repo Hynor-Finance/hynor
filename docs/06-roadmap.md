@@ -256,7 +256,64 @@ widget da coluna esquerda nunca poderia assumir a altura da direita.
 
 ---
 
-## Fase 2 — Back-end
+## Fase 2 — Back-end e self-hosting
 
-Fora do escopo destas nove etapas. Só começa com a fase 1 fechada e aprovada. Ver
-`04-dados.md` para as regras que já devem estar respeitadas no modelo do front.
+Distribuição: repositório público sob AGPL-3.0; cada pessoa roda a própria
+instalação com `docker compose up -d`. Ver `10-self-hosting.md`.
+
+### Etapa 1 — API, login e Docker ✅
+
+NestJS 12 em `api/`, Postgres 17 via Drizzle com migrations no boot, login por
+sessão em cookie, 2FA por TOTP com códigos de recuperação, Docker Compose com só o
+dashboard exposto. Telas `/configurar` e `/entrar`; card Segurança em `/perfil`;
+`/profile` já vem da API.
+
+**Verificação:** `npm test --prefix api` (vetores da RFC 6238, scrypt, AES-GCM) e o
+roteiro ponta a ponta de 22 checagens contra Postgres real — setup único, login,
+anti-replay, códigos de recuperação de uso único, CSRF, limite de tentativas —
+rodado direto na API e através do proxy do dashboard.
+
+### Etapa 2 — Carteira real ✅
+
+Lançamentos (compra, venda, desdobramento) como única fonte da verdade; posição,
+preço médio e resultado realizado refeitos a cada leitura em ponto fixo. Qualquer
+ticker; excluir lançamento; venda maior que a posição recusada com o motivo.
+Importação de CSV com prévia, correção de classe e desfazer. Carteira, painel,
+histórico, heatmap e últimas atividades vêm da API; o mock dessas rotas saiu.
+
+**Verificação:** 55 testes na API (ledger, CSV, montagem das respostas), 18
+checagens de ponta a ponta contra Postgres real — inclusive duas vendas
+simultâneas — e o fluxo completo no navegador: lançar, ver a recusa, desdobrar,
+importar um CSV em Windows-1252, desfazer, excluir.
+
+### Etapa 3 — Cotações e benchmarks ✅
+
+Cotações gratuitas e sem chave: Yahoo Finance (B3, EUA, Ibovespa), CoinGecko
+(cripto em reais) e Banco Central (CDI, PTAX). Sincronização dentro da API, sem
+Redis. Carteira avaliada pela cotação, com variação do dia; gráfico de
+performance com dados reais (1D e 7D intradiários); comparação com CDI e
+Ibovespa com TWR, TIR e % do CDI. `MARKET_DATA=off` deixa a instalação offline.
+
+**Verificação:** 83 testes na API (parsers sobre respostas reais capturadas,
+cliente com fetch falso, TWR, XIRR contra o exemplo do Excel, CDI acumulado);
+carteira de teste com PETR4, MXRF11, AAPL, BTC e Tesouro sincronizada contra as
+fontes reais; modo offline conferido; tela conferida no desktop e no celular.
+
+### Etapa 4 — Proventos reais ✅
+
+Proventos da B3 (dividendos, JCP, rendimentos de FII, units e BDRs) com data-com,
+pagamento e anunciados; ações dos EUA pelo Yahoo. Quantidade na data-com refeita
+dos lançamentos, valores líquidos do IR retido, dólar pela PTAX. O mock de
+proventos e a carteira de exemplo que ele usava saíram do código.
+
+**Verificação:** testes da API sobre respostas reais da B3 e do Yahoo (ISIN por
+classe, recibos de subscrição, resposta embrulhada em string, dividendo desfeito
+do desdobramento) e da conta (data-com, retenção, PTAX, janela de 12 meses);
+carteira de teste com ITSA4, MXRF11, TAEE11, AAPL34 e AAPL contra as fontes reais.
+
+### Próximas
+
+3. **Cotações gratuitas e benchmarks** — fontes em `04-dados.md`; CDI e Ibovespa
+   sobre a carteira, TWR e TIR.
+4. **Proventos reais** — a agenda e o gráfico atuais, alimentados pelos lançamentos.
+5. **Patrimônio líquido** — bens fora da bolsa, dívidas e metas.

@@ -1,5 +1,5 @@
 /**
- * Madsen Capital — design tokens.
+ * Hynor — design tokens.
  *
  * Fonte unica de verdade para cor, tipografia, raio, sombra e espacamento.
  * Especificacao em `docs/01-design-tokens.md`. Nenhum destes valores deve
@@ -15,28 +15,40 @@
 @theme static {
   /* ---------------------------------------------------------------- cores */
 
-  /* Superficies. Hierarquia por variacao tonal minima, nunca por sombra. */
-  --color-bg: #0a0a0a;
-  --color-surface: #141414;
-  --color-surface-sunken: #0f0f0f;
-  --color-surface-dock: #1c1c1c;
-  --color-border: #1f1f1f;
-  --color-focus: #3a3a3a;
+  /* Marca Hynor, medida nos originais (`docs/reference/brand/`). O degradê
+     do símbolo vai do lima ao verde-água; petróleo e grafite são os fundos
+     das peças oficiais. Não carregam texto: são acento e fundo. */
+  --color-brand-lime: #b6f23c;
+  --color-brand-green: #4fd76a;
+  --color-brand-teal: #07bd90;
+  --color-brand-petrol: #002e36;
+  --color-brand-graphite: #282f33;
+  --color-brand-paper: #fcfaf8;
+
+  /* Superficies. Hierarquia por variacao tonal minima, nunca por sombra.
+     Pretos puxados para o petróleo da marca — a mesma escala de antes, com
+     matiz, sem perder o contraste. */
+  --color-bg: #061214;
+  --color-surface: #0c1a1d;
+  --color-surface-sunken: #091618;
+  --color-surface-dock: #13252a;
+  --color-border: #172a2e;
+  --color-focus: #2c474d;
 
   /* Texto — tres degraus, sem quarto.
      `text-faint` fica abaixo do contraste minimo: so eixos de grafico,
      abreviacoes de mes no heatmap e timestamps relativos. */
-  --color-text: #fafafa;
-  --color-text-muted: #8a8a8a;
-  --color-text-faint: #5e5e5e;
+  --color-text: #fcfaf8;
+  --color-text-muted: #8b9c9f;
+  --color-text-faint: #5a6c70;
 
-  /* Direcao de mercado. Clareados em relacao ao padrao Tailwind para
-     atingir AA sobre --color-surface. Nao trocar por green-500/red-500. */
-  --color-up: #22c55e;
+  /* Direcao de mercado. AA sobre --color-surface (alta 9,5:1, queda 4,7:1).
+     A alta é o verde do meio do degradê da marca. */
+  --color-up: #4fd76a;
   --color-down: #f04438;
 
   /* Classes de ativo — consistentes em todo o produto. */
-  --color-asset-stocks: #22c55e;
+  --color-asset-stocks: #4fd76a;
   --color-asset-etf: #3b82f6;
   --color-asset-reit: #eab308;
   --color-asset-fixed: #8b5cf6;
@@ -53,14 +65,14 @@
   --color-asset-treasury: #f97316;
   --color-asset-other: #94a3b8;
 
-  /* Heatmap da atividade de negociacao — oliva escuro ao amarelo luminoso. */
-  --color-heat-0: #1c1c14;
-  --color-heat-1: #3a3a1e;
-  --color-heat-2: #5c5a26;
-  --color-heat-3: #85802f;
-  --color-heat-4: #ada53c;
-  --color-heat-5: #d6cc50;
-  --color-heat-6: #fae96b;
+  /* Heatmap da atividade de negociacao — do petróleo ao lima da marca. */
+  --color-heat-0: #0f1f21;
+  --color-heat-1: #113a35;
+  --color-heat-2: #0f5a47;
+  --color-heat-3: #137d56;
+  --color-heat-4: #3fa356;
+  --color-heat-5: #7fcb4a;
+  --color-heat-6: #b6f23c;
 
   /* ------------------------------------------------------------ tipografia */
 
@@ -133,14 +145,18 @@
 @theme static {
   --gradient-protection: linear-gradient(135deg, #e8492b 0%, #b33018 100%);
 
-  /* Shimmer do skeleton. Jamais tons claros — sobre preto viram flash. */
-  --skeleton-from: #1a1a1a;
-  --skeleton-to: #242424;
+  /* Degradê do símbolo: lima no canto superior esquerdo, verde-água no
+     inferior direito, por paralelogramo. */
+  --gradient-brand: linear-gradient(150deg, #b6f23c 0%, #4fd76a 50%, #07bd90 100%);
+
+  /* Shimmer do skeleton. Jamais tons claros — sobre o fundo viram flash. */
+  --skeleton-from: #13232a;
+  --skeleton-to: #1b2f35;
 
   /* Sentimento do mercado. */
-  --gauge-arc-from: #4ade80;
-  --gauge-arc-to: #22c55e;
-  --gauge-marker-fill: #0b2e17;
+  --gauge-arc-from: #b6f23c;
+  --gauge-arc-to: #07bd90;
+  --gauge-marker-fill: #052a24;
 
   --duration-arc: 1100ms;
   --duration-card-enter: 400ms;
@@ -150,6 +166,8 @@
   --duration-disclosure: 260ms;
   /* Viagem do circulo indicador da dock entre um item e outro. */
   --duration-nav: 320ms;
+  /* Card do painel recolhendo ou voltando, e os vizinhos ocupando o espaco. */
+  --duration-bento: 420ms;
 
   --blur-privacy: 7px;
 }

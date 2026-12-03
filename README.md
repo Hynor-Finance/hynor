@@ -1,4 +1,4 @@
-# Madsen Capital — Dashboard
+# Hynor — Dashboard
 
 Dashboard de gestão patrimonial. Interface dark-only, bento grid de widgets
 arrastáveis, construída com fidelidade de pixel a um mockup de referência.
@@ -7,6 +7,24 @@ O preto não é um tema alternativo do produto: é a identidade dele. Não exist
 claro. Toda a hierarquia visual nasce de variação tonal mínima entre `#0A0A0A`
 (fundo), `#141414` (card) e `#1F1F1F` (borda), e o único ponto de calor cromático
 da tela é o card de proteção patrimonial.
+
+É **self-hosted**: cada pessoa roda a própria instalação, e os dados nunca saem
+do servidor dela. Código aberto sob [AGPL-3.0](./LICENSE).
+
+## Instalação
+
+Precisa só do [Docker](https://docs.docker.com/get-docker/).
+
+```bash
+git clone https://github.com/pedromadsenb/madsen-capital-dashboard.git
+cd madsen-capital-dashboard
+cp .env.example .env     # preencha POSTGRES_PASSWORD e APP_SECRET (openssl rand -hex 32)
+docker compose up -d
+# abra http://localhost:3000 e crie a conta principal
+```
+
+Backup, atualização, acesso pela rede e o modelo de segurança em
+[`docs/10-self-hosting.md`](./docs/10-self-hosting.md).
 
 ## Stack
 
@@ -20,13 +38,21 @@ da tela é o card de proteção patrimonial.
 | Drag & drop | dnd-kit |
 | Gráficos | Recharts (linhas) + SVG puro (gauge, heatmap) |
 | Ícones | lucide-react |
+| API | NestJS 12 + Drizzle ORM, em `api/` |
+| Banco | PostgreSQL 17 |
+| Distribuição | Docker Compose |
 
-## Como rodar
+## Desenvolvimento
 
 ```bash
-npm install
-npm run dev        # desenvolvimento em http://localhost:3000
+npm install && npm install --prefix api
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+npm run dev --prefix api   # API em :4000 (lê o .env da raiz)
+npm run dev                # dashboard em http://localhost:3000
 ```
+
+No `.env`, descomente `DATABASE_URL` e `API_INTERNAL_URL` da seção de
+desenvolvimento. A API tem seus próprios `npm run build`, `typecheck` e `test`.
 
 | Comando | O que faz |
 | --- | --- |
@@ -55,6 +81,7 @@ projeto. Comece por [`docs/00-instructions.md`](./docs/00-instructions.md).
 | [`05-estados-a11y.md`](./docs/05-estados-a11y.md) | Loading/empty/error, privacidade, acessibilidade |
 | [`06-roadmap.md`](./docs/06-roadmap.md) | Ordem de implementação em etapas verificáveis |
 | [`07-marca.md`](./docs/07-marca.md) | Logo: assets, geometria, gradiente, regras de uso |
+| [`10-self-hosting.md`](./docs/10-self-hosting.md) | Instalação, backup, atualização, segurança |
 
 O mockup de referência está em `docs/reference/mockup.png`. **Quando o mockup e a
 documentação discordarem, o mockup vence** — e as divergências já encontradas estão
@@ -75,7 +102,13 @@ Fase 1 (interface, dados mockados). Progresso em
 - [ ] **Etapa 8** — Proteção patrimonial
 - [ ] **Etapa 9** — Drag & drop, privacidade, responsividade
 
-Fase 2 (back-end NestJS + PostgreSQL) só começa com a fase 1 fechada.
+Fase 2 — back-end e self-hosting:
+
+- [x] **Etapa 1** — API, banco, login com 2FA e Docker Compose
+- [x] **Etapa 2** — Carteira real: lançamentos, posições, importação de CSV
+- [x] **Etapa 3** — Cotações gratuitas e benchmarks (CDI, Ibovespa), TWR e TIR
+- [x] **Etapa 4** — Proventos reais
+- [ ] **Etapa 5** — Patrimônio líquido: bens, dívidas e metas
 
 ## Regras invioláveis
 
@@ -93,3 +126,10 @@ Detalhadas em [`CLAUDE.md`](./CLAUDE.md). As três que mais quebram na prática:
 Não há segredos versionados neste repositório. Variáveis de ambiente, chaves,
 certificados e dados de carteira reais estão cobertos pelo
 [`.gitignore`](./.gitignore) e devem permanecer fora do controle de versão.
+
+
+## Licença
+
+[GNU Affero General Public License v3.0](./LICENSE). Pode usar, estudar, modificar e
+redistribuir. Quem oferecer uma versão modificada como serviço pela rede precisa
+disponibilizar o código-fonte dela aos usuários, sob a mesma licença.

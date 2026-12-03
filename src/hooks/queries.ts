@@ -17,10 +17,20 @@ import {
 
 import {
   addWalletEntry,
+  commitImport,
+  deleteWalletEntry,
+  fetchImports,
+  previewImport,
+  undoImport,
   fetchAnalysisPost,
   fetchAnalysisPosts,
   fetchAssetCatalog,
   fetchAssetProtection,
+  fetchBenchmarks,
+  fetchMarketStatus,
+  fetchPriceOn,
+  searchTickers,
+  refreshMarket,
   fetchDividends,
   fetchHistory,
   fetchGlossary,
@@ -32,7 +42,6 @@ import {
   fetchProfile,
   fetchRecentActivity,
   fetchRecommendedPortfolios,
-  fetchReports,
   fetchTradingActivity,
   fetchWallet,
 } from "@/lib/api/resources";
@@ -44,6 +53,12 @@ import type {
   Guide,
   GlossaryTerm,
   AssetProtection,
+  BenchmarkComparison,
+  BenchmarkPeriod,
+  MarketStatus,
+  AssetClass,
+  PriceOnDate,
+  TickerSuggestion,
   MarketHighlight,
   MarketSentiment,
   PerformanceRange,
@@ -52,10 +67,13 @@ import type {
   TradingActivity,
   DividendsReport,
   HistorySummary,
+  ImportBatch,
+  ImportPreview,
+  ImportRequest,
+  ImportResult,
   NewWalletEntry,
   Profile,
   RecommendedPortfolio,
-  ReportFile,
   Wallet,
   WalletEntry,
 } from "@/types/domain";
@@ -79,6 +97,65 @@ export function usePerformance(range: PerformanceRange): UseQueryResult<Performa
   });
 }
 
+/** A carteira contra CDI e Ibovespa no período. */
+export function useBenchmarks(period: BenchmarkPeriod): UseQueryResult<BenchmarkComparison> {
+  return useQuery({
+    queryKey: queryKeys.benchmarks.period(period),
+    queryFn: () => fetchBenchmarks(period),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/**
+ * Busca de ticker para o formulário. Só a partir de duas letras; o texto já
+ * chega com debounce de quem chama.
+ */
+export function useTickerSearch(query: string): UseQueryResult<TickerSuggestion[]> {
+  const text = query.trim();
+  return useQuery({
+    queryKey: queryKeys.market.search(text.toUpperCase()),
+    queryFn: () => searchTickers(text),
+    enabled: text.length >= 2,
+    staleTime: 10 * 60_000,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Fechamento do ativo na data — sugestão de preço. `enabled` controla quando vale perguntar. */
+export function usePriceOn(
+  symbol: string,
+  assetClass: AssetClass,
+  date: string,
+  enabled: boolean,
+): UseQueryResult<PriceOnDate> {
+  return useQuery({
+    queryKey: queryKeys.market.price(symbol, assetClass, date),
+    queryFn: () => fetchPriceOn(symbol, assetClass, date),
+    enabled: enabled && symbol !== "" && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+export function useMarketStatus(): UseQueryResult<MarketStatus> {
+  return useQuery({ queryKey: queryKeys.market.status, queryFn: fetchMarketStatus });
+}
+
+/**
+ * Pede uma sincronização agora. A API responde na hora e busca em segundo
+ * plano, então as leituras são invalidadas um pouco depois — tempo de as
+ * fontes responderem.
+ */
+export function useRefreshMarket(): UseMutationResult<{ status: "scheduled" }, Error, void> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({
+    mutationFn: refreshMarket,
+    onSuccess: () => {
+      setTimeout(() => void invalidate(), 8_000);
+    },
+  });
+}
+
 export function usePortfolio(): UseQueryResult<Portfolio> {
   return useQuery({
     queryKey: queryKeys.portfolio.all,
@@ -93,13 +170,35 @@ export function useWallet(): UseQueryResult<Wallet> {
   });
 }
 
-/** Catálogo de ativos lançáveis. Muda de mês em mês, não de minuto em minuto. */
+/** Ativos já lançados, com a quantidade de hoje — sugestões do formulário. */
 export function useAssetCatalog(): UseQueryResult<AssetOption[]> {
   return useQuery({
     queryKey: queryKeys.assetCatalog,
     queryFn: fetchAssetCatalog,
-    staleTime: 60 * 60_000,
   });
+}
+
+/**
+ * Tudo o que sai dos lançamentos. Um lançamento novo, excluído ou importado
+ * muda posição, preço médio, histórico, heatmap e últimas atividades de uma
+ * vez — invalidar só a carteira deixaria o resto mostrando o passado.
+ */
+function useInvalidateLedger() {
+  const client = useQueryClient();
+  return () =>
+    Promise.all(
+      [
+        queryKeys.wallet, // prefixo: inclui catálogo e importações
+        queryKeys.portfolio.all,
+        queryKeys.history,
+        queryKeys.tradingActivity,
+        queryKeys.activity.all,
+        // Lançamento novo muda a série de valor e o retorno contra os índices.
+        queryKeys.performance.all,
+        queryKeys.benchmarks.all,
+        queryKeys.market.status,
+      ].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
 }
 
 /**
@@ -110,12 +209,32 @@ export function useAssetCatalog(): UseQueryResult<AssetOption[]> {
  * lançamentos, e reproduzir essa conta no cliente seria manter duas verdades.
  */
 export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWalletEntry> {
-  const client = useQueryClient();
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: addWalletEntry, onSuccess: invalidate });
+}
 
-  return useMutation({
-    mutationFn: addWalletEntry,
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.wallet }),
-  });
+export function useDeleteWalletEntry(): UseMutationResult<{ status: "deleted" }, Error, string> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: deleteWalletEntry, onSuccess: invalidate });
+}
+
+/** Lê o CSV e diz o que entraria. Não grava nada — por isso não invalida. */
+export function usePreviewImport(): UseMutationResult<ImportPreview, Error, Omit<ImportRequest, "filename">> {
+  return useMutation({ mutationFn: previewImport });
+}
+
+export function useCommitImport(): UseMutationResult<ImportResult, Error, ImportRequest> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: commitImport, onSuccess: invalidate });
+}
+
+export function useImports(): UseQueryResult<ImportBatch[]> {
+  return useQuery({ queryKey: queryKeys.imports, queryFn: fetchImports });
+}
+
+export function useUndoImport(): UseMutationResult<{ status: "deleted" }, Error, string> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: undoImport, onSuccess: invalidate });
 }
 
 export function useHistory(): UseQueryResult<HistorySummary> {
@@ -134,12 +253,17 @@ export function useDividends(): UseQueryResult<DividendsReport> {
   });
 }
 
-export function useReports(): UseQueryResult<ReportFile[]> {
-  return useQuery({
-    queryKey: queryKeys.reports,
-    queryFn: fetchReports,
-    staleTime: 60 * 60_000,
-  });
+/**
+ * Leituras sob demanda para exportacao. Usam as mesmas chaves das telas: se a
+ * carteira ja esta em cache, baixar o arquivo nao refaz a busca.
+ */
+export function useExportSources() {
+  const client = useQueryClient();
+  return {
+    history: () => client.fetchQuery({ queryKey: queryKeys.history, queryFn: fetchHistory }),
+    wallet: () => client.fetchQuery({ queryKey: queryKeys.wallet, queryFn: fetchWallet }),
+    dividends: () => client.fetchQuery({ queryKey: queryKeys.dividends, queryFn: fetchDividends }),
+  };
 }
 
 /** Biblioteca e glossario mudam por edicao, nao por minuto. */

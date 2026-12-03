@@ -6,6 +6,7 @@ import {
   describeVariation,
   formatAxisDate,
   formatCurrency,
+  formatPerShare,
   formatMonthAbbr,
   formatPercent,
   formatPoints,
@@ -13,6 +14,8 @@ import {
   formatRelativeDateTime,
   formatShare,
   parseAmount,
+  multiplyToCents,
+  centsToDecimal,
   formatSignedCurrency,
   formatSignedPercent,
   trendOf,
@@ -240,6 +243,8 @@ describe("parseAmount", () => {
     // "1.5" não tem forma de milhar: o ponto só pode ser decimal.
     assert.equal(parseAmount("1.5"), "1.5");
     assert.equal(parseAmount("0.02"), "0.02");
+    assert.equal(parseAmount("0.002"), "0.002");
+    assert.equal(parseAmount("0.500"), "0.500");
     assert.equal(parseAmount("0,00000001"), "0.00000001");
   });
 
@@ -254,5 +259,26 @@ describe("parseAmount", () => {
     assert.equal(parseAmount("R$ 32,15"), null);
     assert.equal(parseAmount("-5"), null);
     assert.equal(parseAmount("1,2,3"), null);
+  });
+});
+
+describe("multiplyToCents", () => {
+  it("multiplica sem float e arredonda o meio centavo para longe do zero", () => {
+    assert.equal(multiplyToCents("3", "33.333333"), 10000n);
+    assert.equal(multiplyToCents("0.1", "0.2"), 2n);
+    assert.equal(multiplyToCents("0.00012345", "500000"), 6173n);
+    assert.equal(multiplyToCents("1", "0.005"), 1n);
+    assert.equal(centsToDecimal(10000n), "100.00");
+    assert.equal(centsToDecimal(-5n), "-0.05");
+  });
+});
+
+describe("formatPerShare", () => {
+  it("abaixo de R$ 1 mostra o valor declarado, até oito casas", () => {
+    assert.equal(formatPerShare("0.0242425"), "R$ 0,0242425");
+    assert.equal(formatPerShare("0.10"), "R$ 0,10");
+  });
+  it("de R$ 1 em diante, centavos", () => {
+    assert.equal(formatPerShare("1.05610816"), "R$ 1,06");
   });
 });

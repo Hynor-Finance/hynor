@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical } from "lucide-react";
+import { EyeOff, GripVertical } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
@@ -13,6 +13,10 @@ type SortableSlotProps = {
   /** Geometria da posicao no bento — nunca do widget. */
   className?: string;
   children: React.ReactNode;
+  /** Tira o widget do painel. */
+  onHide?: () => void;
+  /** Widget oculto: nao arrasta nem recebe drop. */
+  disabled?: boolean;
 };
 
 /**
@@ -34,7 +38,7 @@ type SortableSlotProps = {
  * controle dentro de controle. A alca resolve: e um `<button>` de verdade,
  * alcancavel por Tab, e o unico no que o `KeyboardSensor` observa.
  */
-export function SortableSlot({ id, title, className, children }: SortableSlotProps) {
+export function SortableSlot({ id, title, className, children, onHide, disabled }: SortableSlotProps) {
   const {
     attributes,
     listeners,
@@ -45,6 +49,7 @@ export function SortableSlot({ id, title, className, children }: SortableSlotPro
     isOver,
   } = useSortable({
     id,
+    disabled,
     /**
      * Sem FLIP nos vizinhos. As posicoes do bento tem tamanhos muito
      * diferentes entre si, e a animacao de deslocamento das estrategias
@@ -108,6 +113,26 @@ export function SortableSlot({ id, title, className, children }: SortableSlotPro
       >
         <GripVertical size={14} strokeWidth={2} aria-hidden />
       </button>
+
+      {onHide && (
+        <button
+          type="button"
+          aria-label={`Ocultar ${title}`}
+          title="Ocultar do painel"
+          // Sem isto o clique comecaria um arraste no card.
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={onHide}
+          className={cn(
+            "border-border bg-surface-dock text-text-muted absolute -top-2 left-6 z-10",
+            "press grid size-7 place-items-center rounded-full border opacity-0",
+            "group-hover/slot:opacity-100 focus:opacity-100 focus-visible:opacity-100",
+            "hover:text-text",
+            isDragging && "hidden",
+          )}
+        >
+          <EyeOff size={13} strokeWidth={2} aria-hidden />
+        </button>
+      )}
 
       {/*
         O alvo do drop precisa de indicacao propria: como nenhum vizinho se

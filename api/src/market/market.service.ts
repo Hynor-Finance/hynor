@@ -1,0 +1,635 @@
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
+import { and, desc, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
+
+import { CONFIG, type Config } from "../config.ts";
+import { DB, type Database } from "../db/database.ts";
+import { assets, dividendSources, entries, marketDividends, marketQuotes, marketSeries, marketSplits } from "../db/schema.ts";
+import type { AssetClass } from "../portfolio/asset-classes.ts";
+import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
+import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
+import { MarketClient } from "./client.ts";
+import {
+  dividendSource,
+  KNOWN_COINGECKO_IDS,
+  MARKET,
+  quoteCandidate,
+  rankSuggestions,
+  SERIES,
+  SourceError,
+  type IntradayPoint,
+  type Point,
+  type DividendEvent,
+  type Split,
+  type TickerSuggestion,
+} from "./sources.ts";
+
+/** How often to sync: during the B3 session, and outside it. */
+const SESSION_INTERVAL_MS = 5 * 60_000;
+const IDLE_INTERVAL_MS = 30 * 60_000;
+/** Intraday charts are fetched on demand and kept this long. */
+const INTRADAY_TTL_MS = 2 * 60_000;
+/** Days re-fetched before the last stored one: sources revise recent closes. */
+const OVERLAP_DAYS = 7;
+/** The B3 publishes distributions a few times a day at most. */
+const DIVIDENDS_EVERY_MS = 12 * 60 * 60_000;
+
+type Provider = "yahoo" | "coingecko" | "bcb";
+type SeriesRow = typeof marketSeries.$inferSelect;
+export type Intraday = { currency: string; points: IntradayPoint[] };
+
+/** The price of an asset on a date, for the entry form. */
+export type PriceOn =
+  | {
+      available: true;
+      /** Reais per unit, up to 6 decimals, at least 2. */
+      price: string;
+      /** The close used: the last trading day on or before the date asked. */
+      date: string;
+      source: "yahoo" | "coingecko";
+      /** Present when the asset trades in dollars: the original price and the PTAX used. */
+      usd?: { price: string; rate: string };
+    }
+  | { available: false; reason: "no-source" | "not-found" | "too-old" | "off" | "error" };
+
+/** Small TTL cache: the form asks the same thing while the person types. */
+class Ttl<T> {
+  private readonly items = new Map<string, { expires: number; value: Promise<T> }>();
+  private readonly ttl: number;
+  constructor(ttl: number) {
+    this.ttl = ttl;
+  }
+  get(key: string, load: () => Promise<T>): Promise<T> {
+    const hit = this.items.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value;
+    if (this.items.size > 500) this.items.clear();
+    const value = load();
+    this.items.set(key, { expires: Date.now() + this.ttl, value });
+    // A failure is not worth remembering.
+    value.catch(() => this.items.delete(key));
+    return value;
+  }
+}
+
+const BENCHMARKS: { key: string; provider: Provider; remoteId: string }[] = [
+  { key: SERIES.ibovespa, provider: "yahoo", remoteId: "^BVSP" },
+  { key: SERIES.cdi, provider: "bcb", remoteId: "12" },
+  { key: SERIES.usdbrl, provider: "bcb", remoteId: "1" },
+];
+
+/**
+ * Market data: keeps the shared price tables current and answers price
+ * questions for the portfolio.
+ *
+ * **Scheduler:** in-process timers, not a queue. An install serves one
+ * person or a household from a single API process; BullMQ would add a Redis
+ * container and pg-boss a dependency, both to coordinate workers that do not
+ * exist. Overlapping runs are coalesced in memory (`sync` while one is
+ * running schedules exactly one more).
+ */
+@Injectable()
+export class MarketService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger("Mercado");
+  private readonly client = new MarketClient();
+  private timer: NodeJS.Timeout | undefined;
+  private soon: NodeJS.Timeout | undefined;
+  private running: Promise<void> | null = null;
+  private rerun = false;
+  private readonly intradayCache = new Map<string, { expires: number; data: Promise<Intraday | null> }>();
+  private readonly searchCache = new Ttl<TickerSuggestion[]>(10 * 60_000);
+  private readonly priceCache = new Ttl<PriceOn>(10 * 60_000);
+  /** Ticker → CoinGecko id. Ids do not change; the lookup costs a rate-limited call. */
+  private readonly coinIds = new Map<string, string | null>(Object.entries(KNOWN_COINGECKO_IDS));
+
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Inject(CONFIG) private readonly config: Config,
+  ) {}
+
+  get enabled(): boolean {
+    return this.config.MARKET_DATA === "on";
+  }
+
+  onApplicationBootstrap(): void {
+    if (!this.enabled) {
+      this.logger.log("Cotações desligadas (MARKET_DATA=off).");
+      return;
+    }
+    this.schedule(5_000);
+  }
+
+  onApplicationShutdown(): void {
+    clearTimeout(this.timer);
+    clearTimeout(this.soon);
+  }
+
+  /** `AAAA-MM-DD` in São Paulo — the B3's calendar, whatever the install's zone. */
+  private saoPauloNow(): { date: string; weekday: number; minutes: number } {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+        .formatToParts(new Date())
+        .map((part) => [part.type, part.value]),
+    );
+    return {
+      date: `${parts.year}-${parts.month}-${parts.day}`,
+      weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday!),
+      minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    };
+  }
+
+  private today(): string {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: this.config.APP_TIMEZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  }
+
+  private nextDelay(): number {
+    const now = this.saoPauloNow();
+    const inSession = now.weekday >= 1 && now.weekday <= 5 && now.minutes >= 9 * 60 + 45 && now.minutes <= 18 * 60 + 45;
+    return inSession ? SESSION_INTERVAL_MS : IDLE_INTERVAL_MS;
+  }
+
+  private schedule(delay: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      void this.sync().finally(() => this.schedule(this.nextDelay()));
+    }, delay);
+    this.timer.unref?.();
+  }
+
+  /** A new asset or a manual refresh: sync shortly, coalescing bursts. */
+  refreshSoon(): void {
+    if (!this.enabled) return;
+    clearTimeout(this.soon);
+    this.soon = setTimeout(() => void this.sync(), 1_500);
+    this.soon.unref?.();
+  }
+
+  sync(): Promise<void> {
+    if (!this.enabled) return Promise.resolve();
+    if (this.running) {
+      this.rerun = true;
+      return this.running;
+    }
+    this.running = this.runSync()
+      .catch((error: unknown) => this.logger.warn(`Sincronização falhou: ${error instanceof Error ? error.message : error}`))
+      .finally(() => {
+        this.running = null;
+        if (this.rerun) {
+          this.rerun = false;
+          void this.sync();
+        }
+      });
+    return this.running;
+  }
+
+  private async runSync(): Promise<void> {
+    const started = Date.now();
+    await this.resolveAssets();
+    const plan = await this.plan();
+    let failures = 0;
+    for (const item of plan) if (!(await this.fetchSeries(item.series, item.from))) failures++;
+    if (plan.length > 0) {
+      this.logger.log(`${plan.length} séries atualizadas em ${Math.round((Date.now() - started) / 1000)}s${failures ? `, ${failures} com falha` : ""}.`);
+    }
+    await this.syncDividends();
+  }
+
+  // ------------------------------------------------------------ resolution
+
+  private async ensureSeries(key: string, provider: Provider, remoteId: string): Promise<void> {
+    await this.db.insert(marketSeries).values({ key, provider, remoteId }).onConflictDoNothing();
+  }
+
+  /** Links each asset not yet checked to its series — or to none. */
+  private async resolveAssets(): Promise<void> {
+    const pending = await this.db
+      .selectDistinct({ symbol: assets.symbol, assetClass: assets.assetClass })
+      .from(assets)
+      .where(isNull(assets.quoteCheckedAt));
+
+    for (const asset of pending) {
+      const candidate = quoteCandidate(asset.symbol, asset.assetClass);
+      let key: string | null = null;
+      if (candidate?.provider === "yahoo") {
+        await this.ensureSeries(candidate.key, "yahoo", candidate.remoteId);
+        key = candidate.key;
+      } else if (candidate?.provider === "coingecko") {
+        try {
+          const id = KNOWN_COINGECKO_IDS[candidate.symbol] ?? (await this.client.coingeckoId(candidate.symbol));
+          if (id) {
+            key = `coingecko:${id}`;
+            await this.ensureSeries(key, "coingecko", id);
+          }
+        } catch (error) {
+          // Transient: leave it unchecked, the next sync tries again.
+          this.logger.warn(`CoinGecko não respondeu para ${asset.symbol}: ${(error as Error).message}`);
+          continue;
+        }
+      }
+      await this.db
+        .update(assets)
+        .set({ quoteSeries: key, quoteCheckedAt: new Date() })
+        .where(and(eq(assets.symbol, asset.symbol), eq(assets.assetClass, asset.assetClass), isNull(assets.quoteCheckedAt)));
+    }
+  }
+
+  /** Which series to fetch, from when. */
+  private async plan(): Promise<{ series: SeriesRow; from: string }[]> {
+    const firstByKey = await this.db
+      .select({ key: assets.quoteSeries, first: min(entries.date) })
+      .from(assets)
+      .innerJoin(entries, eq(entries.assetId, assets.id))
+      .where(sql`${assets.quoteSeries} is not null`)
+      .groupBy(assets.quoteSeries);
+    const [overall] = await this.db.select({ first: min(entries.date) }).from(entries);
+    if (!overall?.first) return [];
+
+    for (const benchmark of BENCHMARKS) await this.ensureSeries(benchmark.key, benchmark.provider, benchmark.remoteId);
+    const firsts = new Map<string, string>(firstByKey.map((row) => [row.key!, row.first!]));
+    for (const benchmark of BENCHMARKS) firsts.set(benchmark.key, overall.first);
+
+    const rows = await this.db.select().from(marketSeries).where(inArray(marketSeries.key, [...firsts.keys()]));
+    const today = this.today();
+    const dayAgo = Date.now() - 86_400_000;
+
+    return rows.flatMap((series) => {
+      // A symbol the source does not know is asked again once a day, not every five minutes.
+      if (series.status === "unavailable" && (series.fetchedAt?.getTime() ?? 0) > dayAgo) return [];
+      let first = addDays(firsts.get(series.key)!, -10);
+      if (series.provider === "coingecko" && first < addDays(today, -364)) first = addDays(today, -364);
+      const covered = series.coveredFrom !== null && series.coveredFrom <= first && series.lastDate !== null;
+      return [{ series, from: covered ? addDays(series.lastDate!, -OVERLAP_DAYS) : first }];
+    });
+  }
+
+  // -------------------------------------------------------------- fetching
+
+  private async fetchSeries(series: SeriesRow, from: string): Promise<boolean> {
+    const today = this.today();
+    try {
+      let points: Point[];
+      let splits: Split[] = [];
+      let yahooDividends: DividendEvent[] | null = null;
+      let currency = series.currency;
+
+      if (series.provider === "yahoo") {
+        const result = await this.client.yahooDaily(series.remoteId, from);
+        points = result.points;
+        splits = result.splits;
+        currency = result.currency;
+        yahooDividends = result.dividends;
+      } else if (series.provider === "coingecko") {
+        const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
+        points = (await this.client.coingeckoChart(series.remoteId, days)).daily;
+        currency = "BRL";
+      } else {
+        points = await this.client.bcbSeries(Number(series.remoteId), from, today);
+      }
+
+      points = points.filter((point) => point.date <= today);
+      // US listings: their distributions come with the closes (the B3 ones come from the B3).
+      // Only once `syncDividends` has backfilled the whole history: before that,
+      // this short window would mark the source as done.
+      if (series.provider === "yahoo" && !series.remoteId.endsWith(".SA") && series.remoteId !== "^BVSP" && yahooDividends) {
+        const [backfilled] = await this.db.select().from(dividendSources).where(eq(dividendSources.key, series.key));
+        if (backfilled?.status === "ok") await this.replaceDividends(series.key, yahooDividends, currency, from);
+      }
+      await this.db.transaction(async (tx) => {
+        for (let i = 0; i < points.length; i += 1000) {
+          await tx
+            .insert(marketQuotes)
+            .values(points.slice(i, i + 1000).map((point) => ({ seriesKey: series.key, date: point.date, value: point.value })))
+            .onConflictDoUpdate({ target: [marketQuotes.seriesKey, marketQuotes.date], set: { value: sql`excluded.value` } });
+        }
+        if (splits.length) {
+          await tx
+            .insert(marketSplits)
+            .values(splits.map((split) => ({ seriesKey: series.key, date: split.date, splitFrom: split.from, splitTo: split.to })))
+            .onConflictDoNothing();
+        }
+        const lastDate = points.at(-1)?.date ?? series.lastDate;
+        await tx
+          .update(marketSeries)
+          .set({
+            status: "ok",
+            error: null,
+            currency,
+            fetchedAt: new Date(),
+            lastDate: lastDate && series.lastDate && series.lastDate > lastDate ? series.lastDate : lastDate,
+            coveredFrom: series.coveredFrom && series.coveredFrom < from ? series.coveredFrom : from,
+          })
+          .where(eq(marketSeries.key, series.key));
+      });
+      return true;
+    } catch (error) {
+      const notFound = error instanceof SourceError && error.notFound;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!notFound) this.logger.warn(`${series.key}: ${message}`);
+      await this.db
+        .update(marketSeries)
+        .set({ status: notFound ? "unavailable" : "error", error: message.slice(0, 300), fetchedAt: new Date() })
+        .where(eq(marketSeries.key, series.key));
+      return false;
+    }
+  }
+
+  // -------------------------------------------------------------- proventos
+
+  /**
+   * Replaces a source's events from `from` on (the oldest date the source
+   * answered for) with what it answered — revised values replace old ones,
+   * withdrawn announcements disappear.
+   */
+  private async replaceDividends(key: string, events: DividendEvent[], currency: string, from?: string): Promise<void> {
+    const start = from ?? events.reduce((oldest, event) => (event.exDate < oldest ? event.exDate : oldest), "9999-12-31");
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(dividendSources)
+        .values({ key, status: "ok", fetchedAt: new Date() })
+        .onConflictDoUpdate({ target: dividendSources.key, set: { status: "ok", error: null, fetchedAt: new Date() } });
+      if (events.length === 0 && !from) return;
+      await tx.delete(marketDividends).where(and(eq(marketDividends.sourceKey, key), gte(marketDividends.exDate, start)));
+      if (events.length) {
+        await tx.insert(marketDividends).values(
+          events.map((event) => ({
+            sourceKey: key,
+            isin: event.isin,
+            exDate: event.exDate,
+            payDate: event.payDate,
+            value: event.value,
+            kind: event.kind,
+            currency,
+            relatedTo: event.relatedTo,
+          })),
+        );
+      }
+    });
+  }
+
+  /** Distributions of every asset someone holds or held: B3 every 12 h, US backfilled once. */
+  private async syncDividends(): Promise<void> {
+    const held = await this.db
+      .selectDistinct({ symbol: assets.symbol, assetClass: assets.assetClass })
+      .from(assets)
+      .innerJoin(entries, eq(entries.assetId, assets.id));
+    const sources = new Map<string, NonNullable<ReturnType<typeof dividendSource>>>();
+    for (const asset of held) {
+      const source = dividendSource(asset.symbol, asset.assetClass);
+      if (source) sources.set(source.key, source);
+    }
+    if (sources.size === 0) return;
+
+    const known = new Map(
+      (await this.db.select().from(dividendSources).where(inArray(dividendSources.key, [...sources.keys()]))).map((row) => [row.key, row]),
+    );
+    let fetched = 0;
+    for (const source of sources.values()) {
+      const state = known.get(source.key);
+      const age = Date.now() - (state?.fetchedAt?.getTime() ?? 0);
+      try {
+        if (source.provider === "yahoo") {
+          // Kept current by the price sync; only the first time needs the whole history.
+          if (state?.status === "ok" || (state && age < 30 * 60_000)) continue;
+          const [first] = await this.db
+            .select({ first: min(entries.date) })
+            .from(entries)
+            .innerJoin(assets, eq(assets.id, entries.assetId))
+            .where(eq(assets.quoteSeries, source.key));
+          if (!first?.first) continue;
+          const series = await this.client.yahooDaily(source.key.replace(/^yahoo:/, ""), addDays(first.first, -10));
+          await this.replaceDividends(source.key, series.dividends, series.currency, addDays(first.first, -10));
+        } else {
+          // A code the B3 does not know: weekly. A network failure: half an hour.
+          const wait =
+            state?.status === "unavailable" ? 7 * DIVIDENDS_EVERY_MS : state?.status === "error" ? 30 * 60_000 : DIVIDENDS_EVERY_MS;
+          if (state && age < wait) continue;
+          await this.replaceDividends(source.key, await this.client.b3Dividends(source.provider === "b3-fund" ? "fund" : "company", source.code), "BRL");
+        }
+        fetched++;
+      } catch (error) {
+        const notFound = error instanceof SourceError && error.notFound;
+        const message = error instanceof Error ? error.message : String(error);
+        if (!notFound) this.logger.warn(`Proventos ${source.key}: ${message}`);
+        await this.db
+          .insert(dividendSources)
+          .values({ key: source.key, status: notFound ? "unavailable" : "error", error: message.slice(0, 300), fetchedAt: new Date() })
+          .onConflictDoUpdate({
+            target: dividendSources.key,
+            set: { status: notFound ? "unavailable" : "error", error: message.slice(0, 300), fetchedAt: new Date() },
+          });
+      }
+    }
+    if (fetched) this.logger.log(`Proventos de ${fetched} emissores atualizados.`);
+  }
+
+  /** Stored distributions of these sources. */
+  async dividends(keys: string[]) {
+    if (keys.length === 0) return [];
+    return this.db.select().from(marketDividends).where(inArray(marketDividends.sourceKey, keys));
+  }
+
+  /** PTAX from `from` on, for dividends paid in dollars. */
+  usdBrl(from: string): Promise<SeriesPoints> {
+    return this.points(SERIES.usdbrl, addDays(from, -10));
+  }
+
+  // ------------------------------------------------------------ for reads
+
+  private async points(key: string, from: string): Promise<SeriesPoints> {
+    const rows = await this.db
+      .select({ date: marketQuotes.date, value: marketQuotes.value })
+      .from(marketQuotes)
+      .where(and(eq(marketQuotes.seriesKey, key), gte(marketQuotes.date, from)));
+    return toSeries(rows);
+  }
+
+  /**
+   * Prices for one user's assets from `from` on. Only series that have
+   * closes count; the rest stay on the last price entered.
+   */
+  async priceBook(links: { assetId: string; seriesKey: string | null }[], from: string): Promise<PriceBook> {
+    const keys = [...new Set(links.map((link) => link.seriesKey).filter((key): key is string => key !== null))];
+    if (keys.length === 0) return new PriceBook(new Map(), null);
+
+    const start = addDays(from, -10);
+    const [seriesRows, quoteRows] = await Promise.all([
+      this.db.select().from(marketSeries).where(inArray(marketSeries.key, keys)),
+      this.db
+        .select({ key: marketQuotes.seriesKey, date: marketQuotes.date, value: marketQuotes.value })
+        .from(marketQuotes)
+        .where(and(inArray(marketQuotes.seriesKey, keys), gte(marketQuotes.date, start))),
+    ]);
+    const currency = new Map(seriesRows.map((row) => [row.key, row.currency]));
+    const grouped = new Map<string, { date: string; value: string }[]>();
+    for (const row of quoteRows) grouped.set(row.key, [...(grouped.get(row.key) ?? []), row]);
+
+    const byAsset = new Map<string, { points: SeriesPoints; currency: string }>();
+    for (const link of links) {
+      if (!link.seriesKey || !grouped.has(link.seriesKey)) continue;
+      byAsset.set(link.assetId, { points: toSeries(grouped.get(link.seriesKey)!), currency: currency.get(link.seriesKey) ?? "BRL" });
+    }
+    const needsFx = [...byAsset.values()].some((entry) => entry.currency === "USD");
+    return new PriceBook(byAsset, needsFx ? await this.points(SERIES.usdbrl, start) : null);
+  }
+
+  async benchmarks(from: string): Promise<{ cdi: SeriesPoints; ibovespa: SeriesPoints }> {
+    const start = addDays(from, -10);
+    const [cdi, ibovespa] = await Promise.all([this.points(SERIES.cdi, start), this.points(SERIES.ibovespa, start)]);
+    return { cdi, ibovespa };
+  }
+
+  async splits(keys: string[]): Promise<Map<string, Split[]>> {
+    if (keys.length === 0) return new Map();
+    const rows = await this.db.select().from(marketSplits).where(inArray(marketSplits.seriesKey, keys));
+    const out = new Map<string, Split[]>();
+    for (const row of rows) out.set(row.seriesKey, [...(out.get(row.seriesKey) ?? []), { date: row.date, from: row.splitFrom, to: row.splitTo }]);
+    return out;
+  }
+
+  /** State of the series behind one user's assets, for the status line. */
+  async seriesState(keys: string[]): Promise<SeriesRow[]> {
+    const all = [...new Set([...keys, SERIES.cdi, SERIES.ibovespa])];
+    return this.db.select().from(marketSeries).where(inArray(marketSeries.key, all));
+  }
+
+  async lastFetch(): Promise<Date | null> {
+    const [row] = await this.db.select({ at: max(marketSeries.fetchedAt) }).from(marketSeries).where(eq(marketSeries.status, "ok"));
+    return row?.at ?? null;
+  }
+
+  // ------------------------------------------------------------- the form
+
+  /** Tickers matching what was typed. Empty with market data off. */
+  search(query: string): Promise<TickerSuggestion[]> {
+    const text = query.trim();
+    if (!this.enabled || text.length < 2) return Promise.resolve([]);
+    return this.searchCache
+      .get(text.toUpperCase(), async () => rankSuggestions(text, await this.client.yahooSearch(text)))
+      .catch((error: unknown) => {
+      this.logger.warn(`Busca de ticker falhou: ${(error as Error).message}`);
+      return [];
+    });
+  }
+
+  /** The close on `date` (or the last one before it), in reais. */
+  priceOn(symbol: string, assetClass: AssetClass, date: string): Promise<PriceOn> {
+    if (!this.enabled) return Promise.resolve({ available: false, reason: "off" });
+    return this.priceCache.get(`${symbol}|${assetClass}|${date}`, () => this.loadPriceOn(symbol, assetClass, date));
+  }
+
+  private async stored(key: string, date: string): Promise<Point | null> {
+    const [row] = await this.db
+      .select({ date: marketQuotes.date, value: marketQuotes.value })
+      .from(marketQuotes)
+      .where(and(eq(marketQuotes.seriesKey, key), lte(marketQuotes.date, date), gte(marketQuotes.date, addDays(date, -7))))
+      .orderBy(desc(marketQuotes.date))
+      .limit(1);
+    return row ?? null;
+  }
+
+  private async loadPriceOn(symbol: string, assetClass: AssetClass, date: string): Promise<PriceOn> {
+    const candidate = quoteCandidate(symbol, assetClass);
+    if (!candidate) return { available: false, reason: "no-source" };
+    const lastOnOrBefore = (points: Point[]) => points.filter((point) => point.date <= date).at(-1) ?? null;
+
+    try {
+      if (candidate.provider === "coingecko") {
+        const today = this.today();
+        if (date < addDays(today, -364)) return { available: false, reason: "too-old" };
+        if (!this.coinIds.has(symbol)) this.coinIds.set(symbol, await this.client.coingeckoId(symbol));
+        const id = this.coinIds.get(symbol);
+        if (!id) return { available: false, reason: "not-found" };
+        // Crypto trades every day: a stored close counts only if it is that day's.
+        const cached = await this.stored(`coingecko:${id}`, date);
+        const point =
+          (cached?.date === date ? cached : null) ??
+          lastOnOrBefore(
+            (await this.client.coingeckoChart(id, (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000 + 2)).daily,
+          );
+        if (!point) return { available: false, reason: "not-found" };
+        return { available: true, price: toPrice(parseFixed(point.value, MARKET)), date: point.date, source: "coingecko" };
+      }
+
+      const [series] = await this.db.select().from(marketSeries).where(eq(marketSeries.key, candidate.key));
+      // Stored closes only up to the last day synced: today, before the sync, is fetched live.
+      let point = series?.status === "ok" && series.lastDate && date <= series.lastDate ? await this.stored(candidate.key, date) : null;
+      let currency = series?.currency ?? "BRL";
+      if (!point) {
+        const fetched = await this.client.yahooDaily(candidate.remoteId, addDays(date, -10));
+        point = lastOnOrBefore(fetched.points);
+        currency = fetched.currency;
+      }
+      if (!point) return { available: false, reason: "not-found" };
+
+      const units = parseFixed(point.value, MARKET);
+      if (currency !== "USD") return { available: true, price: toPrice(units), date: point.date, source: "yahoo" };
+
+      const rate =
+        (await this.stored(SERIES.usdbrl, point.date)) ??
+        lastOnOrBefore(await this.client.bcbSeries(1, addDays(point.date, -10), point.date));
+      if (!rate) return { available: false, reason: "error" };
+      const rateUnits = parseFixed(rate.value, MARKET);
+      return {
+        available: true,
+        price: toPrice(divRound(units * rateUnits, 10n ** BigInt(MARKET))),
+        date: point.date,
+        source: "yahoo",
+        usd: { price: toPrice(units), rate: formatTrimmed(rateUnits, MARKET, 2) },
+      };
+    } catch (error) {
+      if (error instanceof SourceError && error.notFound) return { available: false, reason: "not-found" };
+      this.logger.warn(`Preço de ${symbol} em ${date}: ${(error as Error).message}`);
+      // Thrown, not returned: the cache drops failures, so the next ask tries again.
+      throw error;
+    }
+  }
+
+  // -------------------------------------------------------------- intraday
+
+  /** Intraday candles for a series, cached a couple of minutes. `null` if the source has none. */
+  intraday(key: string, range: "1d" | "7d"): Promise<Intraday | null> {
+    if (!this.enabled) return Promise.resolve(null);
+    const cacheKey = `${key}|${range}`;
+    const cached = this.intradayCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return cached.data;
+
+    const data = (async (): Promise<Intraday | null> => {
+      const [series] = await this.db.select().from(marketSeries).where(eq(marketSeries.key, key));
+      const provider = series?.provider ?? (key === "yahoo:BRL=X" ? "yahoo" : null);
+      const remoteId = series?.remoteId ?? key.replace(/^yahoo:/, "");
+      try {
+        if (provider === "yahoo") return await this.client.yahooIntraday(remoteId, range);
+        if (provider === "coingecko") {
+          return { currency: "BRL", points: (await this.client.coingeckoChart(remoteId, range === "1d" ? 1 : 7)).intraday };
+        }
+      } catch (error) {
+        this.logger.warn(`Intraday ${key}: ${(error as Error).message}`);
+      }
+      return null;
+    })();
+    this.intradayCache.set(cacheKey, { expires: Date.now() + INTRADAY_TTL_MS, data });
+    return data;
+  }
+}
+
+/**
+ * Scale-8 market units → a price for the form. From R$ 1 up, cents — what a
+ * broker note shows; below that, up to 6 decimals, or a cheap coin is 0,00.
+ */
+function toPrice(units: bigint): string {
+  const one = 10n ** BigInt(MARKET);
+  if (units >= one) return formatTrimmed(divRound(units, 10n ** BigInt(MARKET - 2)), 2, 2);
+  return formatTrimmed(divRound(units, 10n ** BigInt(MARKET - PRICE)), PRICE, 2);
+}

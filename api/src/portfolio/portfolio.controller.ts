@@ -1,0 +1,191 @@
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import { z } from "zod";
+
+import type { AuthContext } from "../auth/auth.service.ts";
+import { Auth } from "../auth/session.guard.ts";
+import { parseBody } from "../common/http.ts";
+import { ASSET_CLASSES } from "./asset-classes.ts";
+import { PERIODS, type Period } from "./performance.ts";
+import { PortfolioService } from "./portfolio.service.ts";
+
+/**
+ * Decimal strings, never numbers: `"0.1"` arrives as written and is stored as
+ * written. Digit limits mirror the columns — numeric(24,8), (18,6), (18,2).
+ */
+const decimal = (intDigits: number, scale: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^\\d{1,${intDigits}}(\\.\\d{1,${scale}})?$`), `${label} inválido(a): use até ${scale} casas decimais.`);
+
+const positive = (schema: z.ZodString, label: string) =>
+  schema.refine((value) => /[1-9]/.test(value), `${label} precisa ser maior que zero.`);
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+  }, "Data inválida.");
+
+const base = {
+  symbol: z.string().trim().min(1, "Informe o ativo.").max(30, "Código do ativo longo demais."),
+  assetClass: z.enum(ASSET_CLASSES, "Classe de ativo inválida."),
+  name: z.string().trim().max(120).optional(),
+  date: isoDate,
+};
+
+const trade = z.object({
+  ...base,
+  type: z.enum(["buy", "sell"]),
+  quantity: positive(decimal(16, 8, "Quantidade"), "A quantidade"),
+  price: positive(decimal(12, 6, "Preço"), "O preço"),
+  fees: decimal(16, 2, "Custo").default("0"),
+});
+
+const ratioPart = z.number().int().min(1).max(1_000_000);
+const split = z.object({
+  ...base,
+  type: z.literal("split"),
+  ratio: z
+    .object({ from: ratioPart, to: ratioPart })
+    .refine((ratio) => ratio.from !== ratio.to, "A proporção precisa mudar a quantidade (ex.: 1 para 2)."),
+});
+
+const NewEntryBody = z.discriminatedUnion("type", [trade, split], "Tipo de lançamento inválido.");
+
+const ImportBody = z.object({
+  csv: z.string().min(1, "O arquivo está vazio.").max(2_000_000, "Arquivo grande demais (máx. 2 MB)."),
+  filename: z.string().max(200).default("importação.csv"),
+  /** Class chosen in the preview for each new ticker. */
+  classes: z.record(z.string(), z.enum(ASSET_CLASSES)).default({}),
+});
+
+const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
+
+const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
+
+@Controller()
+export class PortfolioController {
+  constructor(private readonly portfolio: PortfolioService) {}
+
+  @Get("wallet")
+  wallet(@Auth() { user }: AuthContext) {
+    return this.portfolio.wallet(user.id);
+  }
+
+  @Get("portfolio")
+  summary(@Auth() { user }: AuthContext) {
+    return this.portfolio.portfolio(user.id);
+  }
+
+  @Get("wallet/catalog")
+  catalog(@Auth() { user }: AuthContext) {
+    return this.portfolio.catalog(user.id);
+  }
+
+  @Get("wallet/entries")
+  entries(@Auth() { user }: AuthContext) {
+    return this.portfolio.entries(user.id);
+  }
+
+  @Post("wallet/entries")
+  addEntry(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.addEntry(user.id, parseBody(NewEntryBody, body));
+  }
+
+  @Delete("wallet/entries/:id")
+  @HttpCode(200)
+  async deleteEntry(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string) {
+    await this.portfolio.deleteEntry(user.id, id);
+    return { status: "deleted" as const };
+  }
+
+  @Get("history")
+  history(@Auth() { user }: AuthContext) {
+    return this.portfolio.history(user.id);
+  }
+
+  @Get("activity/recent")
+  recent(@Auth() { user }: AuthContext, @Query("limit") limit?: string) {
+    const parsed = Number(limit ?? 4);
+    return this.portfolio.recentActivity(user.id, Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 50) : 4);
+  }
+
+  @Get("trading-activity")
+  tradingActivity(@Auth() { user }: AuthContext) {
+    return this.portfolio.tradingActivity(user.id);
+  }
+
+  @Get("performance")
+  performance(@Auth() { user }: AuthContext, @Query("range") range = "1m") {
+    if (!(RANGES as readonly string[]).includes(range)) throw new BadRequestException(`Período "${range}" não é reconhecido.`);
+    return this.portfolio.performance(user.id, range as (typeof RANGES)[number]);
+  }
+
+  @Get("benchmarks")
+  benchmarks(@Auth() { user }: AuthContext, @Query("period") period = "12m") {
+    if (!(PERIODS as readonly string[]).includes(period)) throw new BadRequestException(`Período "${period}" não é reconhecido.`);
+    return this.portfolio.benchmarks(user.id, period as Period);
+  }
+
+  @Get("dividends")
+  dividends(@Auth() { user }: AuthContext) {
+    return this.portfolio.dividends(user.id);
+  }
+
+  @Get("market/status")
+  marketStatus(@Auth() { user }: AuthContext) {
+    return this.portfolio.marketStatus(user.id);
+  }
+
+  /** Tickers for the entry form, as the person types. */
+  @Get("market/search")
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  search(@Query("q") query = "") {
+    return this.portfolio.searchTickers(query.slice(0, 40));
+  }
+
+  /** Close of an asset on a date, to prefill the price of an entry. */
+  @Get("market/price")
+  priceOn(@Query() query: unknown) {
+    const { symbol, assetClass, date } = parseBody(PriceQuery, query);
+    return this.portfolio.priceOn(symbol, assetClass, date);
+  }
+
+  /** Asks for a sync now. Throttled: every click is a round of calls to free services. */
+  @Post("market/refresh")
+  @HttpCode(202)
+  @Throttle({ default: { limit: 4, ttl: 60_000 } })
+  refreshMarket() {
+    this.portfolio.refreshMarket();
+    return { status: "scheduled" as const };
+  }
+
+  @Post("wallet/import/preview")
+  @HttpCode(200)
+  preview(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    const { csv, classes } = parseBody(ImportBody, body);
+    return this.portfolio.previewImport(user.id, csv, classes);
+  }
+
+  @Post("wallet/import")
+  commit(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    const { csv, filename, classes } = parseBody(ImportBody, body);
+    return this.portfolio.commitImport(user.id, csv, filename, classes);
+  }
+
+  @Get("wallet/imports")
+  imports(@Auth() { user }: AuthContext) {
+    return this.portfolio.listImports(user.id);
+  }
+
+  @Delete("wallet/imports/:id")
+  @HttpCode(200)
+  async undoImport(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string) {
+    await this.portfolio.undoImport(user.id, id);
+    return { status: "deleted" as const };
+  }
+}

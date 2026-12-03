@@ -1,0 +1,317 @@
+[
+ {
+  "query": "ITSA",
+  "quotes": [
+   {
+    "symbol": "ITSA4.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      PN      N1",
+    "longname": "Itaúsa S.A.",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "ITSA3.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      ON      N1",
+    "longname": "Itaúsa S.A.",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "ITSA4F.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      PN      N1",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "ITSA3F.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      ON      N1",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "ITSA4Q.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      PN      N1",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "ITSA3Q.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ITAUSA      ON      N1",
+    "typeDisp": "Equity"
+   }
+  ]
+ },
+ {
+  "query": "MXRF",
+  "quotes": [
+   {
+    "symbol": "MXRF11.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "FII MAXI RENCI",
+    "longname": "Maxi Renda Fundo De Investimento Imobiliaro - FII",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "MXRFX",
+    "quoteType": "MUTUALFUND",
+    "exchange": "NAS",
+    "longname": "Manulife Smart Global Dividend ETF Portfolio Fund Series F NL (879313A2)",
+    "typeDisp": "Fund"
+   },
+   {
+    "symbol": "MXRF11Q.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "FII MAXI RENCI",
+    "typeDisp": "Equity"
+   }
+  ]
+ },
+ {
+  "query": "BOVA11",
+  "quotes": [
+   {
+    "symbol": "BOVA11.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ISHARES BOVACI",
+    "longname": "ISHARES IBOVESPA CLASSE DE ÍNDICE - RESPONSABILIDADE LIMITADA",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "BOVA11Q.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "ISHARES BOVACI",
+    "typeDisp": "Equity"
+   }
+  ]
+ },
+ {
+  "query": "VOO",
+  "quotes": [
+   {
+    "symbol": "VOO",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "Vanguard S&P 500 ETF",
+    "longname": "Vanguard S&P 500 ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOOG",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "Vanguard S&P 500 Growth ETF",
+    "longname": "Vanguard S&P 500 Growth Index Fund ETF Shares",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOOV",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "Vanguard S&P 500 Value ETF",
+    "longname": "Vanguard S&P 500 Value Index Fund ETF Shares",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOO.MX",
+    "quoteType": "ETF",
+    "exchange": "MEX",
+    "shortname": "VANGUARD INDEX FUNDS S&P 500 ET",
+    "longname": "Vanguard S&P 500 ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOOY",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "XFUNDS Large Cap Income ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOOB",
+    "quoteType": "ETF",
+    "exchange": "NGM",
+    "shortname": "VistaShares Shield S&P 500 Enha",
+    "longname": "Vistashares Shieldtm S&P 500 Enhanced Protection ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "VOOG.MX",
+    "quoteType": "ETF",
+    "exchange": "MEX",
+    "shortname": "VANGUARD ADMIRAL FDS INC S&P 50",
+    "longname": "Vanguard S&P 500 Growth Index Fund ETF Shares",
+    "typeDisp": "ETF"
+   }
+  ]
+ },
+ {
+  "query": "BTC",
+  "quotes": [
+   {
+    "symbol": "BTC-USD",
+    "quoteType": "CRYPTOCURRENCY",
+    "exchange": "CCC",
+    "shortname": "Bitcoin USD",
+    "longname": "Bitcoin USD",
+    "typeDisp": "Cryptocurrency"
+   },
+   {
+    "symbol": "BTC=F",
+    "quoteType": "FUTURE",
+    "exchange": "CME",
+    "shortname": "Bitcoin Futures,Dec-2026",
+    "typeDisp": "Futures"
+   },
+   {
+    "symbol": "BTCV=F",
+    "quoteType": "FUTURE",
+    "exchange": "CME",
+    "shortname": "BTCV Future NOV 2026 Trading Se",
+    "typeDisp": "Futures"
+   },
+   {
+    "symbol": "GBTC",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "Grayscale Bitcoin Trust (BTC)",
+    "longname": "Grayscale Bitcoin Trust ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "BTCI",
+    "quoteType": "ETF",
+    "exchange": "BTS",
+    "shortname": "NEOS Bitcoin High Income ETF",
+    "typeDisp": "ETF"
+   },
+   {
+    "symbol": "BTC-EUR",
+    "quoteType": "CRYPTOCURRENCY",
+    "exchange": "CCC",
+    "shortname": "Bitcoin EUR",
+    "longname": "Bitcoin EUR",
+    "typeDisp": "Cryptocurrency"
+   },
+   {
+    "symbol": "BTC",
+    "quoteType": "ETF",
+    "exchange": "PCX",
+    "shortname": "Grayscale Bitcoin Mini Trust (B",
+    "longname": "Grayscale Bitcoin Mini Trust ETF",
+    "typeDisp": "ETF"
+   }
+  ]
+ },
+ {
+  "query": "petrobras",
+  "quotes": [
+   {
+    "symbol": "PBR",
+    "quoteType": "EQUITY",
+    "exchange": "NYSE",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petróleo Brasileiro S.A. - Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PBR-A",
+    "quoteType": "EQUITY",
+    "exchange": "NYSE",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petróleo Brasileiro S.A. - Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PETR4.SA",
+    "quoteType": "EQUITY",
+    "exchange": "BVMF",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petróleo Brasileiro S.A. - Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PETR3.SA",
+    "quoteType": "EQUITY",
+    "exchange": "BVMF",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petróleo Brasileiro S.A. - Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PJXB.MU",
+    "quoteType": "EQUITY",
+    "exchange": "MUN",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petroleo Brasileiro SA Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PJXB.F",
+    "quoteType": "EQUITY",
+    "exchange": "FRA",
+    "shortname": "Petroleo Brasileiro SA Petrobras",
+    "longname": "Petróleo Brasileiro S.A. - Petrobras",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "PBRON-USD",
+    "quoteType": "CRYPTOCURRENCY",
+    "exchange": "CCC",
+    "shortname": "Petrobras Tokenized Stock (Ondo) USD",
+    "longname": "Petrobras Tokenized Stock (Ondo) USD",
+    "typeDisp": "Cryptocurrency"
+   }
+  ]
+ },
+ {
+  "query": "TAEE11",
+  "quotes": [
+   {
+    "symbol": "TAEE11.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "TAESA       UNT ED  N2",
+    "longname": "Transmissora Aliança de Energia Elétrica S.A.",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "TAEE11F.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "TAESA       UNT ED  N2",
+    "typeDisp": "Equity"
+   },
+   {
+    "symbol": "TAEE11Q.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "TAESA       UNT     N2",
+    "typeDisp": "Equity"
+   }
+  ]
+ },
+ {
+  "query": "AAPL34",
+  "quotes": [
+   {
+    "symbol": "AAPL34.SA",
+    "quoteType": "EQUITY",
+    "exchange": "SAO",
+    "shortname": "APPLE       DRN",
+    "longname": "Apple Inc.",
+    "typeDisp": "Equity"
+   }
+  ]
+ }
+]

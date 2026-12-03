@@ -18,7 +18,7 @@ largura de referência — a logo alinha exatamente com a borda do primeiro card
 disso ela caminha para o canto junto com a janela.
 
 **Esquerda.** O lockup da marca — monograma "M" com gráfico de barras ascendentes no
-vão inferior, ao lado de "Madsen Capital" quebrado em duas linhas — renderizado por
+vão inferior, ao lado de "Hynor" em uma linha (lockup) — renderizado por
 `<Logo className="h-11 w-auto" />` (SVG inline, nunca imagem raster). Altura 44px,
 alinhada aos botões circulares da direita. Ver `07-marca.md`.
 

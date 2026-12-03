@@ -178,7 +178,7 @@ export function RecommendedPortfolios({ className }: { className?: string }) {
                 );
                 setApplied(chosen.profile);
               }}
-              className="text-13 border-border bg-surface-sunken hover:border-focus mt-6 flex h-11 items-center justify-center gap-2 rounded-full border font-medium transition-colors"
+              className="text-13 border-border bg-surface-sunken hover:border-focus mt-6 flex h-11 items-center justify-center gap-2 rounded-full border font-medium press"
             >
               {applied === chosen.profile ? (
                 <>

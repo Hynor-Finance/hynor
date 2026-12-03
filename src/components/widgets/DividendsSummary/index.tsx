@@ -93,7 +93,7 @@ export function DividendsSummary({ className }: { className?: string }) {
                   <>
                     <span data-sensitive>{formatCurrency(proximo.total)}</span>
                     <span className="text-12 text-text-muted block">
-                      {proximo.symbol} · {shortDate(proximo.payDate)}
+                      {proximo.symbol} · {proximo.payDate ? shortDate(proximo.payDate) : "data a definir"}
                     </span>
                   </>
                 ) : (
@@ -102,6 +102,12 @@ export function DividendsSummary({ className }: { className?: string }) {
               </dd>
             </div>
           </dl>
+
+          <p className="text-12 text-text-muted mt-4">
+            {query.data.available
+              ? "Valores líquidos do IR retido (15% no JCP). Fonte: B3; ações dos EUA pelo Yahoo, sem data de pagamento."
+              : "Cotações desligadas nesta instalação (MARKET_DATA=off): sem fonte de proventos."}
+          </p>
         </>
       )}
     </Card>

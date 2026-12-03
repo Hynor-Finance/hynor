@@ -37,12 +37,12 @@ import { useLayoutStore, useWidgetOrder } from "@/stores/layout-store";
  * medicao direta do mockup (colunas de 411 / 537 / 393 px num comp de 1448),
  * nao das "doze colunas 4/5/3" do texto original — ver `docs/02-layout.md`.
  *
- * As colunas esquerda e central compartilham as mesmas tres linhas, entao seus
- * cards alinham horizontalmente. A coluna da direita e independente: divide a
- * altura total entre portfolio e atividades numa razao propria, exatamente
- * como no mockup.
+ * Tres colunas flex, cada uma repartindo a altura entre os seus cards. Com
+ * os oito visiveis, esquerda e central alinham em tres linhas e a direita
+ * divide a altura entre portfolio e atividades — exatamente como no mockup.
+ * Ocultar um widget faz os outros ocuparem o espaco (ver `POSITIONS`).
  *
- * **Slots e widgets sao listas separadas.** `SLOTS` e a geometria fixa das
+ * **Posicoes e widgets sao listas separadas.** `POSITIONS` e a geometria das
  * oito posicoes; a ordem persistida diz qual widget ocupa cada uma. Arrastar
  * reordena a segunda lista, nunca a primeira.
  */
@@ -61,7 +61,7 @@ type WidgetEntry = {
  * usuario sem nada persistido recebe — e o array de fallback do
  * `resolveOrder`.
  */
-const CATALOG: WidgetEntry[] = [
+export const CATALOG: WidgetEntry[] = [
   { id: "portfolio", title: "Meu portfólio", render: PortfolioCard },
   { id: "recent-activity", title: "Últimas atividades", render: RecentActivity },
   { id: "sentiment", title: "Sentimento do mercado", render: MarketSentiment },
@@ -78,58 +78,47 @@ const CATALOG: WidgetEntry[] = [
 
 const CATALOG_IDS = CATALOG.map((widget) => widget.id);
 
-type Slot = {
-  /**
-   * `right` = dentro da coluna flex independente; `main` = posicionado por
-   * `col-start` / `row-start` no grid de dez colunas.
-   */
-  region: "right" | "main";
-  className: string;
-};
+type Column = "left" | "center" | "right";
 
 /**
- * As oito posicoes, **na ordem do DOM**.
+ * As oito posicoes, cada uma com sua coluna e seu peso de altura.
  *
- * A coluna da direita vem primeiro porque abaixo de `lg` o wrapper vira
- * `display: contents` e a ordem do DOM passa a ser a ordem visual: no celular
- * o patrimonio total abre a tela, como deve.
+ * **Nao ha mais vaga fixa.** Cada coluna e uma pilha flex: os cards repartem a
+ * altura dela na proporcao do peso. Ocultar um widget leva o peso dele a zero
+ * com transicao, e os vizinhos da mesma coluna crescem para ocupar o espaco.
+ * Coluna que fica vazia encolhe ate sumir, e as outras duas alargam.
  *
- * A razao alvo da coluna direita e 526:299, medida no mockup, e agora os
- * valores de `grow` sao essa razao literal. Ate a Etapa 8 eram 191:100: o
- * item flex era o proprio card, e com `box-sizing: border-box` um
- * `flex-basis: 0` ainda reserva padding + borda (50px por card), sobrando so
- * o resto para o grow repartir. O slot nao tem padding nenhum, entao a
- * distorcao desapareceu junto — quem trocar 526:299 de volta por 191:100
- * ganha 545:286.
+ * Os pesos sao as alturas medidas no mockup: 328 / 268 / 219 nas colunas
+ * esquerda e central (iguais, para os cards alinharem em linha) e 526 : 299 na
+ * direita. Com todos visiveis, o painel e o mesmo de antes.
  */
-const SLOTS: Slot[] = [
-  { region: "right", className: "min-h-[280px] lg:min-h-0 lg:basis-0 lg:[flex-grow:526]" },
-  { region: "right", className: "min-h-[220px] lg:min-h-0 lg:basis-0 lg:[flex-grow:299]" },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-1 lg:col-span-3 lg:row-start-1 lg:min-h-[328px]",
-  },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-4 lg:col-span-4 lg:row-start-1 lg:min-h-[328px]",
-  },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-1 lg:col-span-3 lg:row-start-2 lg:min-h-[268px]",
-  },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-4 lg:col-span-4 lg:row-start-2 lg:min-h-[268px]",
-  },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-1 lg:col-span-3 lg:row-start-3 lg:min-h-[219px]",
-  },
-  {
-    region: "main",
-    className: "min-h-[200px] lg:col-start-4 lg:col-span-4 lg:row-start-3 lg:min-h-[219px]",
-  },
+const POSITIONS: { column: Column; weight: number; mobile: string }[] = [
+  { column: "right", weight: 526, mobile: "min-h-[280px]" },
+  { column: "right", weight: 299, mobile: "min-h-[220px]" },
+  { column: "left", weight: 328, mobile: "min-h-[200px]" },
+  { column: "center", weight: 328, mobile: "min-h-[200px]" },
+  { column: "left", weight: 268, mobile: "min-h-[200px]" },
+  { column: "center", weight: 268, mobile: "min-h-[200px]" },
+  { column: "left", weight: 219, mobile: "min-h-[200px]" },
+  { column: "center", weight: 219, mobile: "min-h-[200px]" },
 ];
+
+/** Largura de cada coluna em frações das dez do grid: 3 / 4 / 3. */
+const COLUMN_SPAN: Record<Column, number> = { left: 3, center: 4, right: 3 };
+
+/**
+ * Ordem no DOM. A direita vem primeiro porque abaixo de `lg` as colunas viram
+ * `display: contents`, a ordem do DOM passa a ser a visual, e no celular o
+ * patrimonio deve abrir a tela.
+ */
+const DOM_COLUMNS: Column[] = ["right", "left", "center"];
+
+/** Posicao no grid de `lg`, independente da ordem do DOM. */
+const COLUMN_PLACE: Record<Column, string> = {
+  left: "lg:col-start-1",
+  center: "lg:col-start-2",
+  right: "lg:col-start-3",
+};
 
 function PlaceholderCard({
   title,
@@ -157,6 +146,8 @@ const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
 export function BentoGrid() {
   const order = useWidgetOrder(CATALOG_IDS);
   const setOrder = useLayoutStore((state) => state.setOrder);
+  const hidden = useLayoutStore((state) => state.hidden);
+  const setHidden = useLayoutStore((state) => state.setHidden);
 
   const sensors = useSensors(
     /**
@@ -202,24 +193,26 @@ export function BentoGrid() {
     setOrder(arrayMove(order, from, to));
   }
 
-  function renderSlot(index: number) {
-    const slot = SLOTS[index];
-    const widget = CATALOG.find((entry) => entry.id === order[index]);
-    if (!slot || !widget) return null;
+  const hiddenSet = new Set(hidden);
+  const placed = order.flatMap((id, index) => {
+    const widget = CATALOG.find((entry) => entry.id === id);
+    const position = POSITIONS[index];
+    return widget && position ? [{ widget, position, hidden: hiddenSet.has(id) }] : [];
+  });
 
-    return (
-      <SortableSlot key={widget.id} id={widget.id} title={widget.title} className={slot.className}>
-        {widget.render ? (
-          <widget.render className="h-full w-full" />
-        ) : (
-          <PlaceholderCard title={widget.title} note={widget.note} className="h-full w-full" />
-        )}
-      </SortableSlot>
-    );
-  }
+  const visibleIn = (column: Column) =>
+    placed.some((item) => item.position.column === column && !item.hidden);
 
-  const rightSlots = SLOTS.flatMap((slot, index) => (slot.region === "right" ? [index] : []));
-  const mainSlots = SLOTS.flatMap((slot, index) => (slot.region === "main" ? [index] : []));
+  /**
+   * Frações das colunas. Coluna sem nenhum card visivel vai a `0fr`: o
+   * `grid-template-columns` interpola entre listas do mesmo tamanho, entao
+   * ela encolhe com transicao em vez de sumir de uma vez.
+   */
+  const template = (["left", "center", "right"] as const)
+    .map((column) => `${visibleIn(column) ? COLUMN_SPAN[column] : 0}fr`)
+    .join(" ");
+
+  const allHidden = placed.every((item) => item.hidden);
 
   return (
     <DndContext
@@ -247,18 +240,80 @@ export function BentoGrid() {
          */
         strategy={() => null}
       >
-        <div className="grid grid-cols-1 gap-gutter sm:grid-cols-2 lg:grid-cols-10">
-          {/*
-            `contents` abaixo de lg dissolve este wrapper, deixando os dois
-            cards fluirem direto no grid. A partir de lg ele vira a coluna da
-            direita.
-          */}
-          <div className="contents lg:col-start-8 lg:col-span-3 lg:row-start-1 lg:row-span-3 lg:flex lg:flex-col lg:gap-gutter">
-            {rightSlots.map(renderSlot)}
+        {allHidden ? (
+          <div className="border-border rounded-card text-13 text-text-muted flex min-h-[320px] flex-col items-center justify-center gap-1 border border-dashed p-6 text-center">
+            <p className="text-14 text-text font-medium">Seu painel está vazio</p>
+            <p>Use “Adicionar widget”, no topo, para trazer os cards de volta.</p>
           </div>
+        ) : (
+          /*
+            O espaco entre cards e padding de cada celula, e nao `gap`: um
+            `gap` continuaria reservado ao lado de uma coluna em `0fr` e acima
+            de um card recolhido. Padding vai a zero junto com eles. As margens
+            negativas devolvem a borda externa ao alinhamento do container.
+          */
+          <div
+            style={{ "--bento-columns": template } as React.CSSProperties}
+            className={cn(
+              "gap-gutter grid grid-cols-1 sm:grid-cols-2",
+              "lg:-m-[calc(var(--spacing-gutter)/2)] lg:min-h-[863px] lg:gap-0",
+              "lg:grid-cols-[var(--bento-columns)]",
+              "transition-[grid-template-columns] duration-[var(--duration-bento)] ease-[var(--ease-out-expressive)]",
+            )}
+          >
+            {DOM_COLUMNS.map((column) => {
+              const filled = visibleIn(column);
 
-          {mainSlots.map(renderSlot)}
-        </div>
+              return (
+                <div
+                  key={column}
+                  className={cn(
+                    "contents lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col",
+                    "lg:transition-[padding] lg:duration-[var(--duration-bento)]",
+                    COLUMN_PLACE[column],
+                    filled ? "lg:px-[calc(var(--spacing-gutter)/2)]" : "lg:px-0",
+                  )}
+                >
+                  {placed
+                    .filter((item) => item.position.column === column)
+                    .map(({ widget, position, hidden: isHidden }) => (
+                      <div
+                        key={widget.id}
+                        inert={isHidden}
+                        aria-hidden={isHidden || undefined}
+                        style={{ flexGrow: isHidden ? 0 : position.weight }}
+                        className={cn(
+                          "min-w-0 lg:basis-0",
+                          "lg:transition-[flex-grow,padding,opacity,scale] lg:duration-[var(--duration-bento)] lg:ease-[var(--ease-out-expressive)]",
+                          isHidden
+                            ? "max-lg:hidden lg:min-h-0 lg:scale-95 lg:overflow-hidden lg:py-0 lg:opacity-0"
+                            : cn(position.mobile, "lg:min-h-0 lg:py-[calc(var(--spacing-gutter)/2)]"),
+                        )}
+                      >
+                        <SortableSlot
+                          id={widget.id}
+                          title={widget.title}
+                          disabled={isHidden}
+                          className="h-full"
+                          onHide={() => setHidden(widget.id, true)}
+                        >
+                          {widget.render ? (
+                            <widget.render className="h-full w-full" />
+                          ) : (
+                            <PlaceholderCard
+                              title={widget.title}
+                              note={widget.note}
+                              className="h-full w-full"
+                            />
+                          )}
+                        </SortableSlot>
+                      </div>
+                    ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </SortableContext>
     </DndContext>
   );

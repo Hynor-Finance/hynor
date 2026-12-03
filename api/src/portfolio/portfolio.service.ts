@@ -1,0 +1,579 @@
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, desc, eq, notExists, sql } from "drizzle-orm";
+
+import { CONFIG, type Config } from "../config.ts";
+import { DB, type Database } from "../db/database.ts";
+import { MarketService } from "../market/market.service.ts";
+import { assets, entries, imports, type Asset, type Entry } from "../db/schema.ts";
+import type { AssetClass } from "./asset-classes.ts";
+import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from "./csv.ts";
+import { formatTrimmed, MONEY, parseFixed, PRICE, QTY } from "./decimal.ts";
+import { LedgerError, replay } from "./ledger.ts";
+import {
+  buildBenchmarks,
+  buildDailyPerformance,
+  buildIntradayPerformance,
+  type DailyRange,
+  type IntradayRange,
+} from "./charts.ts";
+import { addDays, dailyValues, downsample, PriceBook, type Period } from "./performance.ts";
+import { buildDividends, emptyDividends } from "./dividends.ts";
+import { dividendSource } from "../market/sources.ts";
+import {
+  buildCatalog,
+  buildEntries,
+  buildHistory,
+  buildPortfolio,
+  buildRecentActivity,
+  buildTradingActivity,
+  buildWallet,
+  entryView,
+  type AssetRow,
+  type EntryRow,
+  type Market,
+} from "./views.ts";
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Executor = Database | Tx;
+
+export type NewEntryInput = {
+  type: "buy" | "sell" | "split";
+  symbol: string;
+  assetClass: AssetClass;
+  name?: string;
+  date: string;
+  quantity?: string;
+  price?: string;
+  fees?: string;
+  ratio?: { from: number; to: number };
+};
+
+const MAX_IMPORT_ROWS = 5000;
+
+function toEntryRow(entry: Entry): EntryRow {
+  return {
+    id: entry.id,
+    seq: entry.seq,
+    assetId: entry.assetId,
+    type: entry.type,
+    date: entry.date,
+    quantity: parseFixed(entry.quantity, QTY),
+    price: parseFixed(entry.price, PRICE),
+    fees: parseFixed(entry.fees, MONEY),
+    splitFrom: entry.splitFrom ?? undefined,
+    splitTo: entry.splitTo ?? undefined,
+    createdAt: entry.createdAt,
+  };
+}
+
+function toAssetRow(asset: Asset): AssetRow {
+  return {
+    id: asset.id,
+    symbol: asset.symbol,
+    name: asset.name,
+    assetClass: asset.assetClass,
+    quoteSeries: asset.quoteSeries,
+  };
+}
+
+function brDate(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+@Injectable()
+export class PortfolioService {
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly market: MarketService,
+  ) {}
+
+  /** "Today" on the install's calendar, `AAAA-MM-DD`. */
+  today(): string {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: this.config.APP_TIMEZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  }
+
+  private async load(userId: string, executor: Executor = this.db) {
+    const [assetRows, entryRows] = await Promise.all([
+      executor.select().from(assets).where(eq(assets.userId, userId)),
+      executor.select().from(entries).where(eq(entries.userId, userId)),
+    ]);
+    return { assets: assetRows.map(toAssetRow), entries: entryRows.map(toEntryRow) };
+  }
+
+  /**
+   * One ledger write at a time per user. Validation replays the whole
+   * history; two concurrent sales each validated alone could together sell
+   * more than was held.
+   */
+  private async lock(tx: Tx, userId: string): Promise<void> {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"ledger:" + userId}))`);
+  }
+
+  /**
+   * Replays the would-be history and turns an oversell into a sentence the
+   * person can act on: which asset, which date, how much was there.
+   */
+  private assertConsistent(assetRows: AssetRow[], entryRows: EntryRow[], lineOf?: Map<string, number>): void {
+    try {
+      replay(entryRows);
+    } catch (error) {
+      if (!(error instanceof LedgerError)) throw error;
+      const asset = assetRows.find((item) => item.id === error.entry.assetId);
+      const line = lineOf?.get(error.entry.id);
+      throw new ConflictException(
+        `${line ? `Linha ${line}: a` : "A"} venda de ${formatTrimmed(error.entry.quantity, QTY)} ${asset?.symbol ?? ""} em ${brDate(error.entry.date)} ` +
+          `é maior que a posição naquela data (${formatTrimmed(error.held, QTY)}). Confira se falta alguma compra anterior.`,
+      );
+    }
+  }
+
+  private async deleteOrphanAssets(tx: Tx, userId: string): Promise<void> {
+    await tx
+      .delete(assets)
+      .where(
+        and(
+          eq(assets.userId, userId),
+          notExists(tx.select({ id: entries.id }).from(entries).where(eq(entries.assetId, assets.id))),
+        ),
+      );
+  }
+
+  /** Prices for one user's reads. `undefined` with market data off. */
+  private async prices(data: { assets: AssetRow[]; entries: EntryRow[] }): Promise<Market | undefined> {
+    if (!this.market.enabled || data.entries.length === 0) return undefined;
+    const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), data.entries[0]!.date);
+    const links = data.assets.map((asset) => ({ assetId: asset.id, seriesKey: asset.quoteSeries ?? null }));
+    const keys = links.flatMap((link) => (link.seriesKey ? [link.seriesKey] : []));
+    const [book, splits] = await Promise.all([this.market.priceBook(links, first), this.market.splits(keys)]);
+    return { book, today: this.today(), splits };
+  }
+
+  // ------------------------------------------------------------------ reads
+
+  async wallet(userId: string) {
+    const data = await this.load(userId);
+    return buildWallet(data.assets, data.entries, await this.prices(data));
+  }
+
+  async portfolio(userId: string) {
+    const data = await this.load(userId);
+    const market = await this.prices(data);
+    // Sparkline: the last three months, sixteen points.
+    const daily = market
+      ? downsample(
+          dailyValues(data.entries, market.book, market.today).filter((day) => day.date >= addDays(market.today, -90)),
+          16,
+        )
+      : undefined;
+    return buildPortfolio(data.assets, data.entries, market, daily);
+  }
+
+  async catalog(userId: string) {
+    const data = await this.load(userId);
+    return buildCatalog(data.assets, data.entries, await this.prices(data));
+  }
+
+  /** Wallet value over a range. 1D and 7D are intraday, fetched on demand. */
+  async performance(userId: string, range: DailyRange | IntradayRange) {
+    const data = await this.load(userId);
+    const market = await this.prices(data);
+    const today = this.today();
+    const book = market?.book ?? new PriceBook(new Map(), null);
+    const days = dailyValues(data.entries, book, today);
+
+    if (range === "1d" || range === "7d") {
+      const intraday = market ? await this.intraday(data, book, range) : null;
+      if (intraday) return intraday;
+      // No candles (market data off, or nothing quoted): the daily closes of the window.
+      const fallback = buildDailyPerformance(days, "all", today);
+      const start = addDays(today, range === "1d" ? -1 : -7);
+      return { range, points: fallback.points.filter((point) => point.at.slice(0, 10) >= start) };
+    }
+    return buildDailyPerformance(days, range, today);
+  }
+
+  private async intraday(data: { assets: AssetRow[]; entries: EntryRow[] }, book: PriceBook, range: IntradayRange) {
+    const quoted = data.assets.filter((asset) => asset.quoteSeries);
+    if (quoted.length === 0) return null;
+
+    const candles = new Map<string, { currency: string; points: { at: number; value: string }[] }>();
+    for (const asset of quoted) {
+      const result = await this.market.intraday(asset.quoteSeries!, range);
+      if (result?.points.length) candles.set(asset.id, result);
+    }
+    const needsFx = [...candles.values()].some((item) => item.currency === "USD");
+    const fx = needsFx ? ((await this.market.intraday("yahoo:BRL=X", range))?.points ?? []) : [];
+
+    const zone = this.config.APP_TIMEZONE;
+    const dateOf = (ms: number) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+    return buildIntradayPerformance(data.entries, book, { candles, fx }, range, dateOf, null);
+  }
+
+  /** The wallet against CDI and Ibovespa over a period. */
+  async benchmarks(userId: string, period: Period) {
+    const data = await this.load(userId);
+    if (!this.market.enabled) return { period, available: false as const, reason: "off" as const };
+    const market = await this.prices(data);
+    if (!market) return { period, available: false as const, reason: "empty" as const };
+    const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), data.entries[0]!.date);
+    const days = dailyValues(data.entries, market.book, market.today);
+    return buildBenchmarks(days, period, market.today, await this.market.benchmarks(addDays(first, -1)));
+  }
+
+  /** Proventos received in twelve months and announced, from the B3 and Yahoo. */
+  async dividends(userId: string) {
+    const data = await this.load(userId);
+    const today = this.today();
+    if (!this.market.enabled) return emptyDividends(today, "off");
+    const keys = [
+      ...new Set(data.assets.flatMap((asset) => dividendSource(asset.symbol, asset.assetClass)?.key ?? [])),
+    ];
+    const rows = await this.market.dividends(keys);
+    const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), today);
+    const fx = rows.some((row) => row.currency === "USD") ? await this.market.usdBrl(first) : null;
+    return buildDividends(data.assets, data.entries, rows, today, fx);
+  }
+
+  /** Where each asset's price comes from, and when the sources last answered. */
+  async marketStatus(userId: string) {
+    const data = await this.load(userId);
+    const keys = data.assets.flatMap((asset) => (asset.quoteSeries ? [asset.quoteSeries] : []));
+    const states = this.market.enabled ? await this.market.seriesState(keys) : [];
+    const byKey = new Map(states.map((row) => [row.key, row]));
+    const held = new Set([...replay(data.entries).values()].filter((holding) => holding.quantity > 0n).map((holding) => holding.assetId));
+    const rawAssets = await this.db
+      .select({ id: assets.id, checkedAt: assets.quoteCheckedAt })
+      .from(assets)
+      .where(eq(assets.userId, userId));
+    const checked = new Map(rawAssets.map((row) => [row.id, row.checkedAt]));
+
+    return {
+      enabled: this.market.enabled,
+      updatedAt: (await this.market.lastFetch())?.toISOString() ?? null,
+      assets: data.assets
+        .filter((asset) => held.has(asset.id))
+        .sort((a, b) => a.symbol.localeCompare(b.symbol))
+        .map((asset) => {
+          const series = asset.quoteSeries ? byKey.get(asset.quoteSeries) : undefined;
+          const status = !this.market.enabled
+            ? "off"
+            : !checked.get(asset.id)
+              ? "pending"
+              : !asset.quoteSeries
+                ? "no-source"
+                : series?.status === "ok" && series.lastDate
+                  ? "quoted"
+                  : series?.status === "unavailable"
+                    ? "unavailable"
+                    : series?.status === "error"
+                      ? "error"
+                      : "pending";
+          return { symbol: asset.symbol, status, lastDate: series?.lastDate ?? null };
+        }),
+      benchmarks: ["cdi", "ibovespa"].map((name) => {
+        const series = byKey.get(name === "cdi" ? "bcb:12" : "yahoo:^BVSP");
+        return { name, status: series?.status ?? "pending", lastDate: series?.lastDate ?? null };
+      }),
+    };
+  }
+
+  searchTickers(query: string) {
+    return this.market.search(query);
+  }
+
+  async priceOn(symbol: string, assetClass: AssetClass, date: string) {
+    if (date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    try {
+      return await this.market.priceOn(normalizeSymbol(symbol), assetClass, date);
+    } catch {
+      return { available: false as const, reason: "error" as const };
+    }
+  }
+
+  refreshMarket(): void {
+    this.market.refreshSoon();
+  }
+
+  async entries(userId: string) {
+    const data = await this.load(userId);
+    return buildEntries(data.assets, data.entries);
+  }
+
+  async history(userId: string) {
+    const data = await this.load(userId);
+    return buildHistory(data.assets, data.entries);
+  }
+
+  async recentActivity(userId: string, limit: number) {
+    const data = await this.load(userId);
+    return buildRecentActivity(data.assets, data.entries, limit);
+  }
+
+  async tradingActivity(userId: string) {
+    const data = await this.load(userId);
+    return buildTradingActivity(data.entries, this.today());
+  }
+
+  // ----------------------------------------------------------------- writes
+
+  async addEntry(userId: string, input: NewEntryInput) {
+    if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    const symbol = normalizeSymbol(input.symbol);
+
+    const result = await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+
+      let [asset] = await tx
+        .select()
+        .from(assets)
+        .where(and(eq(assets.userId, userId), eq(assets.symbol, symbol)))
+        .limit(1);
+
+      if (!asset) {
+        if (input.type !== "buy") {
+          throw new ConflictException(
+            `${symbol} ainda não está na carteira. Registre a compra antes de ${input.type === "sell" ? "uma venda" : "um desdobramento"}.`,
+          );
+        }
+        [asset] = await tx
+          .insert(assets)
+          .values({ userId, symbol, name: input.name?.trim() || symbol, assetClass: input.assetClass })
+          .returning();
+      }
+
+      const [created] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          assetId: asset!.id,
+          type: input.type,
+          date: input.date,
+          quantity: input.type === "split" ? "0" : input.quantity!,
+          price: input.type === "split" ? "0" : input.price!,
+          fees: input.type === "split" ? "0" : (input.fees ?? "0"),
+          splitFrom: input.type === "split" ? input.ratio!.from : null,
+          splitTo: input.type === "split" ? input.ratio!.to : null,
+        })
+        .returning();
+
+      // Validated after the insert, inside the transaction: a conflict
+      // rolls everything back, including a just-created asset.
+      const data = await this.load(userId, tx);
+      this.assertConsistent(data.assets, data.entries);
+      return entryView(toEntryRow(created!), toAssetRow(asset!));
+    });
+    // A new asset needs its series; an older purchase, history further back.
+    this.market.refreshSoon();
+    return result;
+  }
+
+  async deleteEntry(userId: string, entryId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const removed = await tx
+        .delete(entries)
+        .where(and(eq(entries.id, entryId), eq(entries.userId, userId)))
+        .returning({ id: entries.id });
+      if (removed.length === 0) throw new NotFoundException("Lançamento não encontrado.");
+
+      // Deleting a buy can strand a later sale — refuse, with the reason.
+      const data = await this.load(userId, tx);
+      this.assertConsistent(data.assets, data.entries);
+      await this.deleteOrphanAssets(tx, userId);
+    });
+  }
+
+  // ----------------------------------------------------------------- import
+
+  /**
+   * Parses and classifies, saving nothing. The same function backs the commit,
+   * so what the preview shows is exactly what gets saved.
+   */
+  private async plan(userId: string, csv: string, classes: Record<string, AssetClass>, executor: Executor) {
+    const parsed = parseTradesCsv(csv);
+    const today = this.today();
+    for (const row of parsed.rows.filter((item) => item.date > today)) {
+      parsed.errors.push({ line: row.line, message: `Data no futuro: ${brDate(row.date)}.` });
+    }
+    parsed.errors.sort((a, b) => a.line - b.line);
+    parsed.rows = parsed.rows.filter((row) => row.date <= today);
+    if (parsed.rows.length > MAX_IMPORT_ROWS) {
+      throw new BadRequestException(`O arquivo tem ${parsed.rows.length} lançamentos; o limite é ${MAX_IMPORT_ROWS} por importação.`);
+    }
+
+    const current = await this.load(userId, executor);
+    const bySymbol = new Map(current.assets.map((asset) => [asset.symbol, asset]));
+
+    // Duplicate = same asset, date, kind, quantity and price as an entry
+    // already saved. Re-importing the same file must not double the wallet.
+    const existing = new Set(
+      current.entries.map((entry) => `${entry.assetId}|${entry.date}|${entry.type}|${entry.quantity}|${entry.price}`),
+    );
+
+    const newAssets = new Map<string, { symbol: string; assetClass: AssetClass; name: string }>();
+    const rows = parsed.rows.map((row) => {
+      const known = bySymbol.get(row.symbol);
+      if (!known && !newAssets.has(row.symbol)) {
+        newAssets.set(row.symbol, {
+          symbol: row.symbol,
+          assetClass: classes[row.symbol] ?? row.assetClass ?? guessAssetClass(row.symbol),
+          name: row.name ?? row.symbol,
+        });
+      }
+      const key = known
+        ? `${known.id}|${row.date}|${row.type}|${parseFixed(row.quantity, QTY)}|${parseFixed(row.price, PRICE)}`
+        : null;
+      return {
+        ...row,
+        assetClass: known?.assetClass ?? newAssets.get(row.symbol)!.assetClass,
+        isNewAsset: !known,
+        duplicate: key !== null && existing.has(key),
+      };
+    });
+
+    return { parsed, current, bySymbol, newAssets, rows };
+  }
+
+  async previewImport(userId: string, csv: string, classes: Record<string, AssetClass>) {
+    const { parsed, current, newAssets, rows } = await this.plan(userId, csv, classes, this.db);
+
+    // Would committing this break the ledger? Checked now, so the preview can
+    // say so before anyone presses save.
+    let problem: string | null = null;
+    try {
+      const fakeAssets = new Map([...newAssets.keys()].map((symbol) => [symbol, `new:${symbol}`]));
+      const lineOf = new Map<string, number>();
+      const simulated: EntryRow[] = rows
+        .filter((row) => !row.duplicate)
+        .map((row, index) => {
+          const id = `import:${index}`;
+          lineOf.set(id, row.line);
+          return this.csvToEntry(row, current.assets.find((asset) => asset.symbol === row.symbol)?.id ?? fakeAssets.get(row.symbol)!, id, index);
+        });
+      const allAssets = [
+        ...current.assets,
+        ...[...newAssets.values()].map((asset) => ({ id: `new:${asset.symbol}`, ...asset })),
+      ];
+      this.assertConsistent(allAssets, [...current.entries, ...simulated], lineOf);
+    } catch (error) {
+      if (!(error instanceof ConflictException)) throw error;
+      problem = error.message;
+    }
+
+    return {
+      rows: rows.map(({ line, date, symbol, type, quantity, price, fees, assetClass, isNewAsset, duplicate }) => ({
+        line, date, symbol, type, quantity, price, fees, assetClass, isNewAsset, duplicate,
+      })),
+      newAssets: [...newAssets.values()],
+      errors: parsed.errors,
+      problem,
+    };
+  }
+
+  private csvToEntry(row: CsvRow, assetId: string, id: string, index: number): EntryRow {
+    return {
+      id,
+      seq: Number.MAX_SAFE_INTEGER - MAX_IMPORT_ROWS + index,
+      assetId,
+      type: row.type,
+      date: row.date,
+      quantity: parseFixed(row.quantity, QTY),
+      price: parseFixed(row.price, PRICE),
+      fees: parseFixed(row.fees, MONEY),
+      createdAt: new Date(),
+    };
+  }
+
+  async commitImport(userId: string, csv: string, filename: string, classes: Record<string, AssetClass>) {
+    const result = await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const { rows, newAssets, bySymbol } = await this.plan(userId, csv, classes, tx);
+
+      const toSave = rows.filter((row) => !row.duplicate);
+      if (toSave.length === 0) {
+        throw new BadRequestException("Nada a importar: todas as linhas já estão na carteira ou têm erro.");
+      }
+
+      const createdAssets = newAssets.size
+        ? await tx
+            .insert(assets)
+            .values([...newAssets.values()].map((asset) => ({ userId, ...asset })))
+            .returning()
+        : [];
+      for (const asset of createdAssets) bySymbol.set(asset.symbol, toAssetRow(asset));
+
+      const [batch] = await tx
+        .insert(imports)
+        .values({ userId, filename: filename.slice(0, 200) || "importação.csv", entryCount: toSave.length })
+        .returning();
+
+      // One insert, file order preserved: `seq` follows the array order.
+      const inserted = await tx
+        .insert(entries)
+        .values(
+          toSave.map((row) => ({
+            userId,
+            assetId: bySymbol.get(row.symbol)!.id,
+            type: row.type,
+            date: row.date,
+            quantity: row.quantity,
+            price: row.price,
+            fees: row.fees,
+            importId: batch!.id,
+          })),
+        )
+        .returning({ id: entries.id });
+
+      const lineOf = new Map(inserted.map((entry, index) => [entry.id, toSave[index]!.line]));
+      const data = await this.load(userId, tx);
+      this.assertConsistent(data.assets, data.entries, lineOf);
+
+      return {
+        importId: batch!.id,
+        imported: toSave.length,
+        skipped: rows.length - toSave.length,
+        newAssets: createdAssets.length,
+      };
+    });
+    this.market.refreshSoon();
+    return result;
+  }
+
+  async listImports(userId: string) {
+    const rows = await this.db
+      .select()
+      .from(imports)
+      .where(eq(imports.userId, userId))
+      .orderBy(desc(imports.createdAt));
+    return rows.map((row) => ({
+      id: row.id,
+      filename: row.filename,
+      entryCount: row.entryCount,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  /** Undo a whole CSV: its entries go (cascade), then assets left with none. */
+  async undoImport(userId: string, importId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const removed = await tx
+        .delete(imports)
+        .where(and(eq(imports.id, importId), eq(imports.userId, userId)))
+        .returning({ id: imports.id });
+      if (removed.length === 0) throw new NotFoundException("Importação não encontrada.");
+
+      const data = await this.load(userId, tx);
+      this.assertConsistent(data.assets, data.entries);
+      await this.deleteOrphanAssets(tx, userId);
+    });
+  }
+}

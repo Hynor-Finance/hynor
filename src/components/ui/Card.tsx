@@ -10,7 +10,7 @@ type CardProps = {
 /**
  * Superficie base do bento.
  *
- * Sem sombra, de proposito: sobre #0A0A0A ela desaparece e so adiciona peso.
+ * Sem sombra, de proposito: sobre o fundo escuro ela desaparece e so adiciona peso.
  * A hierarquia vem da variacao tonal contra o fundo e da borda de 1px.
  */
 export function Card({ children, className, bare }: CardProps) {

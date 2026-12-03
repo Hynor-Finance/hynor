@@ -1,4 +1,4 @@
-import type { PerformanceRange } from "@/types/domain";
+import type { BenchmarkPeriod, PerformanceRange } from "@/types/domain";
 
 /**
  * Chaves centralizadas do TanStack Query.
@@ -15,6 +15,11 @@ export const queryKeys = {
     range: (range: PerformanceRange) => ["performance", range] as const,
   },
 
+  benchmarks: {
+    all: ["benchmarks"] as const,
+    period: (period: BenchmarkPeriod) => ["benchmarks", period] as const,
+  },
+
   portfolio: {
     all: ["portfolio"] as const,
     allocation: ["portfolio", "allocation"] as const,
@@ -22,12 +27,11 @@ export const queryKeys = {
 
   wallet: ["wallet"] as const,
   assetCatalog: ["wallet", "catalog"] as const,
+  imports: ["wallet", "imports"] as const,
 
   history: ["history"] as const,
 
   dividends: ["dividends"] as const,
-
-  reports: ["reports"] as const,
 
   learning: {
     guides: ["learning", "guides"] as const,
@@ -45,12 +49,20 @@ export const queryKeys = {
 
   profile: ["profile"] as const,
 
+  auth: {
+    status: ["auth", "status"] as const,
+    account: ["auth", "account"] as const,
+  },
+
   protection: ["protection"] as const,
 
   tradingActivity: ["trading-activity"] as const,
 
   market: {
     highlights: ["market", "highlights"] as const,
+    status: ["market", "status"] as const,
+    search: (query: string) => ["market", "search", query] as const,
+    price: (symbol: string, assetClass: string, date: string) => ["market", "price", symbol, assetClass, date] as const,
   },
 
   activity: {

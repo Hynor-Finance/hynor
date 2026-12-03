@@ -2,7 +2,7 @@
 
 ## Premissa
 
-O preto não é um tema alternativo do Madsen Capital: é a identidade do produto.
+O escuro petróleo não é um tema alternativo da Hynor: é a identidade do produto.
 Não existe modo claro. Não existe toggle de tema. Toda a hierarquia visual nasce de
 variação tonal mínima entre `#0A0A0A` (fundo), `#141414` (card) e `#1F1F1F` (borda),
 e o único calor cromático da tela é o card de proteção patrimonial.

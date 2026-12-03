@@ -1,0 +1,274 @@
+/**
+ * Database schema. Migrations in `drizzle/` are generated from this file
+ * (`npm run db:generate`) and applied automatically at boot.
+ *
+ * Every instant is `timestamptz` in UTC; conversion to the user's zone happens
+ * only on screen. Money is `numeric`, never float, read back as strings and
+ * computed in fixed point (`portfolio/decimal.ts`) — see `docs/04-dados.md`.
+ */
+
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  bigserial,
+  check,
+  date,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { ASSET_CLASSES } from "../portfolio/csv.ts";
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Stored lowercased; uniqueness is case-insensitive by construction. */
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role", { enum: ["owner", "member"] }).notNull().default("member"),
+
+    /** TOTP key, AES-GCM sealed (see `auth/cipher.ts`). Null = 2FA off. */
+    totpSecret: text("totp_secret"),
+    /** Key shown during enrollment, until the first valid code confirms it. */
+    totpPending: text("totp_pending"),
+    /** Last TOTP step accepted — anything at or before it is a replay. */
+    totpLastStep: bigint("totp_last_step", { mode: "number" }),
+
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("users_email_key").on(table.email)],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    /** SHA-256 of the cookie value. The cookie itself is never stored. */
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    userAgent: text("user_agent"),
+    ip: text("ip"),
+  },
+  (table) => [index("sessions_user_id_idx").on(table.userId)],
+);
+
+/**
+ * Half-finished logins: password accepted, second factor pending.
+ * Short-lived and attempt-capped, so a stolen password alone stalls here.
+ */
+export const loginChallenges = pgTable("login_challenges", {
+  id: text("id").primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+});
+
+export const recoveryCodes = pgTable(
+  "recovery_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("recovery_codes_user_id_idx").on(table.userId),
+    uniqueIndex("recovery_codes_unused_key")
+      .on(table.userId, table.codeHash)
+      .where(sql`${table.usedAt} is null`),
+  ],
+);
+
+export type User = typeof users.$inferSelect;
+
+// ------------------------------------------------------------------ portfolio
+
+/**
+ * An asset the user has traded. Per user: two installs' users never share a
+ * row, and a name typed by one never relabels another's ticker.
+ */
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Uppercased, fractional-market suffix folded (`PETR4F` → `PETR4`). */
+    symbol: text("symbol").notNull(),
+    name: text("name").notNull(),
+    assetClass: text("asset_class", { enum: ASSET_CLASSES }).notNull(),
+    /**
+     * Market series that quotes it (`market_series.key`). `null` with
+     * `quoteCheckedAt` set: checked, no free source has it — it stays on the
+     * last price entered.
+     */
+    quoteSeries: text("quote_series"),
+    quoteCheckedAt: timestamp("quote_checked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex("assets_user_symbol_key").on(table.userId, table.symbol)],
+);
+
+/** A CSV import, so the whole batch can be undone in one step. */
+export const imports = pgTable("imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  filename: text("filename").notNull(),
+  entryCount: integer("entry_count").notNull(),
+  createdAt: createdAt(),
+});
+
+/**
+ * Entries: buys, sells and splits. **The only source of truth** — positions,
+ * average price and realized result are derived from these on every read
+ * (`portfolio/ledger.ts`), never stored.
+ */
+export const entries = pgTable(
+  "entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Insertion order: tie-breaker for entries of the same date and kind. */
+    seq: bigserial("seq", { mode: "number" }).notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "restrict" }),
+    type: text("type", { enum: ["buy", "sell", "split"] }).notNull(),
+    /** Trade date. No time: B3 has one session per day. */
+    date: date("date", { mode: "string" }).notNull(),
+    quantity: numeric("quantity", { precision: 24, scale: 8 }).notNull().default("0"),
+    price: numeric("price", { precision: 18, scale: 6 }).notNull().default("0"),
+    fees: numeric("fees", { precision: 18, scale: 2 }).notNull().default("0"),
+    splitFrom: integer("split_from"),
+    splitTo: integer("split_to"),
+    importId: uuid("import_id").references(() => imports.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("entries_user_date_idx").on(table.userId, table.date),
+    index("entries_asset_idx").on(table.assetId),
+    check(
+      "entries_shape",
+      sql`(${table.type} in ('buy','sell') and ${table.quantity} > 0 and ${table.price} > 0 and ${table.fees} >= 0 and ${table.splitFrom} is null and ${table.splitTo} is null)
+       or (${table.type} = 'split' and ${table.splitFrom} > 0 and ${table.splitTo} > 0 and ${table.splitFrom} <> ${table.splitTo})`,
+    ),
+  ],
+);
+
+export type Asset = typeof assets.$inferSelect;
+export type Entry = typeof entries.$inferSelect;
+
+// --------------------------------------------------------------------- market
+
+/**
+ * A price or rate series from a free source. **Shared by every user**: a
+ * PETR4 close is public, and fetching it once per install is enough.
+ */
+export const marketSeries = pgTable("market_series", {
+  /** `yahoo:PETR4.SA`, `coingecko:bitcoin`, `bcb:12`. */
+  key: text("key").primaryKey(),
+  provider: text("provider", { enum: ["yahoo", "coingecko", "bcb"] }).notNull(),
+  remoteId: text("remote_id").notNull(),
+  currency: text("currency").notNull().default("BRL"),
+  status: text("status", { enum: ["ok", "unavailable", "error"] }).notNull().default("ok"),
+  /** Last date stored — the next sync starts a few days before it. */
+  lastDate: date("last_date", { mode: "string" }),
+  /**
+   * Earliest date ever asked for. A series younger than the oldest purchase
+   * (an IPO after it) never has closes that far back; without this, every
+   * sync would ask for the whole history again.
+   */
+  coveredFrom: date("covered_from", { mode: "string" }),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  error: text("error"),
+  createdAt: createdAt(),
+});
+
+/** Daily closes (rates, for CDI). Un-adjusted for splits — see `market/sources.ts`. */
+export const marketQuotes = pgTable(
+  "market_quotes",
+  {
+    seriesKey: text("series_key")
+      .notNull()
+      .references(() => marketSeries.key, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    value: numeric("value", { precision: 24, scale: 8 }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.seriesKey, table.date] })],
+);
+
+/** Splits the source reports — to warn about one nobody entered. */
+export const marketSplits = pgTable(
+  "market_splits",
+  {
+    seriesKey: text("series_key")
+      .notNull()
+      .references(() => marketSeries.key, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    splitFrom: integer("split_from").notNull(),
+    splitTo: integer("split_to").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.seriesKey, table.date] })],
+);
+
+
+/**
+ * Where distributions were last fetched from: a B3 company or fund
+ * (`b3-company:ITSA`, `b3-fund:MXRF`) or a US listing (`yahoo:AAPL`, filled
+ * by the price sync). Shared — the data is public.
+ */
+export const dividendSources = pgTable("dividend_sources", {
+  key: text("key").primaryKey(),
+  status: text("status", { enum: ["ok", "unavailable", "error"] }).notNull().default("ok"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  error: text("error"),
+});
+
+/**
+ * Cash distributions per share, as declared. Each fetch replaces a source's
+ * rows from the oldest date it returned on: the B3 revises announced values,
+ * and the list it serves is the truth for that window.
+ */
+export const marketDividends = pgTable(
+  "market_dividends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceKey: text("source_key")
+      .notNull()
+      .references(() => dividendSources.key, { onDelete: "cascade" }),
+    /** ISIN on the B3; empty for Yahoo, whose series is one share class. */
+    isin: text("isin").notNull().default(""),
+    exDate: date("ex_date", { mode: "string" }).notNull(),
+    payDate: date("pay_date", { mode: "string" }),
+    value: numeric("value", { precision: 24, scale: 8 }).notNull(),
+    kind: text("kind", { enum: ["dividendo", "jcp", "rendimento"] }).notNull(),
+    currency: text("currency").notNull().default("BRL"),
+    relatedTo: text("related_to").notNull().default(""),
+  },
+  (table) => [index("market_dividends_source_date").on(table.sourceKey, table.exDate)],
+);

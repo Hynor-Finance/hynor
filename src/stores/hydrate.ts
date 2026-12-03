@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { useLayoutStore } from "@/stores/layout-store";
+import { useNotificationsStore } from "@/stores/notifications-store";
 import { usePrivacyStore } from "@/stores/privacy-store";
 import { useTargetAllocationStore } from "@/stores/target-allocation-store";
 
@@ -21,5 +22,6 @@ export function useHydrateStores() {
     void useLayoutStore.persist.rehydrate();
     void usePrivacyStore.persist.rehydrate();
     void useTargetAllocationStore.persist.rehydrate();
+    void useNotificationsStore.persist.rehydrate();
   }, []);
 }

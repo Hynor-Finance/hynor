@@ -5,8 +5,14 @@
  * muda e o `request` em `transport.ts`.
  */
 
-import { request, send } from "@/lib/api/transport";
+import { remove, request, send } from "@/lib/api/transport";
 import type {
+  AssetClass,
+  PriceOnDate,
+  TickerSuggestion,
+  BenchmarkComparison,
+  BenchmarkPeriod,
+  MarketStatus,
   ActivityEntry,
   AnalysisPost,
   AssetOption,
@@ -21,10 +27,13 @@ import type {
   TradingActivity,
   DividendsReport,
   HistorySummary,
+  ImportBatch,
+  ImportPreview,
+  ImportRequest,
+  ImportResult,
   NewWalletEntry,
   Profile,
   RecommendedPortfolio,
-  ReportFile,
   Wallet,
   WalletEntry,
 } from "@/types/domain";
@@ -35,6 +44,27 @@ export function fetchMarketSentiment(): Promise<MarketSentiment> {
 
 export function fetchPerformance(range: PerformanceRange): Promise<PerformanceSeries> {
   return request<PerformanceSeries>(`/performance?range=${range}`);
+}
+
+export function fetchBenchmarks(period: BenchmarkPeriod): Promise<BenchmarkComparison> {
+  return request<BenchmarkComparison>(`/benchmarks?period=${period}`);
+}
+
+export function fetchMarketStatus(): Promise<MarketStatus> {
+  return request<MarketStatus>("/market/status");
+}
+
+export function searchTickers(query: string): Promise<TickerSuggestion[]> {
+  return request<TickerSuggestion[]>(`/market/search?q=${encodeURIComponent(query)}`);
+}
+
+export function fetchPriceOn(symbol: string, assetClass: AssetClass, date: string): Promise<PriceOnDate> {
+  const params = new URLSearchParams({ symbol, assetClass, date });
+  return request<PriceOnDate>(`/market/price?${params}`);
+}
+
+export function refreshMarket(): Promise<{ status: "scheduled" }> {
+  return send<{ status: "scheduled" }>("/market/refresh", {});
 }
 
 export function fetchPortfolio(): Promise<Portfolio> {
@@ -53,16 +83,32 @@ export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/entries", entry);
 }
 
+export function deleteWalletEntry(id: string): Promise<{ status: "deleted" }> {
+  return remove(`/wallet/entries/${encodeURIComponent(id)}`);
+}
+
+export function previewImport(input: Omit<ImportRequest, "filename">): Promise<ImportPreview> {
+  return send<ImportPreview>("/wallet/import/preview", input);
+}
+
+export function commitImport(input: ImportRequest): Promise<ImportResult> {
+  return send<ImportResult>("/wallet/import", input);
+}
+
+export function fetchImports(): Promise<ImportBatch[]> {
+  return request<ImportBatch[]>("/wallet/imports");
+}
+
+export function undoImport(id: string): Promise<{ status: "deleted" }> {
+  return remove(`/wallet/imports/${encodeURIComponent(id)}`);
+}
+
 export function fetchHistory(): Promise<HistorySummary> {
   return request<HistorySummary>("/history");
 }
 
 export function fetchDividends(): Promise<DividendsReport> {
   return request<DividendsReport>("/dividends");
-}
-
-export function fetchReports(): Promise<ReportFile[]> {
-  return request<ReportFile[]>("/reports");
 }
 
 export function fetchGuides(): Promise<Guide[]> {

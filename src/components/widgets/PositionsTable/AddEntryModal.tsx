@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Plus, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, Split, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useAddWalletEntry, useAssetCatalog } from "@/hooks/queries";
+import { errorMessage } from "@/components/auth/form";
+import { TickerCombobox, useDebounced } from "@/components/widgets/PositionsTable/TickerCombobox";
+import { useAddWalletEntry, useAssetCatalog, usePriceOn } from "@/hooks/queries";
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
-import { formatCurrency, parseAmount, toCents } from "@/lib/format";
-import type { AssetClass, EntryType } from "@/types/domain";
+import { centsToDecimal, formatCurrency, formatQuantity, multiplyToCents, parseAmount } from "@/lib/format";
+import { ASSET_CLASSES, type AssetClass, type EntryType, type NewWalletEntry, type PriceOnDate } from "@/types/domain";
 
 const FIELD =
   "text-14 border-border bg-surface-sunken focus-visible:border-focus h-11 w-full rounded-full border px-4 outline-none transition-colors";
@@ -21,6 +23,71 @@ function today(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** Mesma normalização da API: maiúsculas, e `PETR4F` (fracionário) é `PETR4`. */
+function normalizeSymbol(raw: string): string {
+  const symbol = raw.trim().toUpperCase().replace(/\s+/g, " ");
+  return /^[A-Z]{4}\d{1,2}F$/.test(symbol) ? symbol.slice(0, -1) : symbol;
+}
+
+/**
+ * Classe provável de um código digitado sem escolher da lista — as mesmas
+ * regras da importação de CSV. `null` quando o código não diz nada.
+ */
+function guessClass(symbol: string): AssetClass | null {
+  if (/TESOURO|SELIC|IPCA|PREFIXADO|RENDA\+|EDUCA\+/.test(symbol)) return "treasury";
+  if (/^[A-Z]{4}3[2-59]$/.test(symbol)) return "bdr";
+  if (/^[A-Z]{4}[3-8]$/.test(symbol)) return "stocks";
+  if (/^[A-Z]{4}11$/.test(symbol)) return "reit";
+  return null;
+}
+
+/** Comparação exata de decimais em texto, sem passar por float. */
+function exceeds(quantity: string, held: string): boolean {
+  const scale = (value: string) => {
+    const [whole = "0", fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(8, "0").slice(0, 8));
+  };
+  return scale(quantity) > scale(held);
+}
+
+/** `"2026-11-27"` → `"27/11/2026"`. */
+function brDate(date: string): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+}
+
+/** Decimal da API (`"13.63"`) no formato do campo (`"13,63"`). */
+function toField(decimal: string): string {
+  return decimal.replace(".", ",");
+}
+
+/** O que dizer sob o preço, conforme a cotação respondeu. */
+function priceNote(quote: PriceOnDate | undefined, requested: string, filled: boolean): string | null {
+  if (!quote) return null;
+  if (quote.available) {
+    const day = quote.date === requested ? `Fechamento de ${brDate(quote.date)}` : `Último pregão até a data: ${brDate(quote.date)}`;
+    const usd = quote.usd ? ` (US$ ${toField(quote.usd.price)} × PTAX ${toField(quote.usd.rate)})` : "";
+    return filled ? `${day}${usd}. Ajuste para o preço que você pagou.` : `${day}${usd}: R$ ${toField(quote.price)}.`;
+  }
+  switch (quote.reason) {
+    case "no-source":
+      return "Sem cotação gratuita para esta classe. Informe o preço.";
+    case "not-found":
+      return "Cotação não encontrada para este ticker. Informe o preço.";
+    case "too-old":
+      return "A fonte gratuita de cripto só cobre o último ano. Informe o preço.";
+    case "error":
+      return "Não foi possível buscar a cotação agora. Informe o preço.";
+    default:
+      return null;
+  }
+}
+
+const TYPES = [
+  { value: "buy", label: "Compra", icon: ArrowDownLeft, tone: "text-up bg-up/10" },
+  { value: "sell", label: "Venda", icon: ArrowUpRight, tone: "text-down bg-down/10" },
+  { value: "split", label: "Desdobramento", icon: Split, tone: "text-text bg-surface" },
+] as const;
+
 export type EntryPreset = {
   assetClass: AssetClass;
   symbol: string;
@@ -31,9 +98,15 @@ export type EntryPreset = {
  *
  * Registra o que ja aconteceu na corretora — nao envia ordem, nao executa
  * nada. O resultado nao e aplicado a mao na carteira: o lancamento vai para a
- * origem e a carteira e invalidada, porque quantidade e preco medio saem do
+ * API e a carteira e invalidada, porque quantidade e preco medio saem do
  * conjunto de todos os lancamentos, e refazer essa conta aqui manteria duas
- * verdades.
+ * verdades. Pelo mesmo motivo, quem decide se uma venda cabe na posicao e a
+ * API; o aviso daqui so poupa uma ida e volta.
+ *
+ * O ativo e texto livre: qualquer ticker entra. A busca sugere ativos reais
+ * com nome e classe; escolher um preenche os dois. O preco vem sugerido pelo
+ * fechamento da data — so enquanto o campo nao foi tocado: quem digitou um
+ * preco sabe quanto pagou, e a cotacao nao pode passar por cima disso.
  *
  * `<dialog>` nativo, como o modal do heatmap: foco preso, Esc para fechar e
  * `inert` no resto da pagina sem uma linha de codigo.
@@ -59,12 +132,17 @@ export function AddEntryModal({
   const mutation = useAddWalletEntry();
 
   const [type, setType] = useState<EntryType>("buy");
-  const [assetClass, setAssetClass] = useState<AssetClass>(preset?.assetClass ?? "stocks");
-  const [symbol, setSymbol] = useState(preset?.symbol ?? "");
+  const [symbolText, setSymbolText] = useState(preset?.symbol ?? "");
+  const [newClass, setNewClass] = useState<AssetClass>(preset?.assetClass ?? "stocks");
+  const [name, setName] = useState("");
   const [date, setDate] = useState(today);
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState("");
   const [price, setPrice] = useState("");
+  /** Enquanto `false`, o campo mostra o fechamento sugerido em vez de `price`. */
+  const [priceTouched, setPriceTouched] = useState(false);
   const [fees, setFees] = useState("");
+  const [ratioFrom, setRatioFrom] = useState("1");
+  const [ratioTo, setRatioTo] = useState("2");
 
   useEffect(() => {
     const dialog = ref.current;
@@ -73,33 +151,66 @@ export function AddEntryModal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  const assets = (catalog.data ?? []).filter((asset) => asset.assetClass === assetClass);
-  const classes = [...new Set((catalog.data ?? []).map((asset) => asset.assetClass))];
+  const symbol = normalizeSymbol(symbolText);
+  const known = (catalog.data ?? []).find((asset) => asset.symbol === symbol);
+  const isNew = symbol !== "" && !known && catalog.isSuccess;
+  const assetClass = known?.assetClass ?? newClass;
+
+  /*
+    A cotação é pedida para o ticker já assentado — não a cada letra — e para
+    a classe que ele terá: a do ativo na carteira ou a escolhida.
+  */
+  const settledSymbol = useDebounced(symbol, 400);
+  const quote = usePriceOn(settledSymbol, assetClass, date, type !== "split" && settledSymbol === symbol);
+  const quoted = quote.data?.available ? quote.data.price : null;
+  const suggested = quoted ?? (known && /[1-9]/.test(known.lastPrice) ? known.lastPrice : null);
+  const shownPrice = priceTouched ? price : suggested ? toField(suggested) : "";
+  const note = type === "split" || !symbol ? null : quote.isFetching ? "Buscando o fechamento…" : priceNote(quote.data, date, !priceTouched);
 
   const quantityValue = parseAmount(quantity);
-  const priceValue = parseAmount(price);
+  const priceValue = parseAmount(shownPrice);
   const feesValue = parseAmount(fees) ?? "0";
+  const from = Number(ratioFrom);
+  const to = Number(ratioTo);
+
+  const tooMuch = type === "sell" && known && quantityValue ? exceeds(quantityValue, known.quantity) : false;
 
   /**
-   * Total em centavos inteiros. Custos entram no que se paga na compra e saem
+   * Total em centavos, exato. Custos entram no que se paga na compra e saem
    * do que se recebe na venda — em ambos os casos, contra o investidor.
    */
+  const feesCents = multiplyToCents(feesValue, "1");
   const totalCents =
     quantityValue && priceValue
-      ? Math.round(Number(quantityValue) * toCents(priceValue)) +
-        (type === "buy" ? toCents(feesValue) : -toCents(feesValue))
-      : 0;
+      ? multiplyToCents(quantityValue, priceValue) + (type === "buy" ? feesCents : -feesCents)
+      : 0n;
 
-  const valid = Boolean(symbol && quantityValue && Number(quantityValue) > 0 && priceValue);
+  const validRatio = Number.isInteger(from) && Number.isInteger(to) && from > 0 && to > 0 && from !== to;
+  const valid =
+    symbol !== "" &&
+    (type === "split"
+      ? Boolean(known) && validRatio
+      : Boolean(quantityValue && /[1-9]/.test(quantityValue) && priceValue && /[1-9]/.test(priceValue)));
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!valid || !quantityValue || !priceValue) return;
+    if (!valid) return;
 
-    mutation.mutate(
-      { type, symbol, assetClass, date, quantity: quantityValue, price: priceValue, fees: feesValue },
-      { onSuccess: onClose },
-    );
+    const base = { symbol, assetClass, date, name: isNew && name.trim() ? name.trim() : undefined };
+    const entry: NewWalletEntry =
+      type === "split"
+        ? { ...base, type, ratio: { from, to } }
+        : { ...base, type, quantity: quantityValue!, price: priceValue!, fees: feesValue };
+
+    mutation.mutate(entry, {
+      onSuccess: () => {
+        setQuantity("");
+        setPrice("");
+        setPriceTouched(false);
+        setFees("");
+        onClose();
+      },
+    });
   }
 
   return (
@@ -126,93 +237,80 @@ export function AddEntryModal({
 
       <form onSubmit={submit} className="px-6 py-5">
         {/*
-          Dois botões com `aria-pressed`, não um `<SegmentedControl>`: aqui a
-          escolha muda o sentido do lançamento, e merece o peso de dois alvos
+          Botões com `aria-pressed`, não um `<SegmentedControl>`: aqui a
+          escolha muda o sentido do lançamento, e merece o peso de alvos
           grandes com a cor da direção.
         */}
         <div
           role="group"
           aria-label="Tipo de lançamento"
-          className="border-border bg-surface-sunken grid grid-cols-2 gap-1 rounded-full border p-1"
+          className="border-border bg-surface-sunken grid grid-cols-3 gap-1 rounded-full border p-1"
         >
-          {(
-            [
-              { value: "buy", label: "Compra", icon: ArrowDownLeft, tone: "text-up bg-up/10" },
-              { value: "sell", label: "Venda", icon: ArrowUpRight, tone: "text-down bg-down/10" },
-            ] as const
-          ).map((option) => (
+          {TYPES.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={type === option.value}
-              onClick={() => setType(option.value)}
+              onClick={() => {
+                setType(option.value);
+                mutation.reset();
+              }}
               className={cn(
                 "text-14 flex h-10 items-center justify-center gap-2 rounded-full font-medium transition-colors",
                 type === option.value ? option.tone : "text-text-muted hover:text-text",
               )}
             >
               <option.icon size={16} strokeWidth={2} aria-hidden />
-              {option.label}
+              <span className="max-sm:sr-only">{option.label}</span>
             </button>
           ))}
         </div>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           <div>
-            <label className={LABEL} htmlFor={`${titleId}-class`}>
-              Tipo de ativo
-            </label>
-            <select
-              id={`${titleId}-class`}
-              value={assetClass}
-              onChange={(event) => {
-                setAssetClass(event.target.value as AssetClass);
-                // Trocar a classe invalida o ativo escolhido antes dela.
-                setSymbol("");
-              }}
-              className={FIELD}
-            >
-              {classes.map((option) => (
-                <option key={option} value={option}>
-                  {ASSET_CLASS_LABEL[option]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
             <label className={LABEL} htmlFor={`${titleId}-symbol`}>
               Ativo
             </label>
-            <select
+            <TickerCombobox
               id={`${titleId}-symbol`}
-              value={symbol}
-              onChange={(event) => {
-                setSymbol(event.target.value);
-                /*
-                  Sugere a cotação como preço, mas só enquanto o campo estiver
-                  vazio: quem já digitou um preço registrou uma compra antiga, e
-                  sobrescrever isso apagaria o dado certo.
-                */
-                const chosen = assets.find((asset) => asset.symbol === event.target.value);
-                if (chosen && price === "") setPrice(chosen.lastPrice.replace(".", ","));
+              value={symbolText}
+              wallet={catalog.data ?? []}
+              describedBy={`${titleId}-symbol-hint`}
+              onChange={(text) => {
+                setSymbolText(text);
+                mutation.reset();
+                const guess = guessClass(normalizeSymbol(text));
+                if (guess) setNewClass(guess);
               }}
-              className={FIELD}
-            >
-              <option value="" disabled>
-                {catalog.isPending ? "Carregando…" : "Selecionar"}
-              </option>
-              {assets.map((asset) => (
-                <option key={asset.symbol} value={asset.symbol}>
-                  {asset.symbol} — {asset.name}
-                </option>
-              ))}
-            </select>
+              onPick={(choice) => {
+                setSymbolText(choice.symbol);
+                mutation.reset();
+                // Ativo novo: classe e nome vêm da busca. Os da carteira já têm os seus.
+                if (!choice.owned) {
+                  setNewClass(choice.assetClass);
+                  setName(choice.name);
+                }
+              }}
+            />
+            <p id={`${titleId}-symbol-hint`} className="text-12 text-text-muted mt-2 min-h-4">
+              {known ? (
+                <span className="tabular-nums">
+                  {known.name} · {ASSET_CLASS_LABEL[known.assetClass]} · na carteira:{" "}
+                  <span data-sensitive>{formatQuantity(known.quantity)}</span>
+                </span>
+              ) : isNew ? (
+                type === "buy" ? (
+                  "Ativo novo — informe a classe abaixo."
+                ) : (
+                  <span className="text-down">Ativo fora da carteira. Registre a compra primeiro.</span>
+                )
+              ) : null}
+            </p>
           </div>
 
           <div>
             <label className={LABEL} htmlFor={`${titleId}-date`}>
-              Data da transação
+              {type === "split" ? "Data do desdobramento" : "Data da transação"}
             </label>
             <input
               id={`${titleId}-date`}
@@ -220,51 +318,151 @@ export function AddEntryModal({
               value={date}
               max={today()}
               onChange={(event) => setDate(event.target.value)}
-              className={FIELD}
+              className={cn(FIELD, "tabular-nums")}
             />
           </div>
 
-          <div>
-            <label className={LABEL} htmlFor={`${titleId}-quantity`}>
-              Quantidade
-            </label>
-            <input
-              id={`${titleId}-quantity`}
-              inputMode="decimal"
-              value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
-              className={FIELD}
-            />
-          </div>
+          {isNew && type === "buy" && (
+            <>
+              <div>
+                <label className={LABEL} htmlFor={`${titleId}-class`}>
+                  Classe do ativo
+                </label>
+                <select
+                  id={`${titleId}-class`}
+                  value={newClass}
+                  onChange={(event) => setNewClass(event.target.value as AssetClass)}
+                  className={FIELD}
+                >
+                  {ASSET_CLASSES.map((option) => (
+                    <option key={option} value={option}>
+                      {ASSET_CLASS_LABEL[option]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={cn(LABEL, "flex items-baseline justify-between gap-2")} htmlFor={`${titleId}-name`}>
+                  Nome
+                  <span className="text-12 text-text-faint">(opcional)</span>
+                </label>
+                <input
+                  id={`${titleId}-name`}
+                  value={name}
+                  maxLength={120}
+                  placeholder={symbol || "Petrobras PN"}
+                  onChange={(event) => setName(event.target.value)}
+                  className={FIELD}
+                />
+              </div>
+            </>
+          )}
 
-          <MoneyField
-            id={`${titleId}-price`}
-            label="Preço"
-            value={price}
-            onChange={setPrice}
-            placeholder="0,00"
-          />
+          {type === "split" ? (
+            <fieldset className="sm:col-span-2">
+              <legend className={LABEL}>Proporção</legend>
+              <div className="flex items-center gap-3">
+                <input
+                  aria-label="Ações antes"
+                  inputMode="numeric"
+                  value={ratioFrom}
+                  onChange={(event) => setRatioFrom(event.target.value.replace(/\D/g, ""))}
+                  className={cn(FIELD, "w-24 text-center tabular-nums")}
+                />
+                <span className="text-14 text-text-muted">para</span>
+                <input
+                  aria-label="Ações depois"
+                  inputMode="numeric"
+                  value={ratioTo}
+                  onChange={(event) => setRatioTo(event.target.value.replace(/\D/g, ""))}
+                  className={cn(FIELD, "w-24 text-center tabular-nums")}
+                />
+              </div>
+              <p className="text-12 text-text-muted mt-2">
+                {validRatio
+                  ? to > from
+                    ? `Desdobramento: cada ${from} vira ${to}. A quantidade sobe e o preço médio cai na mesma proporção; o custo não muda.`
+                    : `Grupamento: cada ${from} vira ${to}. A quantidade cai e o preço médio sobe; o custo não muda.`
+                  : "Informe dois números inteiros diferentes, como 1 para 2."}
+              </p>
+            </fieldset>
+          ) : (
+            <>
+              <div>
+                <label className={LABEL} htmlFor={`${titleId}-quantity`}>
+                  Quantidade
+                </label>
+                <input
+                  id={`${titleId}-quantity`}
+                  inputMode="decimal"
+                  value={quantity}
+                  placeholder="100"
+                  onChange={(event) => setQuantity(event.target.value)}
+                  aria-invalid={tooMuch || undefined}
+                  aria-describedby={tooMuch ? `${titleId}-quantity-hint` : undefined}
+                  className={cn(FIELD, "tabular-nums", tooMuch && "border-down")}
+                />
+                {tooMuch && known && (
+                  <p id={`${titleId}-quantity-hint`} className="text-12 text-down mt-2 tabular-nums">
+                    Maior que a posição atual ({formatQuantity(known.quantity)}).
+                  </p>
+                )}
+              </div>
 
-          <MoneyField
-            id={`${titleId}-fees`}
-            label="Outros custos"
-            hint="(opcional)"
-            value={fees}
-            onChange={setFees}
-            placeholder="0,00"
-          />
+              <MoneyField
+                id={`${titleId}-price`}
+                label="Preço"
+                value={shownPrice}
+                onChange={(text) => {
+                  setPrice(text);
+                  setPriceTouched(true);
+                }}
+                placeholder="0,00"
+                note={
+                  note && (
+                    <>
+                      {note}
+                      {priceTouched && quoted && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={() => setPriceTouched(false)}
+                            className="text-text underline underline-offset-2"
+                          >
+                            Usar este preço
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )
+                }
+              />
+
+              <MoneyField
+                id={`${titleId}-fees`}
+                label="Outros custos"
+                hint="(opcional)"
+                value={fees}
+                onChange={setFees}
+                placeholder="0,00"
+              />
+            </>
+          )}
         </div>
 
-        <p className="border-border bg-surface-sunken rounded-card mt-6 flex items-center justify-between gap-4 border px-4 py-3">
-          <span className="text-14 font-medium">Valor total</span>
-          <span data-sensitive className="text-16 font-semibold">
-            {formatCurrency(totalCents / 100)}
-          </span>
-        </p>
+        {type !== "split" && (
+          <p className="border-border bg-surface-sunken rounded-card mt-6 flex items-center justify-between gap-4 border px-4 py-3">
+            <span className="text-14 font-medium">{type === "buy" ? "Valor pago" : "Valor recebido"}</span>
+            <span data-sensitive className="text-16 font-semibold tabular-nums">
+              {formatCurrency(centsToDecimal(totalCents))}
+            </span>
+          </p>
+        )}
 
         {mutation.isError && (
           <p role="alert" className="text-13 text-down mt-4">
-            Não foi possível registrar o lançamento. Tente novamente.
+            {errorMessage(mutation.error)}
           </p>
         )}
 
@@ -284,7 +482,7 @@ export function AddEntryModal({
           <button
             type="submit"
             disabled={!valid || mutation.isPending}
-            className="text-14 bg-text text-bg flex h-11 items-center gap-2 rounded-full px-5 font-medium transition-opacity disabled:opacity-40"
+            className="text-14 bg-text text-bg flex h-11 items-center gap-2 rounded-full px-5 font-medium press hover:opacity-90 disabled:opacity-40"
           >
             <Plus size={16} strokeWidth={2.5} aria-hidden />
             {mutation.isPending ? "Registrando…" : "Adicionar lançamento"}
@@ -302,6 +500,7 @@ function MoneyField({
   value,
   onChange,
   placeholder,
+  note,
 }: {
   id: string;
   label: string;
@@ -309,6 +508,8 @@ function MoneyField({
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Linha sob o campo, ligada a ele por `aria-describedby`. */
+  note?: React.ReactNode;
 }) {
   return (
     <div>
@@ -326,9 +527,15 @@ function MoneyField({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="text-14 h-full w-full bg-transparent px-4 outline-none"
+          aria-describedby={note ? `${id}-note` : undefined}
+          className="text-14 h-full w-full bg-transparent px-4 tabular-nums outline-none"
         />
       </div>
+      {note && (
+        <p id={`${id}-note`} aria-live="polite" className="text-12 text-text-muted mt-2 tabular-nums">
+          {note}
+        </p>
+      )}
     </div>
   );
 }

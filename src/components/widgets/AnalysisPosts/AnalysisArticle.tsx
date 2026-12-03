@@ -65,7 +65,7 @@ export function AnalysisArticle({ slug }: { slug: string }) {
             notFound ? (
               <Link
                 href="/analises"
-                className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium transition-colors"
+                className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium press"
               >
                 Ver todas as análises
               </Link>
@@ -73,7 +73,7 @@ export function AnalysisArticle({ slug }: { slug: string }) {
               <button
                 type="button"
                 onClick={() => void query.refetch()}
-                className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium transition-colors"
+                className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium press"
               >
                 Tentar novamente
               </button>
@@ -148,7 +148,7 @@ export function AnalysisArticle({ slug }: { slug: string }) {
           </section>
 
           <p className="text-12 text-text-faint mt-6">
-            Conteúdo educacional produzido pela equipe da Madsen Capital. Não é recomendação de
+            Conteúdo educacional produzido pela equipe da Hynor. Não é recomendação de
             compra ou venda.
           </p>
         </div>

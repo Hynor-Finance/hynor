@@ -3,7 +3,7 @@
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Variation } from "@/components/ui/Variation";
-import { Widget, WidgetLink } from "@/components/ui/Widget";
+import { Widget } from "@/components/ui/Widget";
 import { useMarketHighlights } from "@/hooks/queries";
 import { formatCurrency, formatPoints } from "@/lib/format";
 import type { MarketHighlight } from "@/types/domain";
@@ -52,7 +52,6 @@ export function MarketHighlights({ className }: { className?: string }) {
   return (
     <Widget
       title="Destaques do mercado"
-      action={<WidgetLink href="/mercado">Ver todos</WidgetLink>}
       query={query}
       skeleton={<HighlightsSkeleton />}
       className={className}

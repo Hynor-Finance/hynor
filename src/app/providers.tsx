@@ -1,13 +1,34 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { isApiError } from "@/lib/api/envelope";
 import { useHydrateStores } from "@/stores/hydrate";
 
+/** Telas que existem justamente para quem não tem sessão. */
+const ACCESS_PAGES = new Set(["/entrar", "/configurar"]);
+
+/**
+ * Sessão expirada ou revogada em outro aparelho: qualquer leitura que volte
+ * 401 manda para o login, guardando onde a pessoa estava. Só leituras —
+ * um 401 de mutação é "senha errada", e a tela que pediu mostra o erro.
+ */
+function redirectOnUnauthorized(error: unknown) {
+  if (!isApiError(error) || error.status !== 401) return;
+  if (typeof window === "undefined" || ACCESS_PAGES.has(window.location.pathname)) return;
+
+  const next = window.location.pathname + window.location.search;
+  // Full reload on purpose: besides the query cache, the zustand stores and
+  // any open form may hold what the old session saw. Outside React, too —
+  // there is no router here.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/entrar?next=${encodeURIComponent(next)}`);
+}
+
 function createQueryClient() {
   return new QueryClient({
+    queryCache: new QueryCache({ onError: redirectOnUnauthorized }),
     defaultOptions: {
       queries: {
         /**

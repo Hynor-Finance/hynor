@@ -3,27 +3,32 @@
 Todos os valores abaixo vivem em `src/styles/theme.css` dentro do bloco `@theme`.
 Nenhum deles deve aparecer literalmente em componente.
 
+## Marca
+
+Cores da Hynor (lima `#B6F23C`, verde `#4FD76A`, verde-água `#07BD90`, petróleo `#002E36`,
+grafite `#282F33`, papel `#FCFAF8`) e o degradê `--gradient-brand` — ver `07-marca.md`.
+
 ## Superfícies
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--color-bg` | `#0A0A0A` | Fundo global. Preto quase absoluto |
-| `--color-surface` | `#141414` | Card. Emerge do fundo por elevação tonal |
-| `--color-surface-sunken` | `#0F0F0F` | Trilho do seletor de período, botão "Ver todos os ativos", ícone de estado vazio |
-| `--color-surface-dock` | `#1C1C1C` | Dock flutuante, aplicada com 95% de opacidade |
-| `--color-border` | `#1F1F1F` | Borda de 1px dos cards, divisores de lista, trilha tracejada do gauge |
-| `--color-focus` | `#3A3A3A` | Anel de foco e linha vertical tracejada do tooltip |
+| `--color-bg` | `#061214` | Fundo global. Preto puxado para o petróleo da Hynor |
+| `--color-surface` | `#0C1A1D` | Card. Emerge do fundo por elevação tonal |
+| `--color-surface-sunken` | `#091618` | Trilho do seletor de período, botão "Ver todos os ativos", ícone de estado vazio |
+| `--color-surface-dock` | `#13252A` | Dock flutuante, aplicada com 95% de opacidade |
+| `--color-border` | `#172A2E` | Borda de 1px dos cards, divisores de lista, trilha tracejada do gauge |
+| `--color-focus` | `#2C474D` | Anel de foco e linha vertical tracejada do tooltip |
 
-Branco puro como anel de foco seria agressivo sobre preto — por isso `#3A3A3A` com
+Branco puro como anel de foco seria agressivo sobre preto — por isso `#2C474D` com
 offset, não `#FFFFFF`.
 
 ## Texto — três degraus, sem quarto
 
 | Token | Valor | Uso exclusivo |
 | --- | --- | --- |
-| `--color-text` | `#FAFAFA` | Números monetários, títulos, valores em foco |
-| `--color-text-muted` | `#8A8A8A` | Rótulos, descrições, legendas. Contraste 5:1 sobre `--color-surface` |
-| `--color-text-faint` | `#5E5E5E` | **Só** eixos de gráfico, abreviações de mês no heatmap, timestamps relativos |
+| `--color-text` | `#FCFAF8` | Números monetários, títulos, valores em foco |
+| `--color-text-muted` | `#8B9C9F` | Rótulos, descrições, legendas. Contraste 6,2:1 sobre `--color-surface` |
+| `--color-text-faint` | `#5A6C70` | **Só** eixos de gráfico, abreviações de mês no heatmap, timestamps relativos |
 
 `--color-text-faint` fica abaixo do contraste mínimo. Só é aceitável porque a
 informação que carrega é redundante com outro elemento visível na mesma tela.
@@ -33,7 +38,7 @@ Nunca use para dado essencial.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--color-up` | `#22C55E` | Alta |
+| `--color-up` | `#4FD76A` | Alta |
 | `--color-down` | `#F04438` | Baixa |
 
 Ambos foram deliberadamente clareados em relação aos tons padrão do Tailwind para
@@ -46,7 +51,7 @@ rápidas, gráficos futuros.
 
 | Token | Valor | Classe |
 | --- | --- | --- |
-| `--color-asset-stocks` | `#22C55E` | Ações Brasil |
+| `--color-asset-stocks` | `#4FD76A` | Ações Brasil |
 | `--color-asset-etf` | `#3B82F6` | ETFs Internacionais |
 | `--color-asset-reit` | `#EAB308` | Fundos Imobiliários |
 | `--color-asset-fixed` | `#8B5CF6` | Renda Fixa |
@@ -79,13 +84,13 @@ importante — por isso nenhum outro card pode ganhar gradiente.
 
 | Nível | Valor |
 | --- | --- |
-| 0 | `#1C1C14` |
-| 1 | `#3A3A1E` |
-| 2 | `#5C5A26` |
-| 3 | `#85802F` |
-| 4 | `#ADA53C` |
-| 5 | `#D6CC50` |
-| 6 | `#FAE96B` |
+| 0 | `#0F1F21` |
+| 1 | `#113A35` |
+| 2 | `#0F5A47` |
+| 3 | `#137D56` |
+| 4 | `#3FA356` |
+| 5 | `#7FCB4A` |
+| 6 | `#B6F23C` |
 
 Do oliva escuríssimo ao amarelo luminoso. A distribuição dos níveis é enviesada
 para baixo (ver `03-widgets.md`): muitos dias vazios, poucos dias intensos.
@@ -94,8 +99,8 @@ para baixo (ver `03-widgets.md`): muitos dias vazios, poucos dias intensos.
 
 | Token | Valor |
 | --- | --- |
-| `--skeleton-from` | `#1A1A1A` |
-| `--skeleton-to` | `#242424` |
+| `--skeleton-from` | `#13232A` |
+| `--skeleton-to` | `#1B2F35` |
 
 Jamais tons claros. Sobre preto, um shimmer claro produz flash agressivo.
 
@@ -168,7 +173,7 @@ Só existem onde há flutuação real.
 | `--shadow-tooltip` | `0 8px 24px rgba(0,0,0,0.65)` | Tooltip pill branca do gráfico |
 | `--shadow-object` | `0 20px 40px rgba(0,0,0,0.7)` | Cadeado 3D |
 
-Cards **não** recebem sombra. Sobre `#0A0A0A` ela simplesmente desaparece e só
+Cards **não** recebem sombra. Sobre o fundo escuro ela simplesmente desaparece e só
 adiciona peso ao DOM.
 
 ## Espaçamento

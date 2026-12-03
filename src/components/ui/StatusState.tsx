@@ -81,7 +81,7 @@ export function ErrorState({
           <button
             type="button"
             onClick={onRetry}
-            className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium transition-colors"
+            className="text-13 border-border bg-surface-sunken hover:border-focus h-9 rounded-full border px-4 font-medium press"
           >
             Tentar novamente
           </button>

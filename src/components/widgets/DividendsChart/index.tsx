@@ -5,6 +5,7 @@ import { Bar, BarChart, Cell, ResponsiveContainer } from "recharts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Widget } from "@/components/ui/Widget";
 import { useDividends } from "@/hooks/queries";
+import { creditDate } from "@/lib/dividends";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatMonthAbbr, formatPercent } from "@/lib/format";
 import type { DividendsReport } from "@/types/domain";
@@ -97,7 +98,7 @@ export function DividendsChart({
         const focused = data[highlighted] ?? data[last];
         /** Quantos creditos formam a barra em foco — a barra sozinha nao diz. */
         const credits = report.payments.filter(
-          (payment) => payment.status === "paid" && payment.payDate.startsWith(focused.month),
+          (payment) => payment.status === "paid" && creditDate(payment).startsWith(focused.month),
         ).length;
 
         const select = (month: string) => onSelectMonth?.(month === selectedMonth ? null : month);

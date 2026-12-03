@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { AssetIcon } from "@/components/ui/AssetIcon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -24,6 +25,9 @@ import type { AssetClass, Decimal, Position } from "@/types/domain";
  * logos existirem como asset; a forma e o tamanho já são os finais.
  */
 const USES_LOGO = new Set<AssetClass>(["stocks", "stocks-us", "bdr"]);
+
+const SHORT_DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+const shortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T00:00:00Z`));
 
 /** Cripto precisa de casas; ação e cota, não. */
 function quantityOf(position: Position) {
@@ -80,6 +84,7 @@ export function AssetsTable({
   /** Abre o lançamento já configurado para o ativo da linha. */
   onAddEntry: (position: Position) => void;
 }) {
+  const router = useRouter();
   /**
    * A meta é da classe, dividida por igual entre as posições: sete ações com
    * meta de 30% dão 4,29% cada. É convenção — o produto não sabe qual ação
@@ -88,7 +93,7 @@ export function AssetsTable({
   const perPosition = targetPerPosition(target, positions.length);
 
   return (
-    <div className="border-border -mx-1 overflow-x-auto border-t px-1">
+    <div className="border-border relative -mx-1 overflow-x-auto border-t px-1">
       <table className="w-full min-w-[960px] border-collapse text-left">
         <caption className="sr-only">Ativos em {label}</caption>
 
@@ -145,6 +150,13 @@ export function AssetsTable({
                   <span className="min-w-0">
                     <span className="text-14 block font-medium">{position.symbol}</span>
                     <span className="text-13 text-text-muted block truncate">{position.name}</span>
+                    {position.pendingSplit && (
+                      <span className="text-12 text-text-muted mt-1 flex items-center gap-1">
+                        <TriangleAlert size={12} strokeWidth={2} className="text-down shrink-0" aria-hidden />
+                        Desdobramento {position.pendingSplit.from}:{position.pendingSplit.to} em{" "}
+                        {shortDate(position.pendingSplit.date)} não lançado
+                      </span>
+                    )}
                   </span>
                 </span>
               </th>
@@ -156,7 +168,19 @@ export function AssetsTable({
                 {formatCurrency(position.averagePrice)}
               </td>
               {/* Preço é dado público de mercado: sem `data-sensitive`. */}
-              <td className={CELL}>{formatCurrency(position.lastPrice)}</td>
+              <td
+                className={CELL}
+                title={
+                  position.priceSource === "last-trade" && position.priceDate
+                    ? `Último preço lançado, em ${shortDate(position.priceDate)}`
+                    : undefined
+                }
+              >
+                {formatCurrency(position.lastPrice)}
+                {position.priceSource === "last-trade" && position.priceDate && (
+                  <span className="sr-only">, último preço lançado, em {shortDate(position.priceDate)}</span>
+                )}
+              </td>
               <td className={CELL}>
                 <Variation value={position.dailyChangePercent} size="md" />
               </td>
@@ -182,7 +206,7 @@ export function AssetsTable({
               <td className="py-3 pr-1 pl-4 text-right">
                 <AssetOptionsMenu
                   label={position.symbol}
-                  items={assetMenuItems(() => onAddEntry(position))}
+                  items={assetMenuItems(position.symbol, () => onAddEntry(position), router.push)}
                 />
               </td>
             </tr>

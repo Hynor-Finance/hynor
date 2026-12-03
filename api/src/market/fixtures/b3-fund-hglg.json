@@ -1,0 +1,72 @@
+{
+ "fund": "FII HGLG PAX",
+ "code": "HGLG",
+ "cashDividends": [
+  {
+   "assetIssued": "BRHGLGCTF004",
+   "paymentDate": "14/12/2026",
+   "rate": "1,17000000000",
+   "relatedTo": "Novembro/2026",
+   "approvedOn": "30/11/2026",
+   "isinCode": "BRHGLGCTF004",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/11/2026",
+   "remarks": ""
+  },
+  {
+   "assetIssued": "BRHGLGR26M17",
+   "paymentDate": "14/12/2026",
+   "rate": "1,17000000000",
+   "relatedTo": "Novembro/2026",
+   "approvedOn": "30/11/2026",
+   "isinCode": "BRHGLGR26M17",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/11/2026",
+   "remarks": ""
+  },
+  {
+   "assetIssued": "BRHGLGCTF004",
+   "paymentDate": "16/11/2026",
+   "rate": "1,17000000000",
+   "relatedTo": "OUTUBRO/2026",
+   "approvedOn": "30/10/2026",
+   "isinCode": "BRHGLGCTF004",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/10/2026",
+   "remarks": ""
+  },
+  {
+   "assetIssued": "BRHGLGR26M17",
+   "paymentDate": "16/11/2026",
+   "rate": "1,17000000000",
+   "relatedTo": "OUTUBRO/2026",
+   "approvedOn": "30/10/2026",
+   "isinCode": "BRHGLGR26M17",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/10/2026",
+   "remarks": ""
+  },
+  {
+   "assetIssued": "BRHGLGCTF004",
+   "paymentDate": "15/10/2026",
+   "rate": "1,17000000000",
+   "relatedTo": "SETEMBRO/2026",
+   "approvedOn": "30/09/2026",
+   "isinCode": "BRHGLGCTF004",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/09/2026",
+   "remarks": ""
+  },
+  {
+   "assetIssued": "BRHGLGR26M17",
+   "paymentDate": "15/10/2026",
+   "rate": "1,09200000000",
+   "relatedTo": "SETEMBRO/2026",
+   "approvedOn": "30/09/2026",
+   "isinCode": "BRHGLGR26M17",
+   "label": "RENDIMENTO",
+   "lastDatePrior": "30/09/2026",
+   "remarks": ""
+  }
+ ]
+}

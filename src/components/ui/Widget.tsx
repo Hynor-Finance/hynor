@@ -1,6 +1,7 @@
 "use client";
 
 import type { UseQueryResult } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/StatusState";
@@ -34,7 +35,8 @@ export function Widget<T>({
 }: WidgetProps<T>) {
   return (
     <Card className={cn("flex flex-col", className)}>
-      <div className="mb-4 flex items-center justify-between gap-4">
+      {/* `flex-wrap`: em tela estreita a ação desce para baixo do título em vez de vazar do card. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h2 className="text-16 font-medium">{title}</h2>
         {action}
       </div>
@@ -55,11 +57,8 @@ export function Widget<T>({
 /** Link discreto do cabeçalho, como "Ver todos" no mockup. */
 export function WidgetLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      className="text-13 text-text-muted hover:text-text shrink-0 transition-colors"
-    >
+    <Link href={href} className="text-13 text-text-muted hover:text-text shrink-0 transition-colors">
       {children}
-    </a>
+    </Link>
   );
 }

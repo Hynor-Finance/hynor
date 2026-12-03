@@ -68,7 +68,7 @@ function Row({
 }
 
 const RESET_BUTTON =
-  "text-13 border-border bg-surface-sunken hover:border-focus flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium transition-colors";
+  "text-13 border-border bg-surface-sunken hover:border-focus press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium";
 
 /**
  * Preferencias do dispositivo.
@@ -84,7 +84,7 @@ const RESET_BUTTON =
 export function PreferencesCard({ className }: { className?: string }) {
   const privacy = usePrivacyStore((state) => state.enabled);
   const togglePrivacy = usePrivacyStore((state) => state.toggle);
-  const setOrder = useLayoutStore((state) => state.setOrder);
+  const resetLayout = useLayoutStore((state) => state.reset);
   const resetTargets = useTargetAllocationStore((state) => state.reset);
 
   return (
@@ -108,10 +108,10 @@ export function PreferencesCard({ className }: { className?: string }) {
 
         <Row
           title="Ordem do painel"
-          description="Devolve os oito widgets do início às posições originais."
+          description="Devolve os oito widgets do início, inclusive os ocultos, às posições originais."
         >
-          {/* Array vazio: a ordem é reconciliada com o catálogo na leitura. */}
-          <button type="button" onClick={() => setOrder([])} className={RESET_BUTTON}>
+          {/* Ordem vazia: é reconciliada com o catálogo na leitura. */}
+          <button type="button" onClick={resetLayout} className={RESET_BUTTON}>
             <RotateCcw size={14} strokeWidth={2} aria-hidden />
             Restaurar
           </button>

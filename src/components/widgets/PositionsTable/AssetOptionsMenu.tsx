@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  BookOpen,
-  Columns3,
-  List,
-  MoreHorizontal,
-  Plus,
-  StickyNote,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { List, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -18,7 +9,7 @@ import { cn } from "@/lib/cn";
 type Item = {
   label: string;
   icon: LucideIcon;
-  onSelect?: () => void;
+  onSelect: () => void;
   /** Separado e em vermelho, no fim da lista. */
   destructive?: boolean;
 };
@@ -120,7 +111,7 @@ export function AssetOptionsMenu({ label, items }: { label: string; items: Item[
                   role="menuitem"
                   onClick={() => {
                     close();
-                    item.onSelect?.();
+                    item.onSelect();
                   }}
                   className={cn(
                     "text-14 hover:bg-surface flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-left transition-colors",
@@ -140,20 +131,22 @@ export function AssetOptionsMenu({ label, items }: { label: string; items: Item[
 }
 
 /**
- * Itens do menu, na ordem do desenho.
+ * Itens do menu do ativo.
  *
- * Só o primeiro faz algo hoje. Os outros cinco são os lugares onde as telas
- * seguintes vão entrar — deixá-los visíveis e inertes é o mesmo tratamento que
- * "Adicionar widget" e "Depositar" já recebem no produto, e mostra o caminho
- * sem fingir que ele existe.
+ * So entra aqui o que funciona: registrar um lancamento do ativo, ou ver os
+ * que ja existem — no historico, filtrado por ele, onde tambem se exclui.
  */
-export function assetMenuItems(onAddEntry: () => void): Item[] {
+export function assetMenuItems(
+  symbol: string,
+  onAddEntry: () => void,
+  navigate: (href: string) => void,
+): Item[] {
   return [
     { label: "Adicionar lançamento", icon: Plus, onSelect: onAddEntry },
-    { label: "Ver lançamentos", icon: List },
-    { label: "Ver fundamentos", icon: BookOpen },
-    { label: "Minhas observações", icon: StickyNote },
-    { label: "Editar colunas", icon: Columns3 },
-    { label: "Excluir", icon: Trash2, destructive: true },
+    {
+      label: "Ver lançamentos",
+      icon: List,
+      onSelect: () => navigate(`/historico?ativo=${encodeURIComponent(symbol)}`),
+    },
   ];
 }

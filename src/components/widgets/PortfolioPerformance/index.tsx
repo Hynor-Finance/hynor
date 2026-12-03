@@ -1,5 +1,6 @@
 "use client";
 
+import { LineChart } from "lucide-react";
 import { useState } from "react";
 import {
   Area,
@@ -13,10 +14,10 @@ import {
 import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { ErrorState } from "@/components/ui/StatusState";
+import { EmptyState, ErrorState } from "@/components/ui/StatusState";
 import { usePerformance } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
-import { formatAxisDate, formatCurrency } from "@/lib/format";
+import { formatAxisDate, formatAxisTime, formatCurrency } from "@/lib/format";
 import type { PerformanceRange } from "@/types/domain";
 
 const RANGES = [
@@ -46,6 +47,22 @@ const TICK_FOCUS_RADIUS = 38;
 const TICK_INSET = 0.045;
 
 type Point = { at: string; value: number };
+
+/**
+ * Folga vertical proporcional à amplitude da série.
+ *
+ * Uma folga fixa em reais achata a curva de uma carteira grande e faz a de
+ * uma pequena flutuar no meio do card. 12% da amplitude (ou 0,5% do valor,
+ * numa série parada) mantém a forma com respiro nas pontas.
+ */
+function yDomain(points: Point[]): [number, number] {
+  if (points.length === 0) return [0, 1];
+  const values = points.map((point) => point.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pad = (max - min) * 0.12 || Math.abs(max) * 0.005 || 1;
+  return [min - pad, max + pad];
+}
 
 /** Resumo falado da serie, para o `<desc>` do SVG. */
 function describeSeries(points: Point[]) {
@@ -108,12 +125,15 @@ function AxisTick({
   y,
   payload,
   cursorX,
+  intraday,
 }: {
   // O Recharts tipa as coordenadas como `string | number`.
   x?: string | number;
   y?: string | number;
   payload?: { value?: string };
   cursorX: number | null;
+  /** 1D: hora no eixo, em vez do dia. */
+  intraday: boolean;
 }) {
   const tickX = Number(x ?? 0);
   const focused = cursorX !== null && Math.abs(tickX - cursorX) < TICK_FOCUS_RADIUS;
@@ -126,7 +146,7 @@ function AxisTick({
       textAnchor="middle"
       className={cn("text-11 transition-colors", focused ? "fill-text" : "fill-text-faint")}
     >
-      {formatAxisDate(payload?.value ?? "")}
+      {intraday ? formatAxisTime(payload?.value ?? "") : formatAxisDate(payload?.value ?? "")}
     </text>
   );
 }
@@ -169,6 +189,12 @@ export function PortfolioPerformance({ className }: { className?: string }) {
         <PerformanceSkeleton />
       ) : query.isError ? (
         <ErrorState onRetry={() => void query.refetch()} />
+      ) : points.length < 2 ? (
+        <EmptyState
+          icon={LineChart}
+          title="Sem histórico neste período"
+          description="A evolução aparece a partir do primeiro lançamento. Experimente um período maior."
+        />
       ) : (
         // Margens negativas: no mockup a série sangra até quase a borda do card.
         <div data-sensitive className="-mx-3 min-h-0 flex-1">
@@ -201,10 +227,10 @@ export function PortfolioPerformance({ className }: { className?: string }) {
                 axisLine={false}
                 tickLine={false}
                 interval={0}
-                tick={(props) => <AxisTick {...props} cursorX={cursorX} />}
+                tick={(props) => <AxisTick {...props} cursorX={cursorX} intraday={range === "1d"} />}
               />
               {/* Sem eixo Y visível; o domínio existe só para dar folga à série. */}
-              <YAxis hide domain={["dataMin - 2000", "dataMax + 2000"]} />
+              <YAxis hide domain={yDomain(points)} />
 
               <Tooltip
                 content={<ValueTooltip />}

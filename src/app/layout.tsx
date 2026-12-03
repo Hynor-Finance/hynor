@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 
-import { Dock } from "@/components/layout/Dock";
-
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -15,13 +13,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Madsen Capital",
+  title: "Hynor",
   description: "Dashboard de gestao patrimonial.",
 };
 
-// O preto nao e um tema alternativo do produto: e a identidade dele.
+// O escuro petróleo da Hynor nao e um tema alternativo: e a identidade do produto.
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#061214",
   colorScheme: "dark",
 };
 
@@ -31,15 +29,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh">
         <Providers>
           {children}
-
-          {/*
-            A dock mora no layout, nao na casca de cada pagina.
-            Renderizada por rota, ela desmontava e remontava a cada navegacao,
-            e o circulo indicador aparecia direto na posicao nova em vez de
-            deslizar ate ela. No layout ela sobrevive a troca de pagina, que e
-            o que permite a transicao acontecer.
-          */}
-          <Dock />
         </Providers>
       </body>
     </html>

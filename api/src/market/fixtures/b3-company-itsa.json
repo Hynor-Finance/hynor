@@ -1,0 +1,134 @@
+[
+ {
+  "tradingName": "ITAUSA      ",
+  "code": "ITSA",
+  "cashDividends": [
+   {
+    "assetIssued": "BRITSAACNOR0",
+    "paymentDate": "04/01/2027",
+    "rate": "0,02424250000",
+    "relatedTo": "4º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNOR0",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "30/11/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNPR7",
+    "paymentDate": "04/01/2027",
+    "rate": "0,02424250000",
+    "relatedTo": "4º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNPR7",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "30/11/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNOR0",
+    "paymentDate": "01/10/2026",
+    "rate": "0,02424250000",
+    "relatedTo": "3º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNOR0",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "31/08/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNPR7",
+    "paymentDate": "01/10/2026",
+    "rate": "0,02424250000",
+    "relatedTo": "3º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNPR7",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "31/08/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNOR0",
+    "paymentDate": "28/08/2026",
+    "rate": "0,13800000000",
+    "relatedTo": "Anual/2026",
+    "approvedOn": "15/06/2026",
+    "isinCode": "BRITSAACNOR0",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "18/06/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNPR7",
+    "paymentDate": "28/08/2026",
+    "rate": "0,13800000000",
+    "relatedTo": "Anual/2026",
+    "approvedOn": "15/06/2026",
+    "isinCode": "BRITSAACNPR7",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "18/06/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNOR0",
+    "paymentDate": "01/07/2026",
+    "rate": "0,02424250000",
+    "relatedTo": "2º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNOR0",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "29/05/2026",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNPR7",
+    "paymentDate": "01/07/2026",
+    "rate": "0,02424250000",
+    "relatedTo": "2º Trimestre/2026",
+    "approvedOn": "09/02/2026",
+    "isinCode": "BRITSAACNPR7",
+    "label": "JRS CAP PROPRIO",
+    "lastDatePrior": "29/05/2026",
+    "remarks": ""
+   }
+  ],
+  "stockDividends": [
+   {
+    "assetIssued": "BRITSAACNOR0",
+    "factor": "2,00000000000",
+    "approvedOn": "15/12/2025",
+    "isinCode": "BRITSAACNOR0",
+    "label": "BONIFICACAO",
+    "lastDatePrior": "18/12/2025",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "BRITSAACNPR7",
+    "factor": "2,00000000000",
+    "approvedOn": "15/12/2025",
+    "isinCode": "BRITSAACNPR7",
+    "label": "BONIFICACAO",
+    "lastDatePrior": "18/12/2025",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "",
+    "factor": "100,00000000000",
+    "approvedOn": "06/07/2012",
+    "isinCode": "BRITSAR14OR8",
+    "label": "RESG TOTAL RV",
+    "lastDatePrior": "06/07/2012",
+    "remarks": ""
+   },
+   {
+    "assetIssued": "",
+    "factor": "100,00000000000",
+    "approvedOn": "06/07/2012",
+    "isinCode": "BRITSAR14PR5",
+    "label": "RESG TOTAL RV",
+    "lastDatePrior": "06/07/2012",
+    "remarks": ""
+   }
+  ]
+ }
+]

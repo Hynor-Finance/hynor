@@ -63,7 +63,7 @@ export function ProfileCard({ className }: { className?: string }) {
 
           <dl className="mt-6 flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-13 text-text-muted">Plano</dt>
+              <dt className="text-13 text-text-muted">Acesso</dt>
               <dd className="text-14">{query.data.planLabel}</dd>
             </div>
 
@@ -100,6 +100,9 @@ export function ProfileCard({ className }: { className?: string }) {
 
           <div className="border-border mt-6 border-t pt-5">
             <p className="text-13 text-text-muted mb-3">Corretoras conectadas</p>
+            {query.data.brokers.length === 0 && (
+              <p className="text-14 text-text-muted">Nenhuma corretora conectada ainda.</p>
+            )}
             <ul className="flex flex-col gap-3">
               {query.data.brokers.map((broker) => (
                 <li key={broker.id} className="flex items-center gap-3">

@@ -1,0 +1,9 @@
+# Desenvolvimento: só o Postgres, exposto em 127.0.0.1:5432, para rodar
+# `npm run dev` (dashboard) e `npm run dev --prefix api` fora do Docker.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"

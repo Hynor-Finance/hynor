@@ -138,7 +138,7 @@ export function TradingActivity({ className }: { className?: string }) {
             Manter as duas somaria 4px e deslocaria o bloco inteiro, que e
             centralizado no card.
           */}
-          <div className="-mx-1 overflow-x-auto px-1 pt-1">
+          <div className="relative -mx-1 overflow-x-auto px-1 pt-1">
             <div
               ref={gridRef}
               role="group"

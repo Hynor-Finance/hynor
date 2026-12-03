@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { Pill } from "@/components/ui/Pill";
@@ -98,10 +98,12 @@ export function LearningGuides({ className }: { className?: string }) {
             <ul className="mt-4 grid flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {shown.map((guide) => (
                 <li key={guide.id} className="flex">
-                  <a
-                    href="/educacao"
-                    className="group/guide border-border rounded-card hover:border-focus flex flex-1 flex-col border p-4 transition-colors"
-                  >
+                  {/*
+                    Sem link: o guia ainda nao tem pagina propria. Um card
+                    clicavel que leva para a mesma tela ensina que o produto
+                    mente — o selo "Em breve" diz a verdade.
+                  */}
+                  <div className="border-border rounded-card flex flex-1 flex-col border p-4">
                     <span className="flex items-center gap-2">
                       <span className="text-12 text-text-muted">{guide.category}</span>
                       {guide.exclusive && (
@@ -114,7 +116,7 @@ export function LearningGuides({ className }: { className?: string }) {
                       )}
                     </span>
 
-                    <span className="text-14 group-hover/guide:text-text mt-2 block font-medium">
+                    <span className="text-14 mt-2 block font-medium">
                       {guide.title}
                     </span>
                     <span className="text-13 text-text-muted mt-1.5 block">
@@ -123,14 +125,9 @@ export function LearningGuides({ className }: { className?: string }) {
 
                     <span className="text-12 text-text-faint mt-auto flex items-center gap-2 pt-4">
                       {LEVEL_LABEL[guide.level]} · {guide.minutes} min
-                      <ArrowUpRight
-                        size={14}
-                        strokeWidth={2}
-                        aria-hidden
-                        className="text-text-muted group-hover/guide:text-text ml-auto transition-colors"
-                      />
+                      <span className="text-text-muted ml-auto">Em breve</span>
                     </span>
-                  </a>
+                  </div>
                 </li>
               ))}
             </ul>

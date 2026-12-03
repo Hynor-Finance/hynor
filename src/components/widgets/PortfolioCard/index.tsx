@@ -1,12 +1,15 @@
 "use client";
 
 import { ChevronRight, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 
 import { ASSET_COLOR, AllocationBar } from "@/components/ui/Allocation";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/StatusState";
+import { AddEntryModal } from "@/components/widgets/PositionsTable/AddEntryModal";
 import { Variation } from "@/components/ui/Variation";
 import { usePortfolio } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
@@ -34,6 +37,7 @@ function PortfolioSkeleton() {
 
 export function PortfolioCard({ className }: { className?: string }) {
   const query = usePortfolio();
+  const [adding, setAdding] = useState(false);
 
   return (
     <Card className={cn("flex flex-col", className)}>
@@ -41,12 +45,14 @@ export function PortfolioCard({ className }: { className?: string }) {
         <h2 className="text-16 font-medium">Meu portfólio</h2>
         <button
           type="button"
-          className="text-13 border-border bg-surface-sunken hover:border-focus flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium transition-colors"
+          onClick={() => setAdding(true)}
+          className="text-13 border-border bg-surface-sunken hover:border-focus press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium"
         >
           {/* Aqui o "+" vem antes do texto, ao contrário de "Adicionar widget". */}
           <Plus size={16} strokeWidth={2} aria-hidden />
-          Depositar
+          Aportar
         </button>
+        <AddEntryModal open={adding} onClose={() => setAdding(false)} />
       </div>
 
       {query.isPending ? (
@@ -122,13 +128,18 @@ export function PortfolioCard({ className }: { className?: string }) {
             ))}
           </ul>
 
-          <a
+          <Link
             href="/carteira"
-            className="text-13 bg-surface-sunken hover:text-text text-text-muted mt-5 flex h-11 items-center justify-center gap-2 rounded-full font-medium transition-colors"
+            className="text-13 bg-surface-sunken hover:text-text text-text-muted press group/all mt-5 flex h-11 items-center justify-center gap-2 rounded-full font-medium"
           >
             Ver todos os ativos
-            <ChevronRight size={16} strokeWidth={2} aria-hidden />
-          </a>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden
+              className="transition-transform duration-[var(--duration-hover)] group-hover/all:translate-x-0.5"
+            />
+          </Link>
         </>
       )}
     </Card>

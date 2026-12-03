@@ -1,4 +1,4 @@
-# Madsen Capital — Dashboard
+# Hynor — Dashboard
 
 Dashboard de gestão patrimonial. Interface dark-only, bento grid de widgets arrastáveis,
 fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`.
@@ -14,9 +14,10 @@ fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`
 | `docs/04-dados.md` | Camada de dados fase 1 (mock) e fase 2 (NestJS + Postgres) |
 | `docs/05-estados-a11y.md` | Loading / empty / error, modo privacidade, acessibilidade |
 | `docs/06-roadmap.md` | Ordem de implementação em etapas verificáveis |
-| `docs/07-marca.md` | Logo: assets, geometria, gradiente metálico, regras de uso |
+| `docs/07-marca.md` | Logo: assets, geometria, degradê lima → verde-água, regras de uso |
 | `docs/08-carteira.md` | Rotas `/carteira` e `/carteira/distribuicao`: casca, tabela de ativos, metas |
 | `docs/09-paginas.md` | As sete rotas do produto e a receita para acrescentar outra |
+| `docs/10-self-hosting.md` | Instalação com Docker, backup, atualização, modelo de segurança |
 
 ## Regras invioláveis
 
@@ -57,6 +58,15 @@ npm run lint       # eslint
 npm run typecheck  # tsc --noEmit
 npm test           # runner nativo do Node, sem dependência extra
 npm run check      # typecheck + lint + test + build
+```
+
+A API mora em `api/`, pacote próprio (NestJS 12, ESM, Drizzle):
+
+```bash
+npm run dev --prefix api        # :4000, lê o .env da raiz
+npm run test --prefix api       # cripto, TOTP, ledger, CSV, cotações, TWR/TIR — runner nativo do Node
+npm run typecheck --prefix api
+npm run db:generate --prefix api  # nova migration a partir de api/src/db/schema.ts
 ```
 
 Antes de dar qualquer tarefa por concluída: `npm run check`.

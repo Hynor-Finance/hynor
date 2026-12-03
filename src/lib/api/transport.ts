@@ -15,31 +15,23 @@
  *
  * Por isso o mock também monta o envelope e o desembrulha: o formato que os
  * hooks veem hoje é exatamente o que verão depois.
+ *
+ * A migração é por recurso: um caminho entra em `REMOTE` quando o endpoint
+ * existe na API (`lib/api/http.ts` faz a chamada), e os hooks que o leem
+ * seguem sem mudar.
  */
 
 import { ApiError, problem, type Envelope } from "@/lib/api/envelope";
+import { http } from "@/lib/api/http";
 import {
-  mockAddWalletEntry,
-  mockAssetCatalog,
   mockAnalysisPosts,
   mockAssetProtection,
-  mockDividends,
-  mockHistory,
   mockGlossary,
   mockGuides,
   mockMarketHighlights,
   mockMarketSentiment,
-  mockPerformance,
-  mockPortfolio,
-  mockProfile,
-  mockRecentActivity,
   mockRecommendedPortfolios,
-  mockReports,
-  mockTradingActivity,
-  mockWallet,
-  mockWalletEntries,
 } from "@/lib/api/mock";
-import { PERFORMANCE_RANGES, type NewWalletEntry, type PerformanceRange } from "@/types/domain";
 
 /**
  * Latência artificial. Sem ela os skeletons nunca aparecem em
@@ -52,16 +44,8 @@ type Handler = (params: URLSearchParams) => unknown;
 
 const HANDLERS: Record<string, Handler> = {
   "/sentiment": () => mockMarketSentiment(),
-  "/portfolio": () => mockPortfolio(),
   "/protection": () => mockAssetProtection(),
   "/market/highlights": () => mockMarketHighlights(),
-  "/trading-activity": () => mockTradingActivity(),
-  "/wallet": () => mockWallet(),
-  "/wallet/catalog": () => mockAssetCatalog(),
-  "/wallet/entries": () => mockWalletEntries(),
-  "/history": () => mockHistory(),
-  "/dividends": () => mockDividends(),
-  "/reports": () => mockReports(),
   "/learning/guides": () => mockGuides(),
   "/learning/glossary": () => mockGlossary(),
   "/analyses": () => mockAnalysisPosts(),
@@ -78,73 +62,51 @@ const HANDLERS: Record<string, Handler> = {
     return post;
   },
   "/portfolios/recommended": () => mockRecommendedPortfolios(),
-  "/profile": () => mockProfile(),
-
-  "/performance": (params) => {
-    const range = params.get("range") ?? "1m";
-    if (!isPerformanceRange(range)) {
-      throw new ApiError(
-        problem(
-          400,
-          "Parâmetro inválido",
-          `Período "${range}" não é reconhecido.`,
-          "/performance",
-        ),
-      );
-    }
-    return mockPerformance(range);
-  },
-
-  "/activity/recent": (params) => {
-    const limit = Number(params.get("limit") ?? 4);
-    return mockRecentActivity(Number.isFinite(limit) ? limit : 4);
-  },
 };
-
-function isPerformanceRange(value: string): value is PerformanceRange {
-  return (PERFORMANCE_RANGES as readonly string[]).includes(value);
-}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
- * Handlers de escrita.
- *
- * Separados dos de leitura pelo mesmo motivo que `POST` nao e `GET`: um muda
- * estado. Na fase 2 esta tabela some junto com a de cima, e `send` vira um
- * `fetch` com `method: "POST"`.
+ * Caminhos já servidos pela API real. A carteira inteira — posições,
+ * lançamentos, histórico, atividade — saiu do mock na etapa 2; performance,
+ * comparação com CDI/Ibovespa e estado das cotações, na etapa 3; proventos,
+ * na etapa 4. Destaques do mercado e conteúdo seguem no mock.
  */
-const MUTATIONS: Record<string, (body: unknown) => unknown> = {
-  "/wallet/entries": (body) => mockAddWalletEntry(body as NewWalletEntry),
-};
+const REMOTE = new Set([
+  "/profile",
+  "/portfolio",
+  "/wallet",
+  "/wallet/catalog",
+  "/wallet/entries",
+  "/history",
+  "/activity/recent",
+  "/trading-activity",
+  "/wallet/imports",
+  "/performance",
+  "/benchmarks",
+  "/market/status",
+  "/market/search",
+  "/market/price",
+  "/dividends",
+]);
 
-export async function send<T>(path: string, body: unknown): Promise<T> {
-  await sleep(MIN_LATENCY_MS + Math.random() * (MAX_LATENCY_MS - MIN_LATENCY_MS));
+/**
+ * Escrita. Só existe na API real: lançamento de mentira não ensina nada a
+ * ninguém sobre a carteira de verdade.
+ */
+export function send<T>(path: string, body: unknown): Promise<T> {
+  return http<T>(path, { method: "POST", body });
+}
 
-  const url = new URL(path, "https://mock.madsencapital.local");
-  const handler = MUTATIONS[url.pathname];
-
-  if (!handler) {
-    throw new ApiError(
-      problem(404, "Recurso não encontrado", `Nenhum handler de escrita para ${url.pathname}.`, url.pathname),
-    );
-  }
-
-  const envelope: Envelope<T> = {
-    data: handler(body) as T,
-    meta: {
-      requestId: crypto.randomUUID(),
-      generatedAt: new Date().toISOString(),
-      source: "mock",
-    },
-  };
-
-  return envelope.data;
+export function remove<T>(path: string): Promise<T> {
+  return http<T>(path, { method: "DELETE" });
 }
 
 export async function request<T>(path: string): Promise<T> {
+  if (REMOTE.has(new URL(path, "https://mock.madsencapital.local").pathname)) return http<T>(path);
+
   await sleep(MIN_LATENCY_MS + Math.random() * (MAX_LATENCY_MS - MIN_LATENCY_MS));
 
   // Base fictícia só para conseguir separar pathname de query string.

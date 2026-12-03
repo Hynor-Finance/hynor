@@ -241,7 +241,7 @@ Protagonista da coluna direita e o único widget que ocupa **duas fileiras**.
 
 Ordem vertical dos elementos:
 
-1. **Cabeçalho** — título "Meu portfólio" e botão pill "+ Depositar" à direita.
+1. **Cabeçalho** — título "Meu portfólio" e botão pill "+ Aportar" à direita, que abre o lançamento.
 2. **Valor total** — 34px peso 600, com a pill de rentabilidade (`↑ 17,85%`)
    alinhada ao **topo** à direita, não ao centro.
 3. **Rótulo de contexto** — 12px `--color-text-muted`: "Rentabilidade no mês".

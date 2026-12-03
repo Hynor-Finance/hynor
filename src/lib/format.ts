@@ -99,16 +99,62 @@ export function parseAmount(text: string): Decimal | null {
 
   const normalized = trimmed.includes(",")
     ? trimmed.replace(/\./g, "").replace(",", ".")
-    : /^\d{1,3}(\.\d{3})+$/.test(trimmed)
+    : // Um grupo de milhar nunca começa em zero: "0.002" é dois milésimos.
+      /^[1-9]\d{0,2}(\.\d{3})+$/.test(trimmed)
       ? trimmed.replace(/\./g, "")
       : trimmed;
 
   return /^\d+(\.\d+)?$/.test(normalized) ? normalized : null;
 }
 
+/**
+ * `quantidade × preço` em centavos, exato: `BigInt` sobre os dígitos, nunca
+ * float. Arredonda meio centavo para longe do zero, como o `numeric` da API.
+ */
+export function multiplyToCents(quantity: Decimal, price: Decimal): bigint {
+  const units = (value: Decimal): [bigint, number] => {
+    const [whole = "0", fraction = ""] = value.split(".");
+    return [BigInt(whole + fraction || "0"), fraction.length];
+  };
+  const [q, qScale] = units(quantity);
+  const [p, pScale] = units(price);
+  const scale = qScale + pScale;
+  const product = q * p * 100n;
+  if (scale === 0) return product;
+  const divisor = 10n ** BigInt(scale);
+  return (product * 2n + divisor) / (divisor * 2n);
+}
+
+/** Centavos inteiros (`bigint`) -> `Decimal` com duas casas. */
+export function centsToDecimal(cents: bigint): Decimal {
+  const negative = cents < 0n;
+  const digits = (negative ? -cents : cents).toString().padStart(3, "0");
+  return `${negative ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 /** `249196` -> `"R$ 249.196,00"` */
 export function formatCurrency(value: MoneyInput): string {
   return withTypographicMinus(currencyFormatter.format(toNumber(value)));
+}
+
+/**
+ * Valor por ação ou cota: `"0.0242425"` -> `"R$ 0,0242425"` · `"1.05610816"` -> `"R$ 1,06"`.
+ *
+ * Abaixo de R$ 1 o centavo esconde o que foi declarado — o JCP de R$ 0,0242425
+ * viraria "R$ 0,02" e a conta da linha deixaria de fechar. Até oito casas — a
+ * precisão que a API guarda —, sem zeros à direita além dos dois de praxe.
+ */
+export function formatPerShare(value: MoneyInput): string {
+  const amount = toNumber(value);
+  if (Math.abs(amount) >= 1) return formatCurrency(value);
+  return withTypographicMinus(
+    new Intl.NumberFormat(LOCALE, {
+      style: "currency",
+      currency: "BRL",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 8,
+    }).format(amount),
+  );
 }
 
 /**
@@ -299,6 +345,12 @@ export function formatRelativeDateTime(value: DateInput, options: DateFormatOpti
 export function formatAxisDate(value: DateInput, options: DateFormatOptions = {}): string {
   const parts = calendarParts(toDate(value), options.timeZone);
   return `${String(parts.day).padStart(2, "0")} ${MONTHS_ABBR[parts.month - 1]}`;
+}
+
+/** `"14:30"` — eixo X do gráfico de um dia, no fuso de quem olha. */
+export function formatAxisTime(value: DateInput, options: DateFormatOptions = {}): string {
+  const parts = calendarParts(toDate(value), options.timeZone);
+  return `${parts.hour}:${parts.minute}`;
 }
 
 /** `"Mai"` — abreviacoes sob o heatmap. */

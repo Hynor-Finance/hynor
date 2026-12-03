@@ -36,6 +36,84 @@ export type PerformanceSeries = {
   points: PerformancePoint[];
 };
 
+// ------------------------------------------------- comparação com referências
+
+export const BENCHMARK_PERIODS = ["mtd", "ytd", "12m", "all"] as const;
+export type BenchmarkPeriod = (typeof BENCHMARK_PERIODS)[number];
+
+export type BenchmarkPoint = {
+  /** `AAAA-MM-DD`. */
+  date: string;
+  /** Retornos acumulados desde a base, em pontos percentuais. */
+  portfolio: number;
+  cdi: number | null;
+  ibovespa: number | null;
+};
+
+/**
+ * A carteira contra CDI e Ibovespa num período.
+ *
+ * `twr` é a rentabilidade da carteira (aportes não contam como ganho) — a que
+ * se compara com índice. `irr` é a TIR: o retorno do dinheiro, pesando quando
+ * cada real entrou. `irrAnnual` só vem com período de um ano ou mais.
+ */
+export type BenchmarkComparison =
+  | { period: BenchmarkPeriod; available: false; reason?: "off" | "empty" }
+  | {
+      period: BenchmarkPeriod;
+      available: true;
+      base: string;
+      end: string;
+      portfolio: { twr: number | null; irr: number | null; irrAnnual: number | null };
+      cdi: number | null;
+      ibovespa: number | null;
+      /** Quanto do CDI a carteira entregou, em %. `null` se o CDI do período não é positivo. */
+      percentOfCdi: number | null;
+      series: BenchmarkPoint[];
+    };
+
+// ---------------------------------------------------------------- cotações
+
+export type PriceSource = "quote" | "last-trade";
+
+export type MarketAssetStatus = {
+  symbol: string;
+  /**
+   * `quoted`: preço vem da fonte. `no-source`: classe sem cotação gratuita
+   * (Tesouro, renda fixa, fundos). `unavailable`: a fonte não conhece o ticker.
+   */
+  status: "quoted" | "pending" | "no-source" | "unavailable" | "error" | "off";
+  lastDate: string | null;
+};
+
+/** Um ativo achado pela busca, já com a classe que a carteira usa. */
+export type TickerSuggestion = {
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  market: "B3" | "EUA" | "Cripto";
+};
+
+/** Fechamento de um ativo numa data, em reais — sugestão de preço do formulário. */
+export type PriceOnDate =
+  | {
+      available: true;
+      price: Decimal;
+      /** O pregão usado: o último até a data pedida. */
+      date: string;
+      source: "yahoo" | "coingecko";
+      /** Ativo em dólar: o preço original e a PTAX usada. */
+      usd?: { price: Decimal; rate: Decimal };
+    }
+  | { available: false; reason: "no-source" | "not-found" | "too-old" | "off" | "error" };
+
+export type MarketStatus = {
+  enabled: boolean;
+  updatedAt: Timestamp | null;
+  assets: MarketAssetStatus[];
+  benchmarks: { name: "cdi" | "ibovespa"; status: string; lastDate: string | null }[];
+};
+
 // -------------------------------------------------------------------- portfolio
 
 /**
@@ -113,6 +191,15 @@ export type Position = {
   share: number;
   /** Emoji usado como avatar enquanto não há logo real. */
   avatar: string;
+  /** Data do preço usado na avaliação, `AAAA-MM-DD`. */
+  priceDate?: string;
+  /** `quote` = fechamento da fonte; `last-trade` = último preço lançado. */
+  priceSource?: PriceSource;
+  /**
+   * Desdobramento que a fonte informa e que não foi lançado: a quantidade
+   * provavelmente está errada a partir dessa data.
+   */
+  pendingSplit?: { date: string; from: number; to: number } | null;
 };
 
 /**
@@ -146,13 +233,18 @@ export type AssetOption = {
   /** Cotação atual, usada como sugestão de preço no lançamento. */
   lastPrice: Decimal;
   avatar: string;
+  /** Quanto se tem hoje — o formulário avisa antes de uma venda maior. */
+  quantity: Decimal;
 };
 
-export const ENTRY_TYPES = ["buy", "sell"] as const;
+export const ENTRY_TYPES = ["buy", "sell", "split"] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
+/** Desdobramento (`from` 1 → `to` 2) ou grupamento (`from` 10 → `to` 1). */
+export type SplitRatio = { from: number; to: number };
+
 /**
- * Um lançamento: compra ou venda registrada pelo usuário.
+ * Um lançamento: compra, venda ou desdobramento registrado pelo usuário.
  *
  * Não é uma ordem — nada é executado. É o registro do que já aconteceu na
  * corretora, e é dele que saem quantidade e preço médio de cada posição.
@@ -169,9 +261,21 @@ export type WalletEntry = {
   price: Decimal;
   /** Corretagem, emolumentos e afins. Entra no custo da posição. */
   fees: Decimal;
+  /** Só em desdobramento; quantidade, preço e taxas vêm zerados. */
+  ratio: SplitRatio | null;
 };
 
-export type NewWalletEntry = Omit<WalletEntry, "id">;
+type NewEntryBase = {
+  symbol: string;
+  assetClass: AssetClass;
+  /** Nome do ativo, só usado quando o ticker aparece pela primeira vez. */
+  name?: string;
+  date: string;
+};
+
+export type NewWalletEntry =
+  | (NewEntryBase & { type: "buy" | "sell"; quantity: Decimal; price: Decimal; fees: Decimal })
+  | (NewEntryBase & { type: "split"; ratio: SplitRatio });
 
 export type Wallet = {
   /** Soma das posições. Não inclui o caixa. */
@@ -180,8 +284,18 @@ export type Wallet = {
   investedValue: Decimal;
   profit: Decimal;
   profitPercent: number;
-  /** Saldo parado, fora das posições. */
-  cash: Decimal;
+  /** Saldo parado, fora das posições. `null` enquanto o caixa não é controlado. */
+  cash: Decimal | null;
+  /** Resultado das vendas já feitas: o que entrou menos o custo do que saiu. */
+  realizedProfit: Decimal;
+  /** Variação do dia em reais e em pontos percentuais, só sobre o que tem cotação. */
+  dailyChange?: Decimal;
+  dailyChangePercent?: number;
+  /**
+   * De onde vem o preço das posições: todas cotadas, algumas, ou nenhuma
+   * (último preço lançado).
+   */
+  priceSource: "last-trade" | "quotes" | "mixed";
   positions: Position[];
   /** Mesma quebra por classe do card de portfólio, na ordem de `ASSET_CLASSES`. */
   groups: WalletClassGroup[];
@@ -261,6 +375,7 @@ export type Transaction = {
   fees: Decimal;
   /** `quantidade × preço`, com as taxas somadas na compra e subtraídas na venda. */
   total: Decimal;
+  ratio: SplitRatio | null;
 };
 
 export type HistorySummary = {
@@ -303,13 +418,22 @@ export type DividendPayment = {
    * não a do pagamento.
    */
   exDate: string;
-  /** Data do crédito em conta. `AAAA-MM-DD`. */
-  payDate: string;
-  /** Valor por cota ou ação. */
+  /**
+   * Data do crédito em conta. `AAAA-MM-DD`. `null` quando a fonte ainda não
+   * marcou (anúncio sem data) ou não publica (dividendo americano, só data-com).
+   */
+  payDate: string | null;
+  /** Valor por cota ou ação, em reais (dólar convertido pela PTAX). */
   perShare: Decimal;
-  /** Quantidade em carteira na data-com. */
+  /** Quantidade em carteira no fim da data-com. */
   quantity: Decimal;
+  /** Quantidade × valor por cota. */
+  gross: Decimal;
+  /** IR retido na fonte: 15% no JCP, 30% no dividendo americano. */
+  withholding: Decimal;
+  /** O que cai na conta: bruto menos retido. */
   total: Decimal;
+  currency: "BRL" | "USD";
   /** `announced` = data-com no futuro, ainda não creditado. */
   status: "paid" | "announced";
 };
@@ -325,6 +449,9 @@ export type DividendBySymbol = {
 };
 
 export type DividendsReport = {
+  /** `false` com as cotações desligadas (`MARKET_DATA=off`): não há fonte de proventos. */
+  available: boolean;
+  reason?: "off";
   months: DividendMonth[];
   /** Soma dos doze meses. */
   total: Decimal;
@@ -336,20 +463,6 @@ export type DividendsReport = {
   payments: DividendPayment[];
   /** Consolidado por ativo nos doze meses, do maior para o menor. */
   bySymbol: DividendBySymbol[];
-};
-
-export const REPORT_FORMATS = ["pdf", "csv", "xlsx"] as const;
-export type ReportFormat = (typeof REPORT_FORMATS)[number];
-
-export type ReportFile = {
-  id: string;
-  title: string;
-  description: string;
-  /** Rótulo do período coberto, ex. "2025" ou "Julho de 2026". */
-  period: string;
-  format: ReportFormat;
-  /** Tamanho aproximado, já formatado. */
-  size: string;
 };
 
 // ----------------------------------------------------------------------- educação
@@ -456,3 +569,73 @@ export type Profile = {
   /** Corretoras conectadas. */
   brokers: { id: string; name: string; connectedAt: Timestamp }[];
 };
+
+// ------------------------------------------------------------------------- acesso
+
+/** Estado da instalação, antes de qualquer login. */
+export type AuthStatus = {
+  /** Nenhuma conta ainda: a primeira tela é a de configuração. */
+  needsSetup: boolean;
+  authenticated: boolean;
+};
+
+/** A conta logada, como `/auth/me` a devolve. Nunca carrega hash nem segredo. */
+export type Account = {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+  role: "owner" | "member";
+  twoFactorEnabled: boolean;
+  /** Códigos de recuperação ainda não usados. */
+  recoveryCodesLeft: number;
+  memberSince: Timestamp;
+};
+
+export type LoginOutcome = { status: "authenticated" } | { status: "mfa_required" };
+
+/** Chave nova do autenticador, pendente até o primeiro código confirmar. */
+export type MfaEnrollment = {
+  /** Base32, para digitar à mão quando a câmera não lê o QR. */
+  secret: string;
+  otpauthUri: string;
+  /** SVG do QR code, gerado pela API. */
+  qrSvg: string;
+};
+
+// ------------------------------------------------------------- importação
+
+export type ImportRow = {
+  /** Linha no arquivo, contando o cabeçalho — a que a planilha mostra. */
+  line: number;
+  date: string;
+  symbol: string;
+  type: "buy" | "sell";
+  quantity: Decimal;
+  price: Decimal;
+  fees: Decimal;
+  assetClass: AssetClass;
+  /** Ticker que ainda não está na carteira. */
+  isNewAsset: boolean;
+  /** Idêntico a um lançamento já gravado; não entra de novo. */
+  duplicate: boolean;
+};
+
+export type ImportPreview = {
+  rows: ImportRow[];
+  newAssets: { symbol: string; name: string; assetClass: AssetClass }[];
+  errors: { line: number; message: string }[];
+  /** Se gravar quebraria a carteira (venda sem compra), o motivo. */
+  problem: string | null;
+};
+
+export type ImportRequest = {
+  csv: string;
+  filename: string;
+  /** Classe escolhida na prévia para cada ticker novo. */
+  classes: Record<string, AssetClass>;
+};
+
+export type ImportResult = { importId: string; imported: number; skipped: number; newAssets: number };
+
+export type ImportBatch = { id: string; filename: string; entryCount: number; createdAt: Timestamp };
