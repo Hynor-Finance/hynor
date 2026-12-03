@@ -20,8 +20,8 @@ sessão nunca cruza domínios, e não há CORS para configurar nem errar.
 ## Instalar
 
 ```bash
-git clone https://github.com/pedromadsenb/madsen-capital-dashboard.git
-cd madsen-capital-dashboard
+git clone https://github.com/pedromadsenb/hynor.git
+cd hynor
 cp .env.example .env
 # preencha:
 #   POSTGRES_PASSWORD=$(openssl rand -hex 24)

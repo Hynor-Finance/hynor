@@ -16,8 +16,8 @@ do servidor dela. Código aberto sob [AGPL-3.0](./LICENSE).
 Precisa só do [Docker](https://docs.docker.com/get-docker/).
 
 ```bash
-git clone https://github.com/pedromadsenb/madsen-capital-dashboard.git
-cd madsen-capital-dashboard
+git clone https://github.com/pedromadsenb/hynor.git
+cd hynor
 cp .env.example .env     # preencha POSTGRES_PASSWORD e APP_SECRET (openssl rand -hex 32)
 docker compose up -d
 # abra http://localhost:3000 e crie a conta principal
