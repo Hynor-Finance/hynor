@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { EyeOff, GripVertical } from "lucide-react";
+import { EyeOff, GripVertical, Pencil } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
@@ -17,6 +17,14 @@ type SortableSlotProps = {
   onHide?: () => void;
   /** Widget oculto: nao arrasta nem recebe drop. */
   disabled?: boolean;
+  /** Modo de edicao do painel: balanca, mostra os controles e trava o conteudo. */
+  editing?: boolean;
+  /** Entra no modo de edicao — o lapis. */
+  onToggleEdit?: () => void;
+  /** Alca de redimensionar, posicionada por quem a cria. So no modo de edicao. */
+  handle?: React.ReactNode;
+  /** Defasagem do balanco, para os cards nao balancarem em unissono. */
+  jiggleDelay?: string;
 };
 
 /**
@@ -38,7 +46,18 @@ type SortableSlotProps = {
  * controle dentro de controle. A alca resolve: e um `<button>` de verdade,
  * alcancavel por Tab, e o unico no que o `KeyboardSensor` observa.
  */
-export function SortableSlot({ id, title, className, children, onHide, disabled }: SortableSlotProps) {
+export function SortableSlot({
+  id,
+  title,
+  className,
+  children,
+  onHide,
+  disabled,
+  editing = false,
+  onToggleEdit,
+  handle,
+  jiggleDelay,
+}: SortableSlotProps) {
   const {
     attributes,
     listeners,
@@ -80,6 +99,7 @@ export function SortableSlot({ id, title, className, children, onHide, disabled 
         // `Translate`, nao `Transform`: escala em card com grafico dentro
         // borra o texto e desalinha o eixo do Recharts.
         transform: CSS.Translate.toString(transform),
+        animationDelay: jiggleDelay,
       }}
       className={cn(
         /**
@@ -91,6 +111,7 @@ export function SortableSlot({ id, title, className, children, onHide, disabled 
         "group/slot relative min-w-0 cursor-grab touch-none",
         // Sombra so aqui: o card arrastado e o unico que de fato flutua.
         isDragging && "rounded-card shadow-dock z-20 cursor-grabbing [&_*]:pointer-events-none",
+        editing && !isDragging && "jiggle",
         className,
       )}
     >
@@ -108,7 +129,7 @@ export function SortableSlot({ id, title, className, children, onHide, disabled 
           // quando o foco chega por codigo, sem gesto de teclado antes.
           "group-hover/slot:opacity-100 focus:opacity-100 focus-visible:opacity-100",
           "hover:text-text",
-          isDragging && "opacity-100",
+          (isDragging || editing) && "opacity-100",
         )}
       >
         <GripVertical size={14} strokeWidth={2} aria-hidden />
@@ -127,12 +148,34 @@ export function SortableSlot({ id, title, className, children, onHide, disabled 
             "press grid size-7 place-items-center rounded-full border opacity-0",
             "group-hover/slot:opacity-100 focus:opacity-100 focus-visible:opacity-100",
             "hover:text-text",
+            editing && "opacity-100",
             isDragging && "hidden",
           )}
         >
           <EyeOff size={13} strokeWidth={2} aria-hidden />
         </button>
       )}
+
+      {/* Só entra no modo. Para sair, a barra "Concluir" ou Esc — um ✓ em cada card seria ruído. */}
+      {onToggleEdit && !editing && (
+        <button
+          type="button"
+          aria-label={`Editar tamanho e posição dos widgets, a partir de ${title}`}
+          title="Editar tamanho e posição"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={onToggleEdit}
+          className={cn(
+            "border-border bg-surface-dock text-text-muted hover:text-text absolute -top-2 -right-2 z-10",
+            "press grid size-7 place-items-center rounded-full border opacity-0",
+            "group-hover/slot:opacity-100 focus:opacity-100 focus-visible:opacity-100",
+            isDragging && "hidden",
+          )}
+        >
+          <Pencil size={13} strokeWidth={2} aria-hidden />
+        </button>
+      )}
+
+      {editing && !isDragging && handle}
 
       {/*
         O alvo do drop precisa de indicacao propria: como nenhum vizinho se
@@ -147,7 +190,20 @@ export function SortableSlot({ id, title, className, children, onHide, disabled 
         )}
       />
 
-      {children}
+      {/*
+        No modo de edicao o conteudo trava: o clique no card e para arrastar,
+        nao para trocar o periodo do grafico. Contorno tracejado diz que o
+        card esta solto.
+      */}
+      <div
+        inert={editing}
+        className={cn(
+          "rounded-card h-full w-full",
+          editing && "outline-focus pointer-events-none outline-1 outline-offset-2 outline-dashed",
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }

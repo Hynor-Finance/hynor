@@ -142,6 +142,30 @@ html[data-privacy="on"] [data-sensitive] {
   }
 }
 
+/**
+ * Balanco do modo de edicao do painel, como icones prontos para mudar de
+ * lugar. `rotate` e nao `transform`: o arraste do dnd-kit escreve
+ * `transform` no mesmo no, e um apagaria o outro. Parado sob o ponteiro, para
+ * dar mira na alca. O bloco de movimento reduzido no fim do arquivo o desliga.
+ */
+@utility jiggle {
+  animation: jiggle 260ms ease-in-out infinite alternate;
+
+  &:hover,
+  &:focus-within {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes jiggle {
+  from {
+    rotate: -0.3deg;
+  }
+  to {
+    rotate: 0.3deg;
+  }
+}
+
 @keyframes skeleton-shimmer {
   from {
     background-position: 200% 0;

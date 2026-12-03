@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import type { Column } from "@/lib/bento-resize";
 import { resolveOrder } from "@/lib/layout-order";
 
 /** Versao na chave: mudanca de formato invalida o persistido em vez de corromper. */
@@ -23,7 +24,18 @@ type LayoutState = {
    */
   hidden: string[];
   setHidden: (id: string, hidden: boolean) => void;
-  /** Ordem original e todos os widgets de volta. */
+  /** Largura escolhida de cada coluna, em unidades do grid. Ausente = padrao. */
+  spans: Partial<Record<Column, number>>;
+  /** Altura escolhida de cada widget, em px — vira o peso flex dele. */
+  heights: Record<string, number>;
+  setSpans: (spans: Partial<Record<Column, number>>) => void;
+  setHeights: (heights: Record<string, number>) => void;
+  /** So os tamanhos voltam ao padrao; ordem e widgets ocultos ficam. */
+  resetSizes: () => void;
+  /** Modo de edicao do painel: cards balancam e mostram a alca. Nao persiste. */
+  editing: boolean;
+  setEditing: (editing: boolean) => void;
+  /** Ordem, tamanhos e todos os widgets de volta. */
   reset: () => void;
 };
 
@@ -39,11 +51,20 @@ export const useLayoutStore = create<LayoutState>()(
             ? [...state.hidden.filter((item) => item !== id), id]
             : state.hidden.filter((item) => item !== id),
         })),
-      reset: () => set({ order: [], hidden: [] }),
+      spans: {},
+      heights: {},
+      setSpans: (spans) => set((state) => ({ spans: { ...state.spans, ...spans } })),
+      setHeights: (heights) => set((state) => ({ heights: { ...state.heights, ...heights } })),
+      resetSizes: () => set({ spans: {}, heights: {} }),
+      editing: false,
+      setEditing: (editing) => set({ editing }),
+      reset: () => set({ order: [], hidden: [], spans: {}, heights: {} }),
     }),
     {
       name: LAYOUT_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
+      // O modo de edicao e do momento: recarregar a pagina sai dele.
+      partialize: ({ order, hidden, spans, heights }) => ({ order, hidden, spans, heights }),
       /**
        * Reidratacao manual, disparada por `useHydrateStores` depois da
        * montagem. Sem isso o primeiro render do cliente ja sairia com a ordem

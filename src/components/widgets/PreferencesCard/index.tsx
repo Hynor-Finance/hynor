@@ -108,7 +108,7 @@ export function PreferencesCard({ className }: { className?: string }) {
 
         <Row
           title="Ordem do painel"
-          description="Devolve os oito widgets do início, inclusive os ocultos, às posições originais."
+          description="Devolve os oito widgets do início, inclusive os ocultos, às posições e tamanhos originais."
         >
           {/* Ordem vazia: é reconciliada com o catálogo na leitura. */}
           <button type="button" onClick={resetLayout} className={RESET_BUTTON}>
