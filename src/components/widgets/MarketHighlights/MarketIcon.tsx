@@ -58,11 +58,11 @@ export function MarketIcon({ id, className }: { id: MarketHighlightId; className
     <span
       aria-hidden
       className={cn(
-        "border-border bg-surface-sunken rounded-avatar grid size-9 shrink-0 place-items-center border",
+        "border-border bg-surface-sunken grid size-8 shrink-0 place-items-center rounded-avatar border",
         className,
       )}
     >
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <defs>
           <linearGradient id={gradient} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--color-brand-lime)" />

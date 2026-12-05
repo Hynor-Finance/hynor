@@ -23,14 +23,14 @@ function formatValue(highlight: MarketHighlight): string {
  * muito diferentes.
  */
 const ROW =
-  "border-border grid min-h-11 flex-1 grid-cols-[36px_minmax(0,1fr)_minmax(0,9.5rem)_5.5rem] items-center gap-x-3 border-t first:border-t-0";
+  "border-border grid min-h-0 flex-1 grid-cols-[32px_minmax(0,1fr)_minmax(0,9.5rem)_5.5rem] items-center gap-x-3 border-t first:border-t-0";
 
 function HighlightsSkeleton() {
   return (
     <ul className="flex flex-1 flex-col">
       {[0, 1, 2, 3].map((row) => (
         <li key={row} className={ROW}>
-          <Skeleton className="rounded-avatar size-9" />
+          <Skeleton className="size-8 rounded-avatar" />
           <Skeleton className="h-3.5 w-20 rounded-full" />
           <Skeleton className="h-3.5 w-[92px] rounded-full" />
           <Skeleton className="h-3.5 w-[64px] rounded-full" />
