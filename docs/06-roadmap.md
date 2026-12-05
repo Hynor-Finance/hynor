@@ -311,9 +311,32 @@ classe, recibos de subscrição, resposta embrulhada em string, dividendo desfei
 do desdobramento) e da conta (data-com, retenção, PTAX, janela de 12 meses);
 carteira de teste com ITSA4, MXRF11, TAEE11, AAPL34 e AAPL contra as fontes reais.
 
+### Etapa 5 — Investimentos fora da bolsa e metas
+
+O Hynor é sobre investimentos, não sobre patrimônio. Imóveis, veículos e dívidas
+ficam fora: não têm cotação, viveriam de valor digitado à mão e envelheceriam, e
+um imóvel ao lado da carteira esconde a alocação e a rentabilidade, que são o
+centro do painel. O que entra é o que o investidor tem fora da B3 e ainda é
+investimento:
+
+- **Renda fixa bancária** — CDB, LCI, LCA e LC, rendendo pela taxa contratada
+  (% do CDI, CDI + spread, prefixado, IPCA + taxa), com vencimento e IR regressivo
+  na marcação. CDI e IPCA vêm do Banco Central, que a API já consulta.
+- **Previdência e fundos** — cota pelos dados abertos da CVM quando houver CNPJ;
+  saldo informado à mão quando não houver.
+- **Caixa e reserva de emergência** — saldo em conta remunerada, para a alocação
+  mostrar quanto está parado.
+- **Metas do investidor** — renda passiva mensal, patrimônio investido até uma
+  data, aporte mensal. Saem do que o painel já calcula (proventos, TWR, posições).
+  As metas de alocação por classe de `08-carteira.md` vivem hoje no cliente e
+  passam para a API nesta etapa.
+
+Tudo isso entra na mesma carteira, na mesma alocação e no mesmo TWR — não é uma
+tela à parte.
+
 ### Próximas
 
-3. **Cotações gratuitas e benchmarks** — fontes em `04-dados.md`; CDI e Ibovespa
-   sobre a carteira, TWR e TIR.
-4. **Proventos reais** — a agenda e o gráfico atuais, alimentados pelos lançamentos.
-5. **Patrimônio líquido** — bens fora da bolsa, dívidas e metas.
+5. **Investimentos fora da bolsa e metas** — ver acima.
+
+Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
+financeiro (imóveis, veículos) e dívidas.
