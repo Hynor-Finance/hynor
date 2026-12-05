@@ -36,7 +36,8 @@ function PortfoliosSkeleton() {
 }
 
 /**
- * Carteiras recomendadas, comparadas com a sua.
+ * Modelos de distribuição por perfil, comparados com a sua carteira. São
+ * referência, não recomendação: o painel não conhece a vida de quem o usa.
  *
  * A comparacao usa a **participacao real** da carteira, e nao a meta que o
  * usuario definiu: a pergunta aqui e "quao longe estou deste perfil", nao "quao
@@ -56,7 +57,7 @@ export function RecommendedPortfolios({ className }: { className?: string }) {
 
   return (
     <Widget<RecommendedPortfolio[]>
-      title="Carteiras recomendadas"
+      title="Modelos de distribuição"
       query={query}
       skeleton={<PortfoliosSkeleton />}
       className={className}
@@ -76,11 +77,14 @@ export function RecommendedPortfolios({ className }: { className?: string }) {
               options={portfolios.map((item) => ({ value: item.profile, label: item.label }))}
               value={chosen.profile}
               onChange={(value) => setProfile(value)}
-              label="Perfil da carteira recomendada"
+              label="Perfil do modelo"
               className="w-full"
             />
 
             <p className="text-13 text-text-muted mt-4">{chosen.description}</p>
+            <p className="text-12 text-text-muted mt-2">
+              Ponto de partida, não recomendação: ajuste à sua reserva, aos seus prazos e ao que você já tem.
+            </p>
 
             <p className="mt-3 flex flex-wrap items-center gap-2">
               <Pill className="text-text-muted bg-surface-sunken">
@@ -108,7 +112,7 @@ export function RecommendedPortfolios({ className }: { className?: string }) {
             */}
             <table className="mt-5 w-full border-collapse text-left">
               <caption className="sr-only">
-                Participação recomendada por classe, a sua participação atual e a diferença entre
+                Participação do modelo por classe, a sua participação atual e a diferença entre
                 as duas.
               </caption>
               <thead>
@@ -117,7 +121,7 @@ export function RecommendedPortfolios({ className }: { className?: string }) {
                     Classe
                   </th>
                   <th scope="col" className="text-12 text-text-muted py-2 text-right font-normal">
-                    Recomendada
+                    Modelo
                   </th>
                   <th scope="col" className="text-12 text-text-muted py-2 text-right font-normal">
                     Sua

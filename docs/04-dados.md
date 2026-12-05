@@ -2,12 +2,12 @@
 
 ## Princípio de isolamento
 
-Nenhum componente importa mock diretamente. Todos consomem hooks do TanStack Query
+Nenhum componente busca dado nem importa conteúdo diretamente. Todos consomem hooks do TanStack Query
 com chaves centralizadas. A migração para a API real na fase 2 deve alterar
 **apenas** as funções de busca em `lib/api/`, deixando a interface intacta.
 
 ```
-componente → hook (useMarketSentiment) → queryFn (lib/api/sentiment.ts) → mock | HTTP
+componente → hook (useMarketSentiment) → queryFn (lib/api/sentiment.ts) → HTTP | src/content
 ```
 
 Se um componente souber de onde o dado veio, a fase 2 vira refatoração ampla em vez
@@ -52,8 +52,7 @@ type ProblemDetails = {
 }
 ```
 
-Na fase 1 os mocks retornam o mesmo envelope, com latência artificial de 300–800ms
-para que os skeletons sejam realmente exercitados durante o desenvolvimento.
+Na fase 1 os mocks devolviam o mesmo envelope; desde a etapa 8 da fase 2 não há mock.
 
 ---
 
@@ -63,13 +62,9 @@ Em andamento, em `api/`. Etapa 1 (login, 2FA, Postgres, Docker Compose), etapa 2
 (carteira real) e etapa 3 (cotações, CDI/Ibovespa, TWR e TIR) prontas — ver
 `10-self-hosting.md`.
 
-**Migração por recurso.** `lib/api/transport.ts` tem um conjunto `REMOTE` com os
-caminhos que já vêm da API real; o resto continua no mock. Hoje: `/profile`,
-`/portfolio`, `/wallet`, `/wallet/catalog`, `/wallet/entries`, `/wallet/imports`,
-`/history`, `/activity/recent`, `/trading-activity`, `/performance`, `/benchmarks`,
-`/market/status`, `/market/search`, `/market/price` e `/dividends`. Escrita
-(`send`, `remove`) só existe na API. Sentimento, destaques do mercado, relatórios
-e conteúdo editorial seguem no mock.
+**Sem mock.** `lib/api/transport.ts` manda toda leitura e escrita para a API. O que
+não é dado de conta nem de mercado — o glossário e os modelos de distribuição — vem de
+`src/content/`, versionado no repositório, pelas mesmas funções de busca e hooks.
 
 ## Fonte da verdade
 

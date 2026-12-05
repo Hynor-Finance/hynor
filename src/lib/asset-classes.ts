@@ -2,9 +2,7 @@
  * Catalogo de classes de ativo.
  *
  * Fonte unica dos rotulos: a configuracao de distribuicao, a tabela de ativos
- * e o donut leem daqui. O mock mantem a propria copia dos cinco rotulos que
- * ele emite — nao por duplicacao, mas porque `lib/api/mock.ts` roda direto no
- * runner do Node, onde um import de valor pelo alias `@/` nao resolve.
+ * e o donut leem daqui. A API tem a mesma tabela em `api/src/portfolio/asset-classes.ts`.
  */
 
 import { ASSET_CLASSES, type AssetClass } from "@/types/domain";

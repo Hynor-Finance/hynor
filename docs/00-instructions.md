@@ -21,7 +21,7 @@ depois disso o custo de troca cresce rápido.
 | Linguagem | **TypeScript** estrito | `strict: true`, sem `any` |
 | Estilo | **Tailwind CSS v4** | Tokens declarados em `@theme` no CSS, não em `tailwind.config.js` |
 | Estado global | **Zustand** + `persist` | Ordem dos widgets e modo privacidade |
-| Dados | **TanStack Query v5** | Fase 1 mock, fase 2 API — a interface não muda |
+| Dados | **TanStack Query v5** | API real e `src/content/` — os widgets só veem hooks |
 | Drag & drop | **dnd-kit** | Único com sensor de teclado acessível de verdade |
 | Animação | **Motion** (`motion/react`) | Entrada dos cards, hover dos tiles, modal |
 | Gráfico de linha | **Recharts** | Performance da carteira e sparkline do portfólio |
@@ -84,7 +84,7 @@ src/
 │       ├── envelope.ts         # { data, meta } e erros RFC 7807
 │       ├── transport.ts        # O ÚNICO arquivo que a fase 2 substitui
 │       ├── resources.ts        # uma função de busca por recurso
-│       └── mock.ts             # geradores semeados da fase 1
+│       └── transport.ts        # leitura e escrita na API
 ├── stores/
 │   ├── layout-store.ts         # ordem dos widgets
 │   └── privacy-store.ts        # modo privacidade

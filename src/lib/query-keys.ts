@@ -42,13 +42,7 @@ export const queryKeys = {
   dividends: ["dividends"] as const,
 
   learning: {
-    guides: ["learning", "guides"] as const,
     glossary: ["learning", "glossary"] as const,
-  },
-
-  analyses: {
-    all: ["analyses"] as const,
-    post: (slug: string) => ["analyses", slug] as const,
   },
 
   portfolios: {
@@ -61,8 +55,6 @@ export const queryKeys = {
     status: ["auth", "status"] as const,
     account: ["auth", "account"] as const,
   },
-
-  protection: ["protection"] as const,
 
   tradingActivity: ["trading-activity"] as const,
 

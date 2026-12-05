@@ -10,17 +10,15 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/carteira/distribuicao` | Distribuição da carteira | Metas por classe |
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
-| `/relatorios` | Relatórios | Evolução de proventos, Performance, Relatórios |
-| `/educacao` | Educação | Guias, Glossário, Carteiras recomendadas, Análises da equipe |
-| `/analises` | Análises | Todas as análises publicadas |
-| `/analises/[slug]` | Análise | A postagem inteira |
+| `/relatorios` | Relatórios | Evolução de proventos, Performance, Imposto de renda, Relatórios |
+| `/educacao` | Educação | Glossário, Modelos de distribuição |
 | `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
 `MarketSentiment` no painel, `TradingActivity` em duas, `DividendsChart` em duas. Não são
 cópias: são os mesmos componentes, com os mesmos hooks e o mesmo cache do TanStack
-Query — abrir Relatórios depois de Proventos não refaz a busca, e trocar o mock pela
-API real muda todas as telas de uma vez.
+Query — abrir Relatórios depois de Proventos não refaz a busca, e trocar a origem de um
+dado muda todas as telas de uma vez.
 
 ## O que cada página resolve
 
@@ -88,47 +86,17 @@ cheio, os outros recuados, para o olho achar "onde estamos" sem legenda. O rendi
 é medido **sobre o custo**, não sobre o valor de mercado: mede o que se pagou, não o
 que o mercado decidiu hoje.
 
-**Educação.** Três áreas, na ordem em que se usa: **aprender**, **analisar** e
-**decidir**.
-
-*Aprender* são os guias e o glossário. O filtro dos guias é montado a partir do próprio
-conteúdo — não existe lista fixa de categorias, então um guia de assunto novo faz a aba
-aparecer sozinha. O selo "exclusivo" marca o que só existe aqui; é o que separa a
-biblioteca de uma busca na internet.
+**Educação.** Só o que é real, versionado em `src/content/`: o glossário dos termos que
+o painel usa e os modelos de distribuição. Guias sem texto e análises assinadas por
+pessoas que não existem saíram na fase 2, etapa 8 — conteúdo inventado não cabe num
+painel que mostra o dinheiro de alguém.
 
 A busca do glossário casa termo **e** definição, sem acento e sem pontuação: quem não
 sabe o nome do conceito procura pela ideia, e digitar "data com" tem de achar
 "Data-com". Os pares vão num `<dl>`, para o leitor de tela anunciar termo e definição
 como um par.
 
-*Ler a análise da equipe* é conteúdo editorial: texto assinado, com data e leitura
-estimada. Sem assinatura, análise vira boato — por isso cada cartão traz autor e quando
-saiu. A Educação mostra três; `/analises` mostra todas, com o mesmo componente e o mesmo
-cache.
-
-**A capa é desenhada, não fotografada.** Enquanto não há imagem carregada, ela sai do
-próprio conteúdo: o fundo na cor da classe do ativo, a linha na direção que a análise
-defende e o código do ativo em corpo grande. Foto de banco de imagens diria menos e
-envelheceria pior.
-
-O fundo diz *de que assunto* é a análise; a linha diz *para onde*. São duas cores, e nem
-sempre concordam — uma curva verde descendo numa análise de queda contradiria a regra
-mais básica do sistema. Por isso a linha segue `--color-up`, `--color-down` ou
-`--color-text-muted`, e ambas as camadas ficam em opacidade baixa: a plena carga, verde
-de "ação" somado a vermelho de "queda" vira um marrom que não é nenhum dos dois.
-
-O campo `cover` já existe no tipo: quando a fase 2 permitir upload, a imagem entra no
-lugar do desenho sem mexer em tipo, componente nem tela.
-
-**A postagem tem rota própria**, `/analises/<slug>`, com coluna de leitura limitada a 68
-caracteres — linha mais longa faz o olho perder a volta ao início da próxima. É a única
-tela do produto onde o texto é o conteúdo, e não o rótulo de um número. Ao fim, os
-pontos-chave repetem o que o corpo já disse: é o que sobra para quem leu na diagonal.
-
-Um 404 ali não é erro de rede, é link velho — então a saída oferecida é a lista de
-análises, não um "tentar novamente" que falharia igual.
-
-*Decidir* são as carteiras recomendadas por perfil — conservadora, moderada e arrojada
+Os *modelos de distribuição* por perfil — conservadora, moderada e arrojada
 —, cada uma comparada com a **participação real** da sua carteira, classe por classe,
 com a diferença em pontos percentuais. A comparação usa a participação real, e não a
 meta que você definiu: a pergunta é "quão longe estou deste perfil", não "quão longe
@@ -166,27 +134,25 @@ duvidar de qual conta está aberta.
 
 ## Receita para uma página nova
 
-Sete passos, na ordem. Nenhum deles exige tocar em componente existente.
+Seis passos, na ordem. Nenhum deles exige tocar em componente existente.
 
 1. **Tipo** em `types/domain.ts`. Dinheiro é `Decimal` (string), data de operação é
    `AAAA-MM-DD`, instante é `Timestamp` em UTC.
-2. **Mock** em `lib/api/mock.ts`. Aritmética monetária em centavos inteiros; ruído só
-   com PRNG semeado. Só `import type` do alias `@/` — o arquivo roda direto no runner
-   do Node, onde import de valor por alias não resolve.
-3. **Rota do transporte** em `lib/api/transport.ts`: leitura em `HANDLERS`, escrita em
-   `MUTATIONS`.
-4. **Função de busca** em `lib/api/resources.ts` — uma linha, `request<T>("/rota")`.
-5. **Chave** em `lib/query-keys.ts` e **hook** em `hooks/queries.ts`, com o `staleTime`
+2. **Origem**: um endpoint na API (`api/src/...`, com teste do cálculo puro) ou, se for
+   conteúdo editorial, um arquivo em `src/content/`. Nada inventado: dado fictício não
+   entra no produto.
+3. **Função de busca** em `lib/api/resources.ts` — uma linha, `request<T>("/rota")`, ou
+   `Promise.resolve(CONTEUDO)` para o que vem do repositório.
+4. **Chave** em `lib/query-keys.ts` e **hook** em `hooks/queries.ts`, com o `staleTime`
    que o dado merece: cotação é minuto, catálogo é hora, dado de conta é `Infinity`.
-6. **Widget** em `components/widgets/<Nome>/index.tsx`, usando `<Widget>` — ele já
+5. **Widget** em `components/widgets/<Nome>/index.tsx`, usando `<Widget>` — ele já
    resolve título, esqueleto, erro com `refetch` e o cabeçalho. Esqueleto com a
    geometria do conteúdo final, nunca spinner.
-7. **Página** em `app/<rota>/page.tsx`: `<Shell title subtitle action>` com um grid
+6. **Página** em `app/<rota>/page.tsx`: `<Shell title subtitle action>` com um grid
    `lg:grid-cols-10`. Componente de servidor — se precisar de estado no header, um
    wrapper client de três linhas resolve, como `AddEntryAction`.
 
-E os testes do mock em `lib/api/mock.test.ts`: soma bate com as partes, ordem é a
-prometida, todo valor monetário é string com duas casas.
+E os testes do cálculo na API, ao lado do módulo puro (`*.test.ts`).
 
 ## O que vale para todas
 

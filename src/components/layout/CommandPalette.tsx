@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BarChart3,
   CircleUser,
   Clock,
   CornerDownLeft,
@@ -37,9 +36,8 @@ const COMMANDS: Command[] = [
   { id: "distribuicao", label: "Distribuição-alvo", hint: "Metas por classe de ativo", icon: SlidersHorizontal, keywords: "metas rebalancear configurar", run: { href: "/carteira/distribuicao" } },
   { id: "historico", label: "Histórico", hint: "Lançamentos e importação", icon: Clock, keywords: "lancamentos extrato compras vendas importar csv", run: { href: "/historico" } },
   { id: "proventos", label: "Proventos", hint: "Dividendos, JCP e agenda", icon: HandCoins, keywords: "dividendos jcp rendimentos agenda", run: { href: "/proventos" } },
-  { id: "relatorios", label: "Relatórios", hint: "Arquivos para baixar", icon: FileText, keywords: "baixar exportar csv", run: { href: "/relatorios" } },
-  { id: "educacao", label: "Educação", hint: "Guias, glossário e carteiras", icon: GraduationCap, keywords: "aprender glossario guias", run: { href: "/educacao" } },
-  { id: "analises", label: "Análises", hint: "Textos da equipe", icon: BarChart3, keywords: "artigos posts", run: { href: "/analises" } },
+  { id: "relatorios", label: "Relatórios", hint: "Imposto de renda e arquivos", icon: FileText, keywords: "baixar exportar csv imposto renda darf declaracao", run: { href: "/relatorios" } },
+  { id: "educacao", label: "Educação", hint: "Glossário e modelos de distribuição", icon: GraduationCap, keywords: "aprender glossario termos modelos perfil", run: { href: "/educacao" } },
   { id: "perfil", label: "Perfil", hint: "Conta, segurança e preferências", icon: CircleUser, keywords: "conta senha 2fa seguranca preferencias", run: { href: "/perfil" } },
   { id: "privacidade", label: "Alternar modo privacidade", hint: "⌘⇧H", icon: EyeOff, keywords: "esconder valores borrar", run: { action: "privacy" } },
 ];

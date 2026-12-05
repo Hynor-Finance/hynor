@@ -11,7 +11,7 @@ fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`
 | `docs/01-design-tokens.md` | Cores, tipografia, raios, sombras, espaçamento — valores exatos |
 | `docs/02-layout.md` | Header, dock flutuante, bento grid, drag & drop, responsividade |
 | `docs/03-widgets.md` | Especificação medida de cada um dos 8 widgets |
-| `docs/04-dados.md` | Camada de dados fase 1 (mock) e fase 2 (NestJS + Postgres) |
+| `docs/04-dados.md` | Camada de dados: hooks, API NestJS + Postgres, conteúdo em `src/content/` |
 | `docs/05-estados-a11y.md` | Loading / empty / error, modo privacidade, acessibilidade |
 | `docs/06-roadmap.md` | Ordem de implementação em etapas verificáveis |
 | `docs/07-marca.md` | Logo: assets, geometria, degradê lima → verde-água, regras de uso |
@@ -36,8 +36,8 @@ Estas valem em **todo** commit. Não há exceção sem o usuário pedir explicit
    sempre redundantes com outro elemento visível.
 5. **Cor nunca carrega informação sozinha.** Toda variação percentual leva seta
    direcional **e** sinal aritmético junto.
-6. **Nenhum componente importa mock diretamente.** Tudo consome hooks do TanStack
-   Query. A troca para a API real na fase 2 deve alterar só as funções de busca.
+6. **Nenhum componente busca dado nem importa conteúdo diretamente.** Tudo consome hooks do TanStack
+   Query. A origem do dado (API ou `src/content/`) muda só nas funções de busca.
 7. **Toda animação respeita `prefers-reduced-motion`.**
 8. **Toda escrita de interface é pt-BR.** Código, nomes de arquivo, variáveis,
    commits e comentários em inglês.

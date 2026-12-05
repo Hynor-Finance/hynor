@@ -3,8 +3,8 @@
 /**
  * Toda a superficie de dados do dashboard, num arquivo so.
  *
- * Nenhum componente importa mock ou `fetch` diretamente — so estes hooks. E o
- * que permite trocar o transporte na fase 2 sem tocar em nenhum widget.
+ * Nenhum componente chama `fetch` nem importa conteudo diretamente — so estes
+ * hooks. A origem (API ou `src/content/`) muda sem tocar em nenhum widget.
  */
 
 import {
@@ -32,10 +32,7 @@ import {
   fetchImports,
   previewImport,
   undoImport,
-  fetchAnalysisPost,
-  fetchAnalysisPosts,
   fetchAssetCatalog,
-  fetchAssetProtection,
   fetchBenchmarks,
   fetchMarketStatus,
   fetchPriceOn,
@@ -45,7 +42,6 @@ import {
   fetchDividends,
   fetchHistory,
   fetchGlossary,
-  fetchGuides,
   fetchMarketHighlights,
   fetchMarketSentiment,
   fetchPerformance,
@@ -60,11 +56,8 @@ import { queryKeys } from "@/lib/query-keys";
 import type {
   IncomeTaxReport,
   ActivityEntry,
-  AnalysisPost,
   AssetOption,
-  Guide,
   GlossaryTerm,
-  AssetProtection,
   BenchmarkComparison,
   BenchmarkPeriod,
   MarketStatus,
@@ -396,37 +389,12 @@ export function useExportSources() {
   };
 }
 
-/** Biblioteca e glossario mudam por edicao, nao por minuto. */
-export function useGuides(): UseQueryResult<Guide[]> {
-  return useQuery({
-    queryKey: queryKeys.learning.guides,
-    queryFn: fetchGuides,
-    staleTime: 60 * 60_000,
-  });
-}
-
+/** Glossário: conteúdo do repositório, muda por versão. */
 export function useGlossary(): UseQueryResult<GlossaryTerm[]> {
   return useQuery({
     queryKey: queryKeys.learning.glossary,
     queryFn: fetchGlossary,
-    staleTime: 60 * 60_000,
-  });
-}
-
-/** Conteúdo editorial: muda quando a equipe publica, não de minuto em minuto. */
-export function useAnalysisPosts(): UseQueryResult<AnalysisPost[]> {
-  return useQuery({
-    queryKey: queryKeys.analyses.all,
-    queryFn: fetchAnalysisPosts,
-    staleTime: 15 * 60_000,
-  });
-}
-
-export function useAnalysisPost(slug: string): UseQueryResult<AnalysisPost> {
-  return useQuery({
-    queryKey: queryKeys.analyses.post(slug),
-    queryFn: () => fetchAnalysisPost(slug),
-    staleTime: 15 * 60_000,
+    staleTime: Infinity,
   });
 }
 
@@ -434,7 +402,7 @@ export function useRecommendedPortfolios(): UseQueryResult<RecommendedPortfolio[
   return useQuery({
     queryKey: queryKeys.portfolios.recommended,
     queryFn: fetchRecommendedPortfolios,
-    staleTime: 60 * 60_000,
+    staleTime: Infinity,
   });
 }
 
@@ -443,15 +411,6 @@ export function useProfile(): UseQueryResult<Profile> {
     queryKey: queryKeys.profile,
     queryFn: fetchProfile,
     // Dados de conta mudam por ação do usuário, não sozinhos.
-    staleTime: Infinity,
-  });
-}
-
-export function useAssetProtection(): UseQueryResult<AssetProtection> {
-  return useQuery({
-    queryKey: queryKeys.protection,
-    queryFn: fetchAssetProtection,
-    // Status de proteção não muda sozinho; só por ação do usuário.
     staleTime: Infinity,
   });
 }

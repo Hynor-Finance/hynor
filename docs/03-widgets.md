@@ -102,6 +102,9 @@ ativo **inverte completamente**: fundo branco, texto preto.
 
 ## 3. Proteja seu patrimônio
 
+> Removido na fase 2, etapa 8: o card prometia uma proteção que não existia. A segurança
+> real (2FA, sessões) fica em `/perfil`. A especificação abaixo é histórica.
+
 Rompe o padrão cromático. Fundo `--gradient-protection`, sem borda.
 
 **Badge.** Pill translúcida em `rgba(0,0,0,0.28)` com `backdrop-filter: blur(8px)`,
@@ -199,7 +202,7 @@ que satura para quase branco no núcleo. Reproduzido com `drop-shadow` na mesma 
 | Investir | `--color-asset-stocks` | `CirclePlus` |
 | Transferir | `--color-asset-etf` | `ArrowLeftRight` |
 | Relatórios | `--color-asset-fixed` | `FileText` |
-| Análises | `--color-asset-reit` | `BarChart3` |
+| Proventos | `--color-asset-reit` | `HandCoins` |
 
 ---
 

@@ -485,11 +485,23 @@ dos lançamentos, com as regras da IN RFB 1.585/2015 e da Lei 14.754/2023:
   da fonte (vem do informe da corretora); renda fixa, fundos e previdência, que
   têm imposto retido na fonte e informe próprio.
 
-### Etapa 8 — Conteúdo real ou nenhum
+### Etapa 8 — Conteúdo real ou nenhum ✅
 
-Educação, Análises, Carteiras recomendadas e o card de Proteção patrimonial ainda
-mostram dados fictícios. Cada tela vira conteúdo real e versionado no repositório,
-ou sai do produto.
+- [x] **Sem mock.** `lib/api/transport.ts` só fala com a API; `lib/api/mock.ts` e seus
+  testes saíram, junto com a latência artificial.
+- [x] **Análises removidas** (`/analises`, `/analises/[slug]`, `AnalysisPosts`): eram
+  textos assinados por analistas que não existem, com números de mercado inventados.
+  A ação rápida e o atalho da paleta de comandos apontam agora para Proventos.
+- [x] **Guias removidos** (`LearningGuides`): cards sem texto por trás, com selo de
+  "exclusivo".
+- [x] **Proteção patrimonial removida**: card que prometia uma criptografia a ativar.
+  Ninguém o montava; a segurança real fica no Perfil.
+- [x] **Glossário** em `src/content/glossary.ts`, ampliado para 30 termos com os
+  conceitos que o painel usa (preço médio, TWR, TIR, VNA, IR regressivo, DARF, day
+  trade, isenção de R$ 20 mil, come-cotas, PTAX, FGC…).
+- [x] **Modelos de distribuição** em `src/content/model-portfolios.ts`, no lugar de
+  "Carteiras recomendadas": mesma comparação e o mesmo "usar como minha meta", com o
+  aviso de que são ponto de partida e não recomendação.
 
 ### Etapa 9 — Pronto para distribuir
 

@@ -396,16 +396,6 @@ export type Wallet = {
   groups: WalletClassGroup[];
 };
 
-// -------------------------------------------------------- proteção patrimonial
-
-export type AssetProtection = {
-  active: boolean;
-  statusLabel: string;
-  headline: string[];
-  description: string;
-  ctaLabel: string;
-};
-
 // ------------------------------------------------------ atividade de negociação
 
 export type TradingDay = {
@@ -582,26 +572,6 @@ export type DividendsReport = {
 // ----------------------------------------------------------------------- educação
 
 /** Nível de profundidade do conteúdo, do guia introdutório ao estudo de caso. */
-export const CONTENT_LEVELS = ["iniciante", "intermediario", "avancado"] as const;
-export type ContentLevel = (typeof CONTENT_LEVELS)[number];
-
-/**
- * Guia da biblioteca.
- *
- * `exclusive` marca o que só existe aqui — é o que diferencia a biblioteca de
- * uma busca na internet, e por isso vira selo na tela.
- */
-export type Guide = {
-  id: string;
-  title: string;
-  description: string;
-  /** Rótulo curto do assunto: "Ações", "FIIs", "Renda fixa"… */
-  category: string;
-  level: ContentLevel;
-  minutes: number;
-  exclusive: boolean;
-};
-
 export type GlossaryTerm = {
   id: string;
   term: string;
@@ -609,51 +579,11 @@ export type GlossaryTerm = {
   category: string;
 };
 
-export const ANALYSIS_DIRECTIONS = ["alta", "baixa", "neutro"] as const;
-/** Leitura da análise sobre o ativo. Vira selo e desenho da capa. */
-export type AnalysisDirection = (typeof ANALYSIS_DIRECTIONS)[number];
-
-export type AnalysisAuthor = {
-  name: string;
-  role: string;
-  /** Iniciais usadas enquanto não há foto. */
-  initials: string;
-};
-
-/**
- * Análise publicada pela equipe.
- *
- * `cover` é a URL da imagem de capa quando existir. Enquanto não existe, a
- * capa é **desenhada** a partir do ativo e da direção — ver `PostCover`. O
- * campo já está aqui para que subir uma imagem na fase 2 não mexa em tipo,
- * componente nem tela.
- */
-export type AnalysisPost = {
-  id: string;
-  /** Identificador da URL: `/analises/<slug>`. */
-  slug: string;
-  title: string;
-  excerpt: string;
-  /** Corpo em parágrafos. Markdown seria peso sem uso nesta fase. */
-  body: string[];
-  /** O que a análise sustenta, em frases curtas. */
-  takeaways: string[];
-  /** Ativo analisado, quando a análise é sobre um. */
-  symbol?: string;
-  assetClass?: AssetClass;
-  direction: AnalysisDirection;
-  author: AnalysisAuthor;
-  publishedAt: Timestamp;
-  minutes: number;
-  cover?: string;
-  tags: string[];
-};
-
 export const PORTFOLIO_PROFILES = ["conservadora", "moderada", "arrojada"] as const;
 export type PortfolioProfile = (typeof PORTFOLIO_PROFILES)[number];
 
 /**
- * Carteira recomendada por perfil.
+ * Modelo de distribuição por perfil (`src/content/model-portfolios.ts`).
  *
  * Sem projeção de retorno: número de rentabilidade futura em produto
  * financeiro é promessa, e promessa não se desenha. O que caracteriza o perfil

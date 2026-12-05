@@ -89,7 +89,7 @@ registradas nos documentos.
 
 ## Estado atual
 
-Fase 1 (interface, dados mockados). Progresso em
+Fase 1 (interface) concluída; fase 2 (API real, self-hosting) em andamento. Progresso em
 [`docs/06-roadmap.md`](./docs/06-roadmap.md).
 
 - [x] **Etapa 1** — Fundação: tokens, fonte, reset, privacidade
@@ -99,7 +99,7 @@ Fase 1 (interface, dados mockados). Progresso em
 - [x] **Etapa 5** — Widgets simples
 - [x] **Etapa 6** — Widgets de gráfico
 - [x] **Etapa 7** — Widgets compostos
-- [ ] **Etapa 8** — Proteção patrimonial
+- [x] **Etapa 8** — Proteção patrimonial (removida na fase 2: era um card sem função)
 - [x] **Etapa 9** — Drag & drop, privacidade, responsividade
 
 Fase 2 — back-end e self-hosting:
@@ -109,6 +109,10 @@ Fase 2 — back-end e self-hosting:
 - [x] **Etapa 3** — Cotações gratuitas e benchmarks (CDI, Ibovespa), TWR e TIR
 - [x] **Etapa 4** — Proventos reais
 - [x] **Etapa 5** — Investimentos fora da bolsa (renda fixa bancária, previdência, caixa) e metas
+- [x] **Etapa 6** — Tesouro Direto real: preço diário, cupons e IR na venda
+- [x] **Etapa 7** — Imposto de renda: apuração mensal, DARF e declaração anual
+- [x] **Etapa 8** — Conteúdo real ou nenhum: sem mock, glossário e modelos versionados
+- [ ] **Etapa 9** — Pronto para distribuir
 
 ## Regras invioláveis
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, CirclePlus, FileText, FileUp, type LucideIcon } from "lucide-react";
+import { CirclePlus, FileText, FileUp, HandCoins, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -57,9 +57,9 @@ const ACTIONS: QuickAction[] = [
     glyph: "text-asset-fixed drop-shadow-[0_0_10px_var(--color-asset-fixed)]",
   },
   {
-    label: "Análises",
-    target: { href: "/analises" },
-    icon: BarChart3,
+    label: "Proventos",
+    target: { href: "/proventos" },
+    icon: HandCoins,
     tile: "bg-asset-reit/10 border-asset-reit/20",
     disc: "bg-asset-reit/15",
     glyph: "text-asset-reit drop-shadow-[0_0_10px_var(--color-asset-reit)]",

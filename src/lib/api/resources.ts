@@ -5,6 +5,8 @@
  * muda e o `request` em `transport.ts`.
  */
 
+import { GLOSSARY } from "@/content/glossary";
+import { MODEL_PORTFOLIOS } from "@/content/model-portfolios";
 import { put, remove, request, send } from "@/lib/api/transport";
 import type {
   AssetClass,
@@ -19,11 +21,8 @@ import type {
   BenchmarkPeriod,
   MarketStatus,
   ActivityEntry,
-  AnalysisPost,
   AssetOption,
-  Guide,
   GlossaryTerm,
-  AssetProtection,
   MarketHighlight,
   MarketSentiment,
   PerformanceRange,
@@ -170,32 +169,17 @@ export function fetchDividends(): Promise<DividendsReport> {
   return request<DividendsReport>("/dividends");
 }
 
-export function fetchGuides(): Promise<Guide[]> {
-  return request<Guide[]>("/learning/guides");
-}
-
+/** Conteúdo do repositório, não da API: muda por commit, não por usuário. */
 export function fetchGlossary(): Promise<GlossaryTerm[]> {
-  return request<GlossaryTerm[]>("/learning/glossary");
-}
-
-export function fetchAnalysisPosts(): Promise<AnalysisPost[]> {
-  return request<AnalysisPost[]>("/analyses");
-}
-
-export function fetchAnalysisPost(slug: string): Promise<AnalysisPost> {
-  return request<AnalysisPost>(`/analyses/post?slug=${encodeURIComponent(slug)}`);
+  return Promise.resolve([...GLOSSARY]);
 }
 
 export function fetchRecommendedPortfolios(): Promise<RecommendedPortfolio[]> {
-  return request<RecommendedPortfolio[]>("/portfolios/recommended");
+  return Promise.resolve([...MODEL_PORTFOLIOS]);
 }
 
 export function fetchProfile(): Promise<Profile> {
   return request<Profile>("/profile");
-}
-
-export function fetchAssetProtection(): Promise<AssetProtection> {
-  return request<AssetProtection>("/protection");
 }
 
 export function fetchTradingActivity(): Promise<TradingActivity> {
