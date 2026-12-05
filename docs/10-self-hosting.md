@@ -100,14 +100,19 @@ código garante sozinho:
 
 ### O que sai da instalação
 
-Só dados de mercado. A API chama Yahoo Finance, CoinGecko, o Banco Central e a B3
-(proventos), e as fontes de logos — `icons.brapi.dev` (B3), Financial Modeling Prep
+Só dados de mercado. A API chama Yahoo Finance, CoinGecko, o Banco Central, a B3
+(proventos) e a CVM (cotas de fundos e previdência), e as fontes de logos — `icons.brapi.dev` (B3), Financial Modeling Prep
 (EUA) e CoinCap (cripto) — levando
 **apenas tickers, ids de moeda, número de série e datas** — nunca nome, e-mail,
 quantidades ou valores — com um `User-Agent` genérico. Quem quiser zero tráfego
 externo põe `MARKET_DATA=off` no `.env`: cada ativo passa a valer o último preço
 lançado, a comparação com CDI/Ibovespa some, não há proventos automáticos e os
 ativos voltam ao ícone da classe.
+
+A CVM não recebe nem o CNPJ: a API baixa o informe diário **inteiro** de cada mês
+(todos os fundos do país, ~11 MB compactado) e filtra aqui dentro. Na primeira
+sincronização de um fundo antigo isso são dezenas de arquivos; depois, um por dia
+no máximo.
 
 Os logos passam **pela API**, nunca direto do navegador para a fonte: senão cada
 visita entregaria a terceiros a lista de tickers da carteira, a partir do IP de

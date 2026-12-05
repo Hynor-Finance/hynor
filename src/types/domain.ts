@@ -119,11 +119,19 @@ export type PriceOnDate =
       price: Decimal;
       /** O pregão usado: o último até a data pedida. */
       date: string;
-      source: "yahoo" | "coingecko";
+      source: "yahoo" | "coingecko" | "cvm";
       /** Ativo em dólar: o preço original e a PTAX usada. */
       usd?: { price: Decimal; rate: Decimal };
     }
   | { available: false; reason: "no-source" | "not-found" | "too-old" | "off" | "error" };
+
+/** Um fundo no cadastro da CVM, achado pelo CNPJ. */
+export type FundLookup = {
+  /** `null`: a CVM não conhece o CNPJ, ou ele é inválido. */
+  fund: { cnpj: string; cnpjFormatted: string; name: string; status: string; kind: string } | null;
+  /** `false`: a CVM não respondeu agora. */
+  available: boolean;
+};
 
 export type MarketStatus = {
   enabled: boolean;
@@ -151,6 +159,7 @@ export const ASSET_CLASSES = [
   "stocks-us",
   "reits-us",
   "funds",
+  "pension",
   "treasury",
   "other",
 ] as const;

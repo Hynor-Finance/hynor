@@ -215,9 +215,9 @@ export type FixedIncomeTerms = typeof fixedIncomeTerms.$inferSelect;
  * PETR4 close is public, and fetching it once per install is enough.
  */
 export const marketSeries = pgTable("market_series", {
-  /** `yahoo:PETR4.SA`, `coingecko:bitcoin`, `bcb:12`. */
+  /** `yahoo:PETR4.SA`, `coingecko:bitcoin`, `bcb:12`, `cvm:<CNPJ>` (fund quota). */
   key: text("key").primaryKey(),
-  provider: text("provider", { enum: ["yahoo", "coingecko", "bcb"] }).notNull(),
+  provider: text("provider", { enum: ["yahoo", "coingecko", "bcb", "cvm"] }).notNull(),
   remoteId: text("remote_id").notNull(),
   currency: text("currency").notNull().default("BRL"),
   status: text("status", { enum: ["ok", "unavailable", "error"] }).notNull().default("ok"),

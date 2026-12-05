@@ -100,6 +100,15 @@ const PATHS: Record<AssetClass, React.ReactNode> = {
     </>
   ),
 
+  // Previdência: guarda-chuva — proteção para mais tarde.
+  pension: (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 0 1 17 0Z" />
+      <path d="M12 12v6a2.5 2.5 0 0 1-5 0" />
+      <path d="M12 3.5v-1" />
+    </>
+  ),
+
   // Tesouro Direto: frontão e colunas.
   treasury: (
     <>

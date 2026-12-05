@@ -32,6 +32,7 @@ import {
   fetchBenchmarks,
   fetchMarketStatus,
   fetchPriceOn,
+  fetchFund,
   searchTickers,
   refreshMarket,
   fetchDividends,
@@ -61,6 +62,7 @@ import type {
   MarketStatus,
   AssetClass,
   PriceOnDate,
+  FundLookup,
   TickerSuggestion,
   MarketHighlight,
   MarketSentiment,
@@ -140,6 +142,17 @@ export function useTickerSearch(query: string): UseQueryResult<TickerSuggestion[
 }
 
 /** Fechamento do ativo na data — sugestão de preço. `enabled` controla quando vale perguntar. */
+/** Nome do fundo pelo CNPJ, do cadastro da CVM. Muda pouco: um dia de cache. */
+export function useFundLookup(cnpj: string, enabled: boolean): UseQueryResult<FundLookup> {
+  return useQuery({
+    queryKey: queryKeys.market.fund(cnpj),
+    queryFn: () => fetchFund(cnpj),
+    enabled: enabled && cnpj.replace(/\D/g, "").length === 14,
+    staleTime: 24 * 60 * 60_000,
+    retry: false,
+  });
+}
+
 export function usePriceOn(
   symbol: string,
   assetClass: AssetClass,

@@ -9,6 +9,7 @@ import { remove, request, send } from "@/lib/api/transport";
 import type {
   AssetClass,
   PriceOnDate,
+  FundLookup,
   TickerSuggestion,
   BenchmarkComparison,
   BenchmarkPeriod,
@@ -59,6 +60,10 @@ export function fetchMarketStatus(): Promise<MarketStatus> {
 
 export function searchTickers(query: string): Promise<TickerSuggestion[]> {
   return request<TickerSuggestion[]>(`/market/search?q=${encodeURIComponent(query)}`);
+}
+
+export function fetchFund(cnpj: string): Promise<FundLookup> {
+  return request<FundLookup>(`/market/fund?${new URLSearchParams({ cnpj })}`);
 }
 
 export function fetchPriceOn(symbol: string, assetClass: AssetClass, date: string): Promise<PriceOnDate> {

@@ -64,6 +64,7 @@ export const queryKeys = {
     status: ["market", "status"] as const,
     search: (query: string) => ["market", "search", query] as const,
     price: (symbol: string, assetClass: string, date: string) => ["market", "price", symbol, assetClass, date] as const,
+    fund: (cnpj: string) => ["market", "fund", cnpj] as const,
   },
 
   activity: {

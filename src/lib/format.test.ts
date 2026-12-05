@@ -15,6 +15,7 @@ import {
   formatShare,
   parseAmount,
   multiplyToCents,
+  divideToQuantity,
   centsToDecimal,
   formatSignedCurrency,
   formatSignedPercent,
@@ -259,6 +260,15 @@ describe("parseAmount", () => {
     assert.equal(parseAmount("R$ 32,15"), null);
     assert.equal(parseAmount("-5"), null);
     assert.equal(parseAmount("1,2,3"), null);
+  });
+});
+
+describe("divideToQuantity", () => {
+  it("cotas de um valor, em oito casas, sem float", () => {
+    assert.equal(divideToQuantity("1000.00", "45.685915"), "21.88858426");
+    assert.equal(divideToQuantity("100", "1"), "100");
+    assert.equal(divideToQuantity("0.01", "3"), "0.00333333");
+    assert.equal(divideToQuantity("10", "0"), null);
   });
 });
 

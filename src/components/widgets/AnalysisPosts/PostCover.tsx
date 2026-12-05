@@ -13,6 +13,7 @@ const ASSET_TEXT: Record<AssetClass, string> = {
   "stocks-us": "text-asset-stocks-us",
   "reits-us": "text-asset-reits-us",
   funds: "text-asset-funds",
+  pension: "text-asset-pension",
   treasury: "text-asset-treasury",
   other: "text-asset-other",
 };

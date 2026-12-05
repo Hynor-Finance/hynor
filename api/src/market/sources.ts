@@ -15,6 +15,7 @@
 import { divRound, formatFixed, parseFixed, rescale } from "../portfolio/decimal.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { guessAssetClass } from "../portfolio/csv.ts";
+import { normalizeCnpj } from "../common/cnpj.ts";
 
 /** Scale of every stored market value: prices, index points, rates, FX. */
 export const MARKET = 8;
@@ -469,6 +470,7 @@ export const SERIES = {
 
 export type QuoteCandidate =
   | { provider: "yahoo"; key: string; remoteId: string }
+  | { provider: "cvm"; key: string; remoteId: string }
   | { provider: "coingecko"; symbol: string }
   | null;
 
@@ -484,7 +486,11 @@ const US_TICKER = /^[A-Z]{1,5}([.-][A-Z])?$/;
  */
 export function quoteCandidate(symbol: string, assetClass: AssetClass): QuoteCandidate {
   if (assetClass === "crypto") return /^[A-Z0-9]{2,10}$/.test(symbol) ? { provider: "coingecko", symbol } : null;
-  if (assetClass === "treasury" || assetClass === "fixed" || assetClass === "funds") return null;
+  if (assetClass === "funds" || assetClass === "pension") {
+    const cnpj = normalizeCnpj(symbol);
+    return cnpj ? { provider: "cvm", key: `cvm:${cnpj}`, remoteId: cnpj } : null;
+  }
+  if (assetClass === "treasury" || assetClass === "fixed") return null;
   if (B3_TICKER.test(symbol)) return { provider: "yahoo", key: `yahoo:${symbol}.SA`, remoteId: `${symbol}.SA` };
   if (US_TICKER.test(symbol) && (assetClass === "stocks-us" || assetClass === "reits-us" || assetClass === "etf" || assetClass === "other")) {
     return { provider: "yahoo", key: `yahoo:${symbol}`, remoteId: symbol };

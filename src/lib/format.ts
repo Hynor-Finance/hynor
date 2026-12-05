@@ -132,6 +132,28 @@ export function centsToDecimal(cents: bigint): Decimal {
   return `${negative ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
+/**
+ * Cotas que um valor compra a um preço: `"1000.00"` a `"45.685915"` →
+ * `"21.88857452"`. Oito casas, arredondado — a precisão que a API guarda.
+ * Em inteiros: nenhum float entre o valor digitado e a quantidade gravada.
+ */
+export function divideToQuantity(amount: Decimal, price: Decimal): Decimal | null {
+  const units = (value: Decimal): [bigint, number] => {
+    const [whole = "0", fraction = ""] = value.split(".");
+    return [BigInt(whole + fraction || "0"), fraction.length];
+  };
+  const [a, aScale] = units(amount);
+  const [p, pScale] = units(price);
+  if (p === 0n) return null;
+  // a / 10^aScale ÷ p / 10^pScale, at scale 8.
+  const numerator = a * 10n ** BigInt(8 + pScale);
+  const denominator = p * 10n ** BigInt(aScale);
+  const q = (numerator * 2n + denominator) / (denominator * 2n);
+  const digits = q.toString().padStart(9, "0");
+  const fraction = digits.slice(-8).replace(/0+$/, "");
+  return fraction ? `${digits.slice(0, -8)}.${fraction}` : digits.slice(0, -8);
+}
+
 /** `249196` -> `"R$ 249.196,00"` */
 export function formatCurrency(value: MoneyInput): string {
   return withTypographicMinus(currencyFormatter.format(toNumber(value)));

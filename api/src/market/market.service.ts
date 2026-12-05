@@ -8,6 +8,7 @@ import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
 import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
 import { MarketClient } from "./client.ts";
+import { findInRegistry, FIRST_MONTH, formatCnpj, monthsBetween, monthUrl, normalizeCnpj, parseDailyReport, REGISTRY_URL, unzip, type FundInfo } from "./cvm.ts";
 import { buildHighlight, buildSentiment, HIGHLIGHTS, type Highlight, type Sentiment } from "./overview.ts";
 import {
   dividendSource,
@@ -34,8 +35,13 @@ const INTRADAY_TTL_MS = 2 * 60_000;
 const OVERLAP_DAYS = 7;
 /** The B3 publishes distributions a few times a day at most. */
 const DIVIDENDS_EVERY_MS = 12 * 60 * 60_000;
+/**
+ * The CVM publishes fund quotas once a day, early morning, in files of
+ * megabytes: fetching more often than this only re-downloads the same bytes.
+ */
+const CVM_EVERY_MS = 6 * 60 * 60_000;
 
-type Provider = "yahoo" | "coingecko" | "bcb";
+type Provider = "yahoo" | "coingecko" | "bcb" | "cvm";
 type SeriesRow = typeof marketSeries.$inferSelect;
 export type Intraday = { currency: string; points: IntradayPoint[] };
 
@@ -47,7 +53,7 @@ export type PriceOn =
       price: string;
       /** The close used: the last trading day on or before the date asked. */
       date: string;
-      source: "yahoo" | "coingecko";
+      source: "yahoo" | "coingecko" | "cvm";
       /** Present when the asset trades in dollars: the original price and the PTAX used. */
       usd?: { price: string; rate: string };
     }
@@ -103,6 +109,9 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   /** Index closes for the highlights and the gauge: a minute old at most. */
   private readonly overviewCache = new Ttl<Point[]>(60_000);
   private readonly quoteCache = new Ttl<YahooQuote>(60_000);
+  /** The CVM registry (~45 MB unzipped): kept while the person fills the form, then dropped. */
+  private readonly registryCache = new Ttl<Map<string, Buffer>>(10 * 60_000);
+  private readonly fundCache = new Ttl<FundInfo | null>(24 * 60 * 60_000);
   /** Ticker → CoinGecko id. Ids do not change; the lookup costs a rate-limited call. */
   private readonly coinIds = new Map<string, string | null>(Object.entries(KNOWN_COINGECKO_IDS));
 
@@ -205,7 +214,12 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     await this.resolveAssets();
     const plan = await this.plan();
     let failures = 0;
-    for (const item of plan) if (!(await this.fetchSeries(item.series, item.from))) failures++;
+    for (const item of plan.filter((entry) => entry.series.provider !== "cvm")) {
+      if (!(await this.fetchSeries(item.series, item.from))) failures++;
+    }
+    // Fund quotas: one file per month holds every fund, so they go together.
+    const funds = plan.filter((entry) => entry.series.provider === "cvm");
+    if (funds.length && !(await this.syncFunds(funds))) failures += funds.length;
     if (plan.length > 0) {
       this.logger.log(`${plan.length} séries atualizadas em ${Math.round((Date.now() - started) / 1000)}s${failures ? `, ${failures} com falha` : ""}.`);
     }
@@ -230,6 +244,9 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       let key: string | null = null;
       if (candidate?.provider === "yahoo") {
         await this.ensureSeries(candidate.key, "yahoo", candidate.remoteId);
+        key = candidate.key;
+      } else if (candidate?.provider === "cvm") {
+        await this.ensureSeries(candidate.key, "cvm", candidate.remoteId);
         key = candidate.key;
       } else if (candidate?.provider === "coingecko") {
         try {
@@ -278,6 +295,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       let first = addDays(firsts.get(series.key)!, -10);
       if (series.provider === "coingecko" && first < addDays(today, -364)) first = addDays(today, -364);
       const covered = series.coveredFrom !== null && series.coveredFrom <= first && series.lastDate !== null;
+      if (series.provider === "cvm" && covered && (series.fetchedAt?.getTime() ?? 0) > Date.now() - CVM_EVERY_MS) return [];
       return [{ series, from: covered ? addDays(series.lastDate!, -OVERLAP_DAYS) : first }];
     });
   }
@@ -351,6 +369,103 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
         .where(eq(marketSeries.key, series.key));
       return false;
     }
+  }
+
+  // ------------------------------------------------------------ fund quotas
+
+  /** One month's daily report, reduced to the wanted funds. `null` when not published (404). */
+  private async fundMonth(month: string, wanted: ReadonlySet<string>): Promise<Map<string, Point[]> | null> {
+    try {
+      const files = unzip(await this.client.cvmFile(monthUrl(month)));
+      const csv = [...files.values()][0]?.toString("utf8") ?? "";
+      return parseDailyReport(csv, wanted);
+    } catch (error) {
+      if (error instanceof SourceError && error.notFound) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Quotas of every fund held on the install, month by month from the
+   * earliest one any of them needs. A failed month stops the run before
+   * coverage is recorded, so the next sync asks for it again instead of
+   * leaving a hole.
+   */
+  private async syncFunds(items: { series: SeriesRow; from: string }[]): Promise<boolean> {
+    const today = this.today();
+    const start = items.reduce((earliest, item) => (item.from < earliest ? item.from : earliest), today);
+    const months = monthsBetween(start.slice(0, 7) < FIRST_MONTH ? FIRST_MONTH : start.slice(0, 7), today.slice(0, 7));
+    const found = new Map<string, { first: string; last: string }>();
+
+    try {
+      for (const month of months) {
+        const wanted = new Set(items.filter((item) => item.from.slice(0, 7) <= month).map((item) => item.series.remoteId));
+        if (wanted.size === 0) continue;
+        const quotas = await this.fundMonth(month, wanted);
+        if (!quotas) continue;
+        for (const item of items) {
+          const points = (quotas.get(item.series.remoteId) ?? []).filter((point) => point.date >= item.from && point.date <= today);
+          if (points.length === 0) continue;
+          await this.storePoints(item.series.key, points);
+          const seen = found.get(item.series.key);
+          found.set(item.series.key, {
+            first: seen && seen.first < points[0]!.date ? seen.first : points[0]!.date,
+            last: seen && seen.last > points.at(-1)!.date ? seen.last : points.at(-1)!.date,
+          });
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`CVM: ${message}`);
+      await this.db
+        .update(marketSeries)
+        .set({ status: "error", error: message.slice(0, 300), fetchedAt: new Date() })
+        .where(inArray(marketSeries.key, items.map((item) => item.series.key)));
+      return false;
+    }
+
+    for (const { series, from } of items) {
+      const seen = found.get(series.key);
+      const lastDate = seen && (!series.lastDate || seen.last > series.lastDate) ? seen.last : series.lastDate;
+      await this.db
+        .update(marketSeries)
+        .set({
+          // Never a quota in the whole window: the CNPJ is not a fund the CVM reports.
+          status: lastDate ? "ok" : "unavailable",
+          error: lastDate ? null : "Sem cotas no informe diário da CVM para este CNPJ.",
+          fetchedAt: new Date(),
+          lastDate,
+          coveredFrom: series.coveredFrom && series.coveredFrom < from ? series.coveredFrom : from,
+        })
+        .where(eq(marketSeries.key, series.key));
+    }
+    return true;
+  }
+
+  private async storePoints(key: string, points: Point[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (let i = 0; i < points.length; i += 1000) {
+        await tx
+          .insert(marketQuotes)
+          .values(points.slice(i, i + 1000).map((point) => ({ seriesKey: key, date: point.date, value: point.value })))
+          .onConflictDoUpdate({ target: [marketQuotes.seriesKey, marketQuotes.date], set: { value: sql`excluded.value` } });
+      }
+    });
+  }
+
+  /**
+   * Name and status of a fund by CNPJ, from the CVM registry — the form
+   * shows it so the person knows the CNPJ is the right one. `null` when the
+   * CVM does not know it.
+   */
+  async fundInfo(text: string): Promise<(FundInfo & { cnpjFormatted: string }) | null> {
+    const cnpj = normalizeCnpj(text);
+    if (!cnpj || !this.enabled) return null;
+    const info = await this.fundCache.get(cnpj, async () => {
+      const files = await this.registryCache.get("registry", async () => unzip(await this.client.cvmFile(REGISTRY_URL)));
+      return findInRegistry(files, cnpj);
+    });
+    return info ? { ...info, cnpjFormatted: formatCnpj(cnpj) } : null;
   }
 
   // -------------------------------------------------------------- proventos
@@ -578,6 +693,26 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
           );
         if (!point) return { available: false, reason: "not-found" };
         return { available: true, price: toPrice(parseFixed(point.value, MARKET)), date: point.date, source: "coingecko" };
+      }
+
+      if (candidate.provider === "cvm") {
+        const [series] = await this.db.select().from(marketSeries).where(eq(marketSeries.key, candidate.key));
+        let point = series?.status === "ok" && series.lastDate && date <= series.lastDate ? await this.stored(candidate.key, date) : null;
+        if (!point) {
+          // The month of the date, and the one before when the date opens it.
+          if (date.slice(0, 7) < FIRST_MONTH) return { available: false, reason: "too-old" };
+          const wanted = new Set([candidate.remoteId]);
+          const month = date.slice(0, 7);
+          point = lastOnOrBefore((await this.fundMonth(month, wanted))?.get(candidate.remoteId) ?? []);
+          const previous = addDays(`${month}-01`, -1).slice(0, 7);
+          if (!point && previous >= FIRST_MONTH) {
+            point = lastOnOrBefore((await this.fundMonth(previous, wanted))?.get(candidate.remoteId) ?? []);
+          }
+        }
+        if (!point) return { available: false, reason: "not-found" };
+        // A quota is not a share price: its sixth decimal moves the value of thousands of units.
+        const units = parseFixed(point.value, MARKET);
+        return { available: true, price: formatTrimmed(divRound(units, 10n ** BigInt(MARKET - PRICE)), PRICE, 2), date: point.date, source: "cvm" };
       }
 
       const [series] = await this.db.select().from(marketSeries).where(eq(marketSeries.key, candidate.key));

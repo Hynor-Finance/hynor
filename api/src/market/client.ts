@@ -28,11 +28,14 @@ import {
 const USER_AGENT = "Mozilla/5.0 (compatible; self-hosted-portfolio)";
 const TIMEOUT_MS = 20_000;
 
+/** CVM files are tens of megabytes: a slow link needs more than the JSON timeout. */
+const FILE_TIMEOUT_MS = 180_000;
+
 /**
  * Minimum spacing between calls, per source. CoinGecko's public API allows a
  * handful of calls a minute per IP; Yahoo and the Banco Central are lenient.
  */
-const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500 } as const;
+const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000 } as const;
 type Provider = keyof typeof SPACING_MS;
 
 const toUnix = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
@@ -139,6 +142,29 @@ export class MarketClient {
     const interval = span > 90 ? "&interval=daily" : "";
     const url = `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=brl&days=${span}${interval}`;
     return parseCoingeckoChart(await this.get("coingecko", url));
+  }
+
+  /**
+   * A file from `dados.cvm.gov.br` (a zip). The request carries only the
+   * month or file name — the CVM learns nothing about which funds are held.
+   */
+  async cvmFile(url: string): Promise<Buffer> {
+    const wait = (this.last.get("cvm") ?? 0) + SPACING_MS.cvm - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.last.set("cvm", Date.now());
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        headers: { "user-agent": USER_AGENT },
+        signal: AbortSignal.timeout(FILE_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new SourceError(`Sem resposta da CVM: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    // A month not yet published is a 404: nothing to read, not a failure.
+    if (response.status === 404) throw new SourceError("Arquivo ainda não publicado pela CVM.", true);
+    if (!response.ok) throw new SourceError(`cvm respondeu ${response.status}.`);
+    return Buffer.from(await response.arrayBuffer());
   }
 
   /** SGS series, in windows of up to ten years — the API's limit for daily series. */

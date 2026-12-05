@@ -357,12 +357,36 @@ mostra sai da mesma função que grava.
   aparecer com rentabilidade zero, e o resgate pede para ligar as cotações. O
   prefixado é sempre avaliado.
 
-Falta: previdência e fundos, caixa e reserva, metas.
+**Feito: fundos e previdência.** Classe nova, **Previdência**, ao lado de Fundos de
+Investimentos. Os dois se identificam pelo CNPJ — digitado com ou sem pontuação,
+vira `00.000.000/0000-00` e é o mesmo ativo — e se lançam por **valor**: a cota da
+data vem do informe diário da CVM e as cotas saem da divisão, em oito casas, sem
+float. O nome vem do cadastro da CVM (`registro_fundo_classe.zip`). A carteira é
+avaliada pela série `cvm:<CNPJ>`, como qualquer cotação.
+
+- **Um arquivo por mês com todos os fundos do país** (~11 MB compactado, ~55 MB de
+  CSV). A sincronização baixa cada mês uma vez para todos os fundos da instalação
+  e guarda só as linhas deles: 0,3 s e alguns MB de memória por mês. A CVM não
+  fica sabendo quais fundos alguém tem.
+- **No máximo uma vez a cada 6 horas.** A CVM publica de manhã; o ciclo normal da
+  sincronização (2 minutos no pregão) baixaria o mesmo arquivo dezenas de vezes.
+- **Um mês que falha interrompe a rodada antes de registrar a cobertura**, para a
+  próxima pedir de novo em vez de deixar um buraco.
+- **Com subclasses, vale a linha da classe**; sem ela, a primeira subclasse.
+- **A cota tem 6 casas na sugestão de preço**, não 2: a regra de arredondamento das
+  ações (`toPrice`) dava 3,62 para uma cota de 3,6210265.
+- **Só de 2021 em diante.** Antes disso a CVM publica arquivos anuais em outro
+  formato; aplicações mais antigas ficam no preço lançado até 2021.
+- **IR e come-cotas não são calculados.** Variam com o tipo de fundo e, na
+  previdência, com o regime (progressivo ou regressivo). No resgate, o campo "IR
+  retido e custos" recebe o valor do extrato.
+
+Falta: caixa e reserva, metas.
 
 ### Próximas
 
-5. **Investimentos fora da bolsa e metas** — renda fixa bancária feita; faltam
-   previdência e fundos, caixa e reserva, metas.
+5. **Investimentos fora da bolsa e metas** — renda fixa bancária, fundos e
+   previdência feitos; faltam caixa e reserva, metas.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

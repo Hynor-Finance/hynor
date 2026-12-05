@@ -6,10 +6,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { errorMessage } from "@/components/auth/form";
 import { TickerCombobox, useDebounced } from "@/components/widgets/PositionsTable/TickerCombobox";
 import { ApplicationFields, RedemptionFields, useApplicationForm, useRedemptionForm } from "@/components/widgets/PositionsTable/FixedIncomeFields";
-import { useAddWalletEntry, useAssetCatalog, usePriceOn } from "@/hooks/queries";
+import { useAddWalletEntry, useAssetCatalog, useFundLookup, usePriceOn } from "@/hooks/queries";
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
-import { centsToDecimal, formatCurrency, formatQuantity, multiplyToCents, parseAmount } from "@/lib/format";
+import { centsToDecimal, divideToQuantity, formatCurrency, formatQuantity, multiplyToCents, parseAmount } from "@/lib/format";
 import type { AssetClass, EntryType, NewWalletEntry, PriceOnDate } from "@/types/domain";
 
 const FIELD =
@@ -24,9 +24,16 @@ function today(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** Mesma normalização da API: maiúsculas, e `PETR4F` (fracionário) é `PETR4`. */
+/**
+ * Mesma normalização da API: maiúsculas, `PETR4F` (fracionário) é `PETR4`, e
+ * um CNPJ digitado de qualquer jeito vira `00.000.000/0000-00`.
+ */
 function normalizeSymbol(raw: string): string {
   const symbol = raw.trim().toUpperCase().replace(/\s+/g, " ");
+  if (/^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/.test(symbol)) {
+    const d = symbol.replace(/\D/g, "");
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  }
   return /^[A-Z]{4}\d{1,2}F$/.test(symbol) ? symbol.slice(0, -1) : symbol;
 }
 
@@ -53,7 +60,12 @@ function toField(decimal: string): string {
 function priceNote(quote: PriceOnDate | undefined, requested: string, filled: boolean): string | null {
   if (!quote) return null;
   if (quote.available) {
-    const day = quote.date === requested ? `Fechamento de ${brDate(quote.date)}` : `Último pregão até a data: ${brDate(quote.date)}`;
+    const day =
+      quote.source === "cvm"
+        ? `Cota de ${brDate(quote.date)}, informada à CVM`
+        : quote.date === requested
+          ? `Fechamento de ${brDate(quote.date)}`
+          : `Último pregão até a data: ${brDate(quote.date)}`;
     const usd = quote.usd ? ` (US$ ${toField(quote.usd.price)} × PTAX ${toField(quote.usd.rate)})` : "";
     return filled ? `${day}${usd}. Ajuste para o preço que você pagou.` : `${day}${usd}: R$ ${toField(quote.price)}.`;
   }
@@ -61,9 +73,9 @@ function priceNote(quote: PriceOnDate | undefined, requested: string, filled: bo
     case "no-source":
       return "Sem cotação gratuita para esta classe. Informe o preço.";
     case "not-found":
-      return "Cotação não encontrada para este ticker. Informe o preço.";
+      return "Cotação não encontrada para este ativo. Informe o preço.";
     case "too-old":
-      return "A fonte gratuita de cripto só cobre o último ano. Informe o preço.";
+      return "Sem cota gratuita tão antiga (cripto: só o último ano; fundos: desde 2021). Informe o preço.";
     case "error":
       return "Não foi possível buscar a cotação agora. Informe o preço.";
     default:
@@ -86,12 +98,19 @@ const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] =
   { value: "crypto", label: "Cripto", placeholder: "Sigla ou nome: BTC, Ethereum…" },
   { value: "treasury", label: "Tesouro", placeholder: "Título: Tesouro Selic 2029…" },
   { value: "fixed", label: "Renda fixa", placeholder: "Aplicação na carteira: CDB, LCI…" },
-  { value: "funds", label: "Fundos", placeholder: "Nome do fundo…" },
+  { value: "funds", label: "Fundos", placeholder: "CNPJ do fundo: 00.000.000/0000-00" },
+  { value: "pension", label: "Previdência", placeholder: "CNPJ do fundo do plano (PGBL/VGBL)" },
   { value: "other", label: "Outros", placeholder: "Código ou nome do ativo…" },
 ];
 
 /** Classes sem cotação em fonte gratuita: o ativo é texto livre, sem busca. */
-const UNQUOTED: ReadonlySet<AssetClass> = new Set(["treasury", "fixed", "funds", "other"]);
+const UNQUOTED: ReadonlySet<AssetClass> = new Set(["treasury", "fixed", "other"]);
+
+/**
+ * Fundos e previdência: o ativo é o CNPJ, a cota vem do informe diário da
+ * CVM, e lança-se por valor — ninguém sabe de cabeça quantas cotas comprou.
+ */
+const FUNDS: ReadonlySet<AssetClass> = new Set(["funds", "pension"]);
 
 const TYPES = [
   { value: "buy", label: "Compra", icon: ArrowDownLeft, tone: "text-up bg-up/10" },
@@ -154,6 +173,10 @@ export function AddEntryModal({
   /** Enquanto `false`, o campo mostra o fechamento sugerido em vez de `price`. */
   const [priceTouched, setPriceTouched] = useState(false);
   const [fees, setFees] = useState("");
+  /** Fundos: o valor aplicado ou resgatado; as cotas saem dele. */
+  const [amount, setAmount] = useState("");
+  /** Fundos, na venda: resgatar todas as cotas, sem depender de arredondamento. */
+  const [sellAll, setSellAll] = useState(false);
   const [ratioFrom, setRatioFrom] = useState("1");
   const [ratioTo, setRatioTo] = useState("2");
 
@@ -181,8 +204,19 @@ export function AddEntryModal({
   const shownPrice = priceTouched ? price : suggested ? toField(suggested) : "";
   const note = type === "split" || !symbol ? null : quote.isFetching ? "Buscando o fechamento…" : priceNote(quote.data, date, !priceTouched);
 
-  const quantityValue = parseAmount(quantity);
+  const fundMode = FUNDS.has(assetClass) && type !== "split";
+  const fundLookup = useFundLookup(settledSymbol, FUNDS.has(assetClass) && settledSymbol === symbol);
+  const fundName = fundLookup.data?.fund?.name ?? null;
+
   const priceValue = parseAmount(shownPrice);
+  const amountValue = parseAmount(amount);
+  const quantityValue = fundMode
+    ? type === "sell" && sellAll && known
+      ? known.quantity
+      : amountValue && priceValue && /[1-9]/.test(priceValue)
+        ? divideToQuantity(amountValue, priceValue)
+        : null
+    : parseAmount(quantity);
   const feesValue = parseAmount(fees) ?? "0";
   const from = Number(ratioFrom);
   const to = Number(ratioTo);
@@ -226,7 +260,8 @@ export function AddEntryModal({
     if (redeeming) return redemption.submit(onClose);
     if (!valid) return;
 
-    const base = { symbol, assetClass, date, name: isNew && name.trim() ? name.trim() : undefined };
+    const typedName = name.trim() || (fundMode && fundName ? fundName : "");
+    const base = { symbol, assetClass, date, name: isNew && typedName ? typedName : undefined };
     const entry: NewWalletEntry =
       type === "split"
         ? { ...base, type, ratio: { from, to } }
@@ -235,6 +270,8 @@ export function AddEntryModal({
     mutation.mutate(entry, {
       onSuccess: () => {
         setQuantity("");
+        setAmount("");
+        setSellAll(false);
         setPrice("");
         setPriceTouched(false);
         setFees("");
@@ -327,13 +364,17 @@ export function AddEntryModal({
 
           <div hidden={applying}>
             <label className={LABEL} htmlFor={`${titleId}-symbol`}>
-              {UNQUOTED.has(newClass) ? "Ativo" : `Ativo · ${ASSET_CLASS_LABEL[newClass]}`}
+              {FUNDS.has(newClass)
+                ? `CNPJ do fundo · ${ASSET_CLASS_LABEL[newClass]}`
+                : UNQUOTED.has(newClass)
+                  ? "Ativo"
+                  : `Ativo · ${ASSET_CLASS_LABEL[newClass]}`}
             </label>
             <TickerCombobox
               id={`${titleId}-symbol`}
               value={symbolText}
               assetClass={newClass}
-              search={!UNQUOTED.has(newClass)}
+              search={!UNQUOTED.has(newClass) && !FUNDS.has(newClass)}
               placeholder={typeInfo.placeholder}
               wallet={catalog.data ?? []}
               describedBy={`${titleId}-symbol-hint`}
@@ -355,6 +396,18 @@ export function AddEntryModal({
                   {known.name} · {ASSET_CLASS_LABEL[known.assetClass]} · na carteira:{" "}
                   <span data-sensitive>{formatQuantity(known.quantity)}</span>
                 </span>
+              ) : isNew && FUNDS.has(newClass) && type === "buy" ? (
+                fundLookup.isFetching ? (
+                  "Buscando no cadastro da CVM…"
+                ) : fundLookup.data?.fund ? (
+                  `${fundLookup.data.fund.name}${fundLookup.data.fund.status === "Cancelado" ? " · cancelado na CVM" : ""}`
+                ) : fundLookup.data && !fundLookup.data.available ? (
+                  "A CVM não respondeu agora; o nome fica como você escrever."
+                ) : fundLookup.data ? (
+                  <span className="text-down">CNPJ não encontrado no cadastro da CVM. Confira os dígitos.</span>
+                ) : (
+                  "O CNPJ está no extrato do fundo ou do plano de previdência."
+                )
               ) : isNew ? (
                 type === "buy" ? (
                   `Ativo novo, lançado como ${ASSET_CLASS_LABEL[newClass]}.`
@@ -391,7 +444,7 @@ export function AddEntryModal({
                   id={`${titleId}-name`}
                   value={name}
                   maxLength={120}
-                  placeholder={symbol || "Petrobras PN"}
+                  placeholder={fundMode ? (fundName ?? "Nome do fundo") : symbol || "Petrobras PN"}
                   onChange={(event) => setName(event.target.value)}
                   className={FIELD}
                 />
@@ -433,6 +486,47 @@ export function AddEntryModal({
             </fieldset>
           ) : (
             <>
+              {fundMode ? (
+                <div>
+                  {type === "sell" && sellAll && known ? (
+                    <>
+                      <p className={LABEL}>Valor resgatado</p>
+                      <p className="text-14 border-border bg-surface-sunken flex h-11 items-center rounded-full border px-4 tabular-nums">
+                        Todas as cotas ({formatQuantity(known.quantity)})
+                      </p>
+                    </>
+                  ) : (
+                    <MoneyField
+                      id={`${titleId}-amount`}
+                      label={type === "buy" ? "Valor aplicado" : "Valor resgatado (bruto)"}
+                      value={amount}
+                      onChange={(text) => {
+                        setAmount(text);
+                        mutation.reset();
+                      }}
+                      placeholder="0,00"
+                      note={
+                        quantityValue ? (
+                          <span className={cn(tooMuch && "text-down")}>
+                            {tooMuch ? "Mais cotas do que a posição: " : "≈ "}
+                            <span data-sensitive>{formatQuantity(quantityValue)}</span> cotas
+                          </span>
+                        ) : undefined
+                      }
+                    />
+                  )}
+                  {type === "sell" && known && (
+                    <button
+                      type="button"
+                      aria-pressed={sellAll}
+                      onClick={() => setSellAll((value) => !value)}
+                      className="text-12 text-text mt-2 underline underline-offset-2"
+                    >
+                      {sellAll ? "Informar um valor" : "Resgatar tudo"}
+                    </button>
+                  )}
+                </div>
+              ) : (
               <div>
                 <label className={LABEL} htmlFor={`${titleId}-quantity`}>
                   Quantidade
@@ -453,10 +547,11 @@ export function AddEntryModal({
                   </p>
                 )}
               </div>
+              )}
 
               <MoneyField
                 id={`${titleId}-price`}
-                label="Preço"
+                label={fundMode ? "Valor da cota" : "Preço"}
                 value={shownPrice}
                 onChange={(text) => {
                   setPrice(text);
@@ -486,7 +581,7 @@ export function AddEntryModal({
 
               <MoneyField
                 id={`${titleId}-fees`}
-                label="Outros custos"
+                label={fundMode && type === "sell" ? "IR retido e custos" : "Outros custos"}
                 hint="(opcional)"
                 value={fees}
                 onChange={setFees}

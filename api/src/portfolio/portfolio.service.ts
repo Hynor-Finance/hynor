@@ -396,6 +396,10 @@ export class PortfolioService {
     }
   }
 
+  fundInfo(cnpj: string) {
+    return this.market.fundInfo(cnpj);
+  }
+
   marketHighlights() {
     return this.market.highlights();
   }

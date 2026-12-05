@@ -11,6 +11,7 @@
  * database; the service decides what to do with the result.
  */
 
+import { formatCnpj, normalizeCnpj } from "../common/cnpj.ts";
 import { MONEY, PRICE, QTY } from "./decimal.ts";
 
 export const ASSET_CLASSES = [
@@ -23,6 +24,7 @@ export const ASSET_CLASSES = [
   "stocks-us",
   "reits-us",
   "funds",
+  "pension",
   "treasury",
   "other",
 ] as const;
@@ -197,6 +199,7 @@ const CLASS_WORDS: [RegExp, AssetClass][] = [
   [/^(cripto|criptomoeda|crypto|criptomoedas)$/, "crypto"],
   [/^(renda fixa|cdb|lci|lca|debenture)/, "fixed"],
   [/^(tesouro|tesouro direto)/, "treasury"],
+  [/^(previdencia|pgbl|vgbl)/, "pension"],
   [/^(fundo|fundos|fundos de investimento)/, "funds"],
   [/^(stocks?|acoes eua|us stock)$/, "stocks-us"],
   [/^(reits?)$/, "reits-us"],
@@ -211,6 +214,11 @@ function parseClass(raw: string): AssetClass | undefined {
 /** `PETR4F` (mercado fracionário) is the same asset as `PETR4`. */
 export function normalizeSymbol(raw: string): string {
   const symbol = raw.trim().toUpperCase().replace(/\s+/g, " ");
+  // A fund is identified by its CNPJ, typed however: one printed form.
+  if (/^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/.test(symbol)) {
+    const cnpj = normalizeCnpj(symbol);
+    if (cnpj) return formatCnpj(cnpj);
+  }
   return /^[A-Z]{4}\d{1,2}F$/.test(symbol) ? symbol.slice(0, -1) : symbol;
 }
 

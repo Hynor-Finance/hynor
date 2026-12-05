@@ -45,6 +45,10 @@ describe("number and date parsing", () => {
   test("fractional-market tickers fold into the main one", () => {
     assert.equal(normalizeSymbol(" petr4f "), "PETR4");
     assert.equal(normalizeSymbol("MXRF11F"), "MXRF11");
+    // A fund's CNPJ, typed with or without punctuation, is one asset.
+    assert.equal(normalizeSymbol("00017024000153"), "00.017.024/0001-53");
+    assert.equal(normalizeSymbol("00.017.024/0001-53"), "00.017.024/0001-53");
+    assert.equal(normalizeSymbol("00017024000154"), "00017024000154");
     assert.equal(normalizeSymbol("BTC"), "BTC");
   });
 });

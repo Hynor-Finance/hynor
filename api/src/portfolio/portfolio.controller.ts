@@ -200,6 +200,18 @@ export class PortfolioController {
     return this.portfolio.priceOn(symbol, assetClass, date);
   }
 
+  /** A fund's name by CNPJ, from the CVM registry: the form confirms the CNPJ typed. */
+  @Get("market/fund")
+  async fund(@Query("cnpj") cnpj: unknown) {
+    if (typeof cnpj !== "string" || cnpj.length > 30) throw new BadRequestException("Informe o CNPJ.");
+    try {
+      return { fund: await this.portfolio.fundInfo(cnpj), available: true };
+    } catch {
+      // The CVM is down or slow: the form still accepts the CNPJ, without the name.
+      return { fund: null, available: false };
+    }
+  }
+
   /** Asks for a sync now. Throttled: every click is a round of calls to free services. */
   @Post("market/refresh")
   @HttpCode(202)

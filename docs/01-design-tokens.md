@@ -68,6 +68,7 @@ as de tipografia.
 | `--color-asset-stocks-us` | `#14B8A6` | Stocks |
 | `--color-asset-reits-us` | `#F59E0B` | REITs |
 | `--color-asset-funds` | `#6366F1` | Fundos de Investimentos |
+| `--color-asset-pension` | `#EC4899` | Previdência |
 | `--color-asset-treasury` | `#F97316` | Tesouro Direto |
 | `--color-asset-other` | `#94A3B8` | Outros |
 

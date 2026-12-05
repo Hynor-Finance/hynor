@@ -85,6 +85,7 @@ const REMOTE = new Set([
   "/market/status",
   "/market/search",
   "/market/price",
+  "/market/fund",
   "/market/highlights",
   "/market/sentiment",
   "/dividends",
