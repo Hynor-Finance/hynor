@@ -806,3 +806,54 @@ export type GoalProgress = {
     months: { month: string; value: Decimal }[];
   } | null;
 };
+
+/** Um mês de apuração de renda variável. Dinheiro em reais, texto decimal. */
+export type IncomeTaxMonth = {
+  month: string;
+  sharesSales: Decimal;
+  sharesResult: Decimal;
+  /** Vendas de ações até R$ 20 mil com lucro: o ganho é isento. */
+  sharesExempt: boolean;
+  commonSales: Decimal;
+  commonResult: Decimal;
+  fiiSales: Decimal;
+  fiiResult: Decimal;
+  daytradeResult: Decimal;
+  cryptoSales: Decimal;
+  cryptoResult: Decimal;
+  tax: Decimal;
+  irrf: Decimal;
+  /** DARF 6015 (bolsa). */
+  darf: Decimal;
+  /** DARF 4600 (cripto). */
+  darfCrypto: Decimal;
+  /** Abaixo de R$ 10: vai para o DARF do mês seguinte. */
+  carried: Decimal;
+  due: string;
+};
+
+export type DeclaredAsset = {
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  classLabel: string;
+  /** Grupo-código de Bens e Direitos; nulo quando depende do produto. */
+  code: string | null;
+  abroad: boolean;
+  description: string;
+  previous: Decimal;
+  current: Decimal;
+};
+
+export type IncomeLine = { code: string | null; label: string; amount: Decimal };
+
+export type IncomeTaxReport = {
+  year: number;
+  years: number[];
+  months: IncomeTaxMonth[];
+  totals: { tax: Decimal; darf: Decimal };
+  losses: { common: Decimal; fii: Decimal; daytrade: Decimal };
+  assets: DeclaredAsset[];
+  income: { exempt: IncomeLine[]; exclusive: IncomeLine[] };
+  abroad: { gains: Decimal; dividends: Decimal; withheld: Decimal; lossCarried: Decimal; tax: Decimal };
+};

@@ -209,6 +209,15 @@ export class PortfolioController {
     return this.portfolio.treasuryTax(user.id, parseBody(TreasuryTaxBody, body));
   }
 
+  /** Imposto de renda of a year: monthly DARFs and the annual declaration. */
+  @Get("tax")
+  incomeTax(@Auth() { user }: AuthContext, @Query("year") year = "") {
+    const current = Number(new Date().toISOString().slice(0, 4));
+    const wanted = /^\d{4}$/.test(year) ? Number(year) : current;
+    if (wanted < 2000 || wanted > current) throw new BadRequestException("Ano inválido.");
+    return this.portfolio.incomeTax(user.id, wanted);
+  }
+
   @Get("plan")
   plan(@Auth() { user }: AuthContext) {
     return this.portfolio.investorPlan(user.id);

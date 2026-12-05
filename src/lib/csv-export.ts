@@ -7,7 +7,7 @@
  * float: o que esta no arquivo e exatamente o que esta no banco.
  */
 
-import type { AssetClass, Decimal, DividendPayment, Position, Transaction } from "@/types/domain";
+import type { AssetClass, DeclaredAsset, Decimal, DividendPayment, IncomeTaxMonth, Position, Transaction } from "@/types/domain";
 
 const SEPARATOR = ";";
 const BOM = "﻿";
@@ -91,6 +91,62 @@ export function dividendsCsv(payments: readonly DividendPayment[]): string {
       csvDecimal(p.gross),
       csvDecimal(p.withholding),
       csvDecimal(p.total),
+    ]),
+  );
+}
+
+/** Apuração mensal de renda variável, um mês por linha. */
+export function incomeTaxCsv(months: readonly IncomeTaxMonth[]): string {
+  return toCsv(
+    [
+      "Mês",
+      "Vendas de ações",
+      "Resultado ações",
+      "Isento (até R$ 20 mil)",
+      "Resultado ETF, BDR e units",
+      "Resultado FII",
+      "Resultado day trade",
+      "Vendas cripto",
+      "Resultado cripto",
+      "IR devido",
+      "IRRF compensado",
+      "DARF 6015",
+      "DARF 4600",
+      "Para o mês seguinte",
+      "Vencimento",
+    ],
+    months.map((m) => [
+      `${m.month.slice(5, 7)}/${m.month.slice(0, 4)}`,
+      csvDecimal(m.sharesSales),
+      csvDecimal(m.sharesResult),
+      m.sharesExempt ? "Sim" : "Não",
+      csvDecimal(m.commonResult),
+      csvDecimal(m.fiiResult),
+      csvDecimal(m.daytradeResult),
+      csvDecimal(m.cryptoSales),
+      csvDecimal(m.cryptoResult),
+      csvDecimal(m.tax),
+      csvDecimal(m.irrf),
+      csvDecimal(m.darf),
+      csvDecimal(m.darfCrypto),
+      csvDecimal(m.carried),
+      csvDate(m.due),
+    ]),
+  );
+}
+
+/** Bens e Direitos: custo em 31/12 dos dois anos, como a declaração pede. */
+export function declarationCsv(assets: readonly DeclaredAsset[], year: number): string {
+  return toCsv(
+    ["Grupo-código", "Ativo", "Classe", "Localização", "Discriminação", `Situação em 31/12/${year - 1}`, `Situação em 31/12/${year}`],
+    assets.map((a) => [
+      a.code,
+      a.symbol,
+      a.classLabel,
+      a.abroad ? "Exterior" : "Brasil",
+      a.description,
+      csvDecimal(a.previous),
+      csvDecimal(a.current),
     ]),
   );
 }

@@ -44,6 +44,7 @@ import {
 } from "./charts.ts";
 import { addDays, dailyValues, downsample, PriceBook, type Period } from "./performance.ts";
 import { buildDividends, emptyDividends } from "./dividends.ts";
+import { incomeTaxReport, type PaidDistribution } from "./income-tax.ts";
 import { dividendSource } from "../market/sources.ts";
 import {
   buildCatalog,
@@ -371,6 +372,25 @@ export class PortfolioService {
     const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), today);
     const fx = rows.some((row) => row.currency === "USD") ? await this.market.usdBrl(first) : null;
     return buildDividends(data.assets, data.entries, rows, today, fx);
+  }
+
+  /**
+   * Imposto de renda of `year`: monthly results and DARFs, and what goes into
+   * the declaration. The distributions are the year's credited ones.
+   */
+  async incomeTax(userId: string, year: number) {
+    const data = await this.load(userId);
+    const today = this.today();
+    let distributions: PaidDistribution[] = [];
+    if (this.market.enabled) {
+      const keys = [...new Set(data.assets.flatMap((asset) => dividendSource(asset.symbol, asset.assetClass)?.key ?? []))];
+      const rows = await this.market.dividends(keys);
+      const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), today);
+      const fx = rows.some((row) => row.currency === "USD") ? await this.market.usdBrl(first) : null;
+      const end = `${year}-12-31` < today ? `${year}-12-31` : today;
+      distributions = buildDividends(data.assets, data.entries, rows, end, fx).payments.filter((payment) => payment.status === "paid");
+    }
+    return incomeTaxReport(data.assets, data.entries, distributions, year, today);
   }
 
   /** Where each asset's price comes from, and when the sources last answered. */

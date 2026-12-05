@@ -31,6 +31,7 @@ import type {
   Portfolio,
   TradingActivity,
   DividendsReport,
+  IncomeTaxReport,
   HistorySummary,
   ImportBatch,
   ImportPreview,
@@ -103,6 +104,10 @@ export function addApplication(input: NewApplication): Promise<WalletEntry> {
 
 export function fetchTreasuryTax(input: { symbol: string; date: string; quantity: string; price: string }): Promise<{ incomeTax: string }> {
   return send<{ incomeTax: string }>("/wallet/treasury-tax", input);
+}
+
+export function fetchIncomeTax(year: number): Promise<IncomeTaxReport> {
+  return request<IncomeTaxReport>(`/tax?year=${year}`);
 }
 
 export function fetchPlan(): Promise<InvestorPlan> {

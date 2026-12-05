@@ -13,6 +13,8 @@ export const queryKeys = {
     ["wallet", "treasury-tax", symbol, date, quantity, price] as const,
   /** Sob `wallet`: lançamento novo muda o progresso, e a invalidação da carteira já o alcança. */
   goalProgress: ["wallet", "goals"] as const,
+  /** Sob `wallet`: um lançamento muda a apuração. */
+  incomeTax: (year: number) => ["wallet", "tax", year] as const,
   sentiment: ["sentiment"] as const,
 
   performance: {

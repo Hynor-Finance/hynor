@@ -91,6 +91,7 @@ const REMOTE = new Set([
   "/market/highlights",
   "/market/sentiment",
   "/dividends",
+  "/tax",
 ]);
 
 /**

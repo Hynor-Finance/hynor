@@ -20,6 +20,7 @@ import {
   depositCash,
   fetchGoalProgress,
   fetchPlan,
+  fetchIncomeTax,
   fetchTreasuryTax,
   saveGoals,
   openCashAccount,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/api/resources";
 import { queryKeys } from "@/lib/query-keys";
 import type {
+  IncomeTaxReport,
   ActivityEntry,
   AnalysisPost,
   AssetOption,
@@ -279,6 +281,15 @@ export function useTreasuryTax(
 /** Metas gravadas na API: distribuição-alvo e as três metas do investidor. */
 export function usePlan(enabled = true): UseQueryResult<InvestorPlan> {
   return useQuery({ queryKey: queryKeys.plan, queryFn: fetchPlan, enabled, staleTime: Infinity });
+}
+
+/** Apuração do ano: meses, DARFs e declaração. */
+export function useIncomeTax(year: number): UseQueryResult<IncomeTaxReport> {
+  return useQuery({
+    queryKey: queryKeys.incomeTax(year),
+    queryFn: () => fetchIncomeTax(year),
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useGoalProgress(): UseQueryResult<GoalProgress> {

@@ -455,11 +455,35 @@ A etapa 5 está completa.
 - Correção junto: o Banco Central repete o mês onde as janelas de 10 anos se
   encontram, e a gravação recusava a série inteira. Agora fica uma linha por data.
 
-### Etapa 7 — Imposto de renda
+### Etapa 7 — Imposto de renda ✅
 
-Ganho de capital mês a mês (ações com isenção de vendas até R$ 20 mil, FIIs a 20%,
-day trade separado), prejuízo a compensar por categoria, DARF a pagar e o relatório
-anual de bens e direitos e de rendimentos isentos e tributados.
+Card "Imposto de renda" em `/relatorios`, com seletor de ano, alimentado por
+`GET /api/tax?year=`. Cálculo puro em `api/src/portfolio/income-tax.ts`, a partir
+dos lançamentos, com as regras da IN RFB 1.585/2015 e da Lei 14.754/2023:
+
+- [x] **Apuração mensal** por custo médio com taxas. Ações isentas em mês de vendas
+  até R$ 20 mil (o prejuízo do mês isento continua compensável); ETF, BDR e units a
+  15% sem isenção; FII a 20%; day trade (compra e venda do mesmo ativo no mesmo dia,
+  contra as compras do dia) a 20%. Três estoques de prejuízo separados, que atravessam
+  os anos.
+- [x] **IRRF** de 0,005% das vendas (só quando passa de R$ 1) e 1% do ganho do dia
+  em day trade, descontado do imposto; a sobra vale até dezembro.
+- [x] **DARF** 6015 (bolsa) e 4600 (cripto), vencendo no último dia útil do mês
+  seguinte (sem feriados); abaixo de R$ 10 soma no mês seguinte.
+- [x] **Cripto** isento em mês de vendas até R$ 35 mil, 15% acima, sem compensar
+  prejuízo. Corretora no exterior (apuração anual) não é distinguida.
+- [x] **Exterior** (ações, REITs e ETFs fora da B3): 15% anual sobre ganhos e
+  dividendos, com crédito do imposto retido lá fora e prejuízo de anos anteriores.
+- [x] **Bens e direitos** em 31/12 dos dois anos, pelo custo, com grupo-código quando
+  ele é certo (03-01, 04-01, 04-02, 04-03, 06-01, 07-03, 08-01/02/03) e "conferir"
+  quando depende do produto. Discriminação pronta para colar.
+- [x] **Rendimentos**: isentos (dividendos, FII, ganho de ações até R$ 20 mil, cripto
+  até R$ 35 mil) e de tributação exclusiva (JCP e cupons do Tesouro), dos proventos
+  creditados no ano.
+- [x] CSV da apuração mensal e de bens e direitos.
+- Fora: opções, termo, futuros, aluguel de ações, bonificação e subscrição; o CNPJ
+  da fonte (vem do informe da corretora); renda fixa, fundos e previdência, que
+  têm imposto retido na fonte e informe próprio.
 
 ### Etapa 8 — Conteúdo real ou nenhum
 
