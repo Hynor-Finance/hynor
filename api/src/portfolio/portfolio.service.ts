@@ -298,6 +298,14 @@ export class PortfolioService {
     }
   }
 
+  marketHighlights() {
+    return this.market.highlights();
+  }
+
+  marketSentiment() {
+    return this.market.sentiment();
+  }
+
   refreshMarket(): void {
     this.market.refreshSoon();
   }

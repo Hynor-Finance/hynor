@@ -17,8 +17,27 @@ import { useTargetAllocationStore } from "@/stores/target-allocation-store";
  *
  * Chamado uma unica vez, no provider raiz.
  */
+/**
+ * Chaves de antes do nome Hynor: copiadas uma vez para as novas, para quem
+ * já usava não perder layout, metas, privacidade e notificações lidas.
+ */
+function migrateLegacyKeys() {
+  for (const name of ["layout", "privacy", "target-allocation", "notifications"]) {
+    const legacy = `madsen:${name}:v1`;
+    const value = localStorage.getItem(legacy);
+    if (value === null) continue;
+    if (localStorage.getItem(`hynor:${name}:v1`) === null) localStorage.setItem(`hynor:${name}:v1`, value);
+    localStorage.removeItem(legacy);
+  }
+}
+
 export function useHydrateStores() {
   useEffect(() => {
+    try {
+      migrateLegacyKeys();
+    } catch {
+      // Armazenamento bloqueado (modo privado restrito): segue com o padrão.
+    }
     void useLayoutStore.persist.rehydrate();
     void usePrivacyStore.persist.rehydrate();
     void useTargetAllocationStore.persist.rehydrate();

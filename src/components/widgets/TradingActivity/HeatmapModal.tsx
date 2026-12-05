@@ -35,7 +35,7 @@ export function HeatmapModal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // Só os dias com operação: 210 linhas em branco não ajudam ninguém.
+  // Só os dias com operação: 371 linhas em branco não ajudam ninguém.
   const active = days.filter((day) => day.trades > 0).reverse();
   const total = active.reduce((sum, day) => sum + day.trades, 0);
 
@@ -74,7 +74,7 @@ export function HeatmapModal({
       <div className="max-h-[60dvh] overflow-y-auto px-6 py-4">
         <table className="w-full border-collapse">
           <caption className="sr-only">
-            Operações por dia nos últimos sete meses, do mais recente ao mais antigo
+            Operações por dia no último ano, do mais recente ao mais antigo
           </caption>
           <thead>
             <tr className="text-13 text-text-muted text-left">

@@ -41,8 +41,11 @@ export function TickerCombobox({
   value,
   onChange,
   onPick,
-  wallet,
+  wallet: allWallet,
   describedBy,
+  assetClass,
+  search: searchEnabled = true,
+  placeholder = "Ticker ou nome: ITSA4, Itaúsa, BTC…",
 }: {
   id: string;
   value: string;
@@ -50,11 +53,17 @@ export function TickerCombobox({
   onPick: (choice: TickerChoice) => void;
   wallet: AssetOption[];
   describedBy?: string;
+  /** Só sugere ativos deste tipo — o escolhido antes, no formulário. */
+  assetClass?: AssetClass;
+  /** `false` para tipos sem cotação (Tesouro, renda fixa…): só a carteira sugere. */
+  search?: boolean;
+  placeholder?: string;
 }) {
+  const wallet = assetClass ? allWallet.filter((asset) => asset.assetClass === assetClass) : allWallet;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const query = useDebounced(value.trim(), 250);
-  const search = useTickerSearch(query);
+  const search = useTickerSearch(searchEnabled ? query : "");
   const listId = `${id}-list`;
 
   const text = fold(value.trim());
@@ -66,8 +75,9 @@ export function TickerCombobox({
         .map((asset) => ({ symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass, owned: true }))
     : wallet.slice(0, 5).map((asset) => ({ symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass, owned: true }));
   const found: Option[] =
-    text.length >= 2 && query.length >= 2
+    searchEnabled && text.length >= 2 && query.length >= 2
       ? (search.data ?? [])
+          .filter((item) => !assetClass || item.assetClass === assetClass)
           .filter((item) => !owned.some((asset) => asset.symbol === item.symbol))
           .slice(0, 8)
           // A busca pode trazer um ativo da carteira que o filtro acima não pegou.
@@ -76,8 +86,8 @@ export function TickerCombobox({
   const options = [...owned, ...found];
 
   // Busca ainda não respondeu ao texto atual (debounce ou rede).
-  const searching = text.length >= 2 && (query !== value.trim() || search.isFetching);
-  const nothing = text.length >= 2 && !searching && options.length === 0;
+  const searching = searchEnabled && text.length >= 2 && (query !== value.trim() || search.isFetching);
+  const nothing = searchEnabled && text.length >= 2 && !searching && options.length === 0;
   const expanded = open && (options.length > 0 || searching || nothing);
   const current = Math.min(active, Math.max(options.length - 1, 0));
 
@@ -99,7 +109,7 @@ export function TickerCombobox({
         value={value}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Ticker ou nome: ITSA4, Itaúsa, BTC…"
+        placeholder={placeholder}
         onChange={(event) => {
           onChange(event.target.value);
           setActive(0);
@@ -125,7 +135,10 @@ export function TickerCombobox({
             setOpen(false);
           }
         }}
-        className="text-14 border-border bg-surface-sunken focus-visible:border-focus h-11 w-full rounded-full border px-4 uppercase transition-colors outline-none placeholder:normal-case"
+        className={cn(
+          "text-14 border-border bg-surface-sunken focus-visible:border-focus h-11 w-full rounded-full border px-4 transition-colors outline-none placeholder:normal-case",
+          searchEnabled && "uppercase",
+        )}
       />
 
       <ul
@@ -170,7 +183,7 @@ export function TickerCombobox({
         )}
         {nothing && (
           <li role="presentation" className="text-13 text-text-muted px-3 py-2">
-            Nenhum ativo encontrado. Dá para lançar mesmo assim, com o código como está.
+            Nenhum ativo deste tipo encontrado. Dá para lançar mesmo assim, com o código como está.
           </li>
         )}
       </ul>

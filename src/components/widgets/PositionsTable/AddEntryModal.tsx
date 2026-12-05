@@ -9,7 +9,7 @@ import { useAddWalletEntry, useAssetCatalog, usePriceOn } from "@/hooks/queries"
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
 import { centsToDecimal, formatCurrency, formatQuantity, multiplyToCents, parseAmount } from "@/lib/format";
-import { ASSET_CLASSES, type AssetClass, type EntryType, type NewWalletEntry, type PriceOnDate } from "@/types/domain";
+import type { AssetClass, EntryType, NewWalletEntry, PriceOnDate } from "@/types/domain";
 
 const FIELD =
   "text-14 border-border bg-surface-sunken focus-visible:border-focus h-11 w-full rounded-full border px-4 outline-none transition-colors";
@@ -27,18 +27,6 @@ function today(): string {
 function normalizeSymbol(raw: string): string {
   const symbol = raw.trim().toUpperCase().replace(/\s+/g, " ");
   return /^[A-Z]{4}\d{1,2}F$/.test(symbol) ? symbol.slice(0, -1) : symbol;
-}
-
-/**
- * Classe provável de um código digitado sem escolher da lista — as mesmas
- * regras da importação de CSV. `null` quando o código não diz nada.
- */
-function guessClass(symbol: string): AssetClass | null {
-  if (/TESOURO|SELIC|IPCA|PREFIXADO|RENDA\+|EDUCA\+/.test(symbol)) return "treasury";
-  if (/^[A-Z]{4}3[2-59]$/.test(symbol)) return "bdr";
-  if (/^[A-Z]{4}[3-8]$/.test(symbol)) return "stocks";
-  if (/^[A-Z]{4}11$/.test(symbol)) return "reit";
-  return null;
 }
 
 /** Comparação exata de decimais em texto, sem passar por float. */
@@ -81,6 +69,28 @@ function priceNote(quote: PriceOnDate | undefined, requested: string, filled: bo
       return null;
   }
 }
+
+/**
+ * Tipos de ativo na ordem em que um investidor brasileiro pensa neles, com
+ * rótulo curto para caber em chip. A escolha vem antes do ativo: filtra as
+ * sugestões e define a classe de um ativo novo.
+ */
+const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] = [
+  { value: "stocks", label: "Ação", placeholder: "Ticker ou nome: ITSA4, Itaúsa…" },
+  { value: "reit", label: "FII", placeholder: "Ticker ou nome: MXRF11, Maxi Renda…" },
+  { value: "etf", label: "ETF", placeholder: "Ticker ou nome: BOVA11, IVVB11…" },
+  { value: "bdr", label: "BDR", placeholder: "Ticker: AAPL34, MSFT34…" },
+  { value: "stocks-us", label: "Stocks", placeholder: "Ticker ou nome: AAPL, Apple…" },
+  { value: "reits-us", label: "REITs", placeholder: "Ticker ou nome: O, Realty Income…" },
+  { value: "crypto", label: "Cripto", placeholder: "Sigla ou nome: BTC, Ethereum…" },
+  { value: "treasury", label: "Tesouro", placeholder: "Título: Tesouro Selic 2029…" },
+  { value: "fixed", label: "Renda fixa", placeholder: "Nome: CDB Banco X 2027…" },
+  { value: "funds", label: "Fundos", placeholder: "Nome do fundo…" },
+  { value: "other", label: "Outros", placeholder: "Código ou nome do ativo…" },
+];
+
+/** Classes sem cotação em fonte gratuita: o ativo é texto livre, sem busca. */
+const UNQUOTED: ReadonlySet<AssetClass> = new Set(["treasury", "fixed", "funds", "other"]);
 
 const TYPES = [
   { value: "buy", label: "Compra", icon: ArrowDownLeft, tone: "text-up bg-up/10" },
@@ -153,6 +163,7 @@ export function AddEntryModal({
 
   const symbol = normalizeSymbol(symbolText);
   const known = (catalog.data ?? []).find((asset) => asset.symbol === symbol);
+  const typeInfo = ASSET_TYPES.find((option) => option.value === newClass) ?? ASSET_TYPES[0]!;
   const isNew = symbol !== "" && !known && catalog.isSuccess;
   const assetClass = known?.assetClass ?? newClass;
 
@@ -267,29 +278,56 @@ export function AddEntryModal({
         </div>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <fieldset className="sm:col-span-2">
+            <legend className={LABEL}>Tipo de ativo</legend>
+            <div className="flex flex-wrap gap-2">
+              {ASSET_TYPES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={newClass === option.value}
+                  title={ASSET_CLASS_LABEL[option.value]}
+                  onClick={() => {
+                    setNewClass(option.value);
+                    mutation.reset();
+                    // O ativo digitado era de outro tipo: recomeça do zero.
+                    if (known && known.assetClass !== option.value) setSymbolText("");
+                  }}
+                  className={cn(
+                    "text-13 h-9 rounded-full border px-3.5 font-medium transition-colors",
+                    newClass === option.value
+                      ? "border-text bg-text text-bg"
+                      : "border-border bg-surface-sunken text-text-muted hover:text-text hover:border-focus",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <div>
             <label className={LABEL} htmlFor={`${titleId}-symbol`}>
-              Ativo
+              {UNQUOTED.has(newClass) ? "Ativo" : `Ativo · ${ASSET_CLASS_LABEL[newClass]}`}
             </label>
             <TickerCombobox
               id={`${titleId}-symbol`}
               value={symbolText}
+              assetClass={newClass}
+              search={!UNQUOTED.has(newClass)}
+              placeholder={typeInfo.placeholder}
               wallet={catalog.data ?? []}
               describedBy={`${titleId}-symbol-hint`}
               onChange={(text) => {
                 setSymbolText(text);
                 mutation.reset();
-                const guess = guessClass(normalizeSymbol(text));
-                if (guess) setNewClass(guess);
               }}
               onPick={(choice) => {
                 setSymbolText(choice.symbol);
                 mutation.reset();
-                // Ativo novo: classe e nome vêm da busca. Os da carteira já têm os seus.
-                if (!choice.owned) {
-                  setNewClass(choice.assetClass);
-                  setName(choice.name);
-                }
+                // Ativo novo: o nome vem da busca. Os da carteira já têm o seu.
+                if (!choice.owned) setName(choice.name);
+                setNewClass(choice.assetClass);
               }}
             />
             <p id={`${titleId}-symbol-hint`} className="text-12 text-text-muted mt-2 min-h-4">
@@ -300,7 +338,7 @@ export function AddEntryModal({
                 </span>
               ) : isNew ? (
                 type === "buy" ? (
-                  "Ativo novo — informe a classe abaixo."
+                  `Ativo novo, lançado como ${ASSET_CLASS_LABEL[newClass]}.`
                 ) : (
                   <span className="text-down">Ativo fora da carteira. Registre a compra primeiro.</span>
                 )
@@ -324,24 +362,7 @@ export function AddEntryModal({
 
           {isNew && type === "buy" && (
             <>
-              <div>
-                <label className={LABEL} htmlFor={`${titleId}-class`}>
-                  Classe do ativo
-                </label>
-                <select
-                  id={`${titleId}-class`}
-                  value={newClass}
-                  onChange={(event) => setNewClass(event.target.value as AssetClass)}
-                  className={FIELD}
-                >
-                  {ASSET_CLASSES.map((option) => (
-                    <option key={option} value={option}>
-                      {ASSET_CLASS_LABEL[option]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className={cn(LABEL, "flex items-baseline justify-between gap-2")} htmlFor={`${titleId}-name`}>
                   Nome
                   <span className="text-12 text-text-faint">(opcional)</span>

@@ -7,7 +7,7 @@ import type { Column } from "@/lib/bento-resize";
 import { resolveOrder } from "@/lib/layout-order";
 
 /** Versao na chave: mudanca de formato invalida o persistido em vez de corromper. */
-export const LAYOUT_STORAGE_KEY = "madsen:layout:v1";
+export const LAYOUT_STORAGE_KEY = "hynor:layout:v1";
 
 type LayoutState = {
   /** Ids na ordem, nunca coordenadas. Vazio = ainda nao personalizado. */

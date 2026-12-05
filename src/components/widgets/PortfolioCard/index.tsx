@@ -61,8 +61,8 @@ export function PortfolioCard({ className }: { className?: string }) {
         <ErrorState onRetry={() => void query.refetch()} />
       ) : (
         <>
-          <div className="flex items-start justify-between gap-3">
-            <p data-sensitive className="text-34 font-semibold">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <p data-sensitive className="text-34 min-w-0 font-semibold tabular-nums">
               {formatCurrency(query.data.totalValue)}
             </p>
             {/* Alinhada ao topo do valor, não ao centro. */}
@@ -77,7 +77,13 @@ export function PortfolioCard({ className }: { className?: string }) {
             Recharts nao deixar o `<svg>` focavel: sem isto sobra uma parada de
             foco muda no meio do card, dentro de um no `aria-hidden`.
           */}
-          <div data-sensitive aria-hidden className="mt-3 h-[70px] w-full">
+          {/*
+            O sparkline absorve a sobra de altura do card (com piso de 56px), e
+            a legenda fica com o espaço natural dela. Antes a legenda tinha
+            `justify-between`: com duas classes, uma ia para o topo e a outra
+            para o pé, com um buraco no meio.
+          */}
+          <div data-sensitive aria-hidden className="mt-3 min-h-14 w-full flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 accessibilityLayer={false}
@@ -108,7 +114,7 @@ export function PortfolioCard({ className }: { className?: string }) {
             <AllocationBar allocation={query.data.allocation} />
           </div>
 
-          <ul className="mt-5 flex flex-1 flex-col justify-between">
+          <ul className="mt-5 flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto">
             {query.data.allocation.map((slice) => (
               <li key={slice.assetClass} className="flex items-center gap-3">
                 <span
@@ -117,11 +123,11 @@ export function PortfolioCard({ className }: { className?: string }) {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-14 truncate font-medium">{slice.label}</p>
-                  <p data-sensitive className="text-12 text-text-muted">
+                  <p data-sensitive className="text-12 text-text-muted tabular-nums">
                     {formatShare(slice.share)}
                   </p>
                 </div>
-                <p data-sensitive className="text-14 shrink-0">
+                <p data-sensitive className="text-14 shrink-0 tabular-nums">
                   {formatCurrency(slice.value)}
                 </p>
               </li>
@@ -130,7 +136,7 @@ export function PortfolioCard({ className }: { className?: string }) {
 
           <Link
             href="/carteira"
-            className="text-13 bg-surface-sunken hover:text-text text-text-muted press group/all mt-5 flex h-11 items-center justify-center gap-2 rounded-full font-medium"
+            className="text-13 bg-surface-sunken hover:text-text text-text-muted press group/all mt-5 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full font-medium"
           >
             Ver todos os ativos
             <ChevronRight

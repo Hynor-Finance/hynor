@@ -14,11 +14,29 @@ export type Timestamp = string;
 
 // ------------------------------------------------------- sentimento do mercado
 
+export type SentimentReading = {
+  key: "trend" | "rsi" | "range" | "volatility" | "dollar" | "global";
+  label: string;
+  /** 0 (medo) a 100 (euforia). */
+  score: number;
+  /** O que foi medido, por extenso. */
+  detail: string;
+};
+
+/**
+ * Índice Hynor de sentimento: composto de seis leituras públicas (tendência,
+ * IFR, máximas e mínimas, volatilidade do Ibovespa, dólar e VIX). Ver
+ * `api/src/market/overview.ts`.
+ */
 export type MarketSentiment = {
   /** 0 a 100. */
   score: number;
+  label: "Medo extremo" | "Medo" | "Neutro" | "Otimismo" | "Euforia";
   /** Frase curta ancorada no canto inferior direito do card. */
   interpretation: string;
+  readings: SentimentReading[];
+  /** Último fechamento do Ibovespa usado. `AAAA-MM-DD`. */
+  date: string | null;
 };
 
 // ------------------------------------------------------ performance da carteira
@@ -331,28 +349,37 @@ export type TradingActivity = {
 
 // ------------------------------------------------------- destaques do mercado
 
+export type MarketHighlightId = "ibov" | "usd" | "ifix" | "spx";
+
 export type MarketHighlight = {
+  id: MarketHighlightId;
   symbol: string;
   name: string;
   value: number;
   unit: "points" | "currency";
   /** Pontos percentuais. */
   changePercent: number;
-  /** Emoji usado como avatar enquanto não há logo real. */
-  avatar: string;
+  /** Data do último fechamento (o de hoje, com o pregão aberto). */
+  date: string;
 };
 
 // -------------------------------------------------------- últimas atividades
 
+/** Uma operação — compra ou venda. Desdobramentos ficam só no histórico. */
 export type ActivityEntry = {
   id: string;
   symbol: string;
+  type: "buy" | "sell";
   description: string;
-  /** Assinado: negativo é saída. */
+  quantity: Decimal;
+  price: Decimal;
+  /** Valor da operação, custos incluídos. Sem sinal: `type` diz a direção. */
   amount: Decimal;
+  /** Data da operação, `AAAA-MM-DD`. */
+  date: string;
+  /** Quando foi registrada. */
   occurredAt: Timestamp;
-  /** Opcional: o mock das fases anteriores não traz. Sem ela, fica o emoji. */
-  assetClass?: AssetClass;
+  assetClass: AssetClass;
   avatar: string;
 };
 
@@ -394,7 +421,15 @@ export type HistorySummary = {
 export type DividendMonth = {
   /** `AAAA-MM`. */
   month: string;
+  /** Creditado no mês. */
   value: Decimal;
+  /**
+   * Só no mês corrente: o total esperado — creditado, anunciado e a
+   * estimativa de quem paga todo mês. Nunca menor que `value`.
+   */
+  projected?: Decimal;
+  /** Parte de `projected` que é estimativa (ainda não anunciada). */
+  estimated?: Decimal;
 };
 
 export const DIVIDEND_KINDS = ["dividendo", "jcp", "rendimento", "juros"] as const;

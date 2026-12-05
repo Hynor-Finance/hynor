@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-export const NOTIFICATIONS_STORAGE_KEY = "madsen:notifications:v1";
+export const NOTIFICATIONS_STORAGE_KEY = "hynor:notifications:v1";
 
 /** Teto da lista: ids antigos saem primeiro, o `localStorage` nao cresce sem fim. */
 const MAX_SEEN = 200;

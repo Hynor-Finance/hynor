@@ -51,14 +51,14 @@ idempotente. Não há passo manual.
 Os dados estão no volume `pgdata`. Backup:
 
 ```bash
-docker compose exec -T postgres pg_dump -U madsen -Fc madsen > backup-$(date +%F).dump
+docker compose exec -T postgres pg_dump -U hynor -Fc hynor > backup-$(date +%F).dump
 ```
 
 Restaurar numa instalação nova (com o mesmo `.env`):
 
 ```bash
 docker compose up -d postgres
-docker compose exec -T postgres pg_restore -U madsen -d madsen --clean --if-exists < backup.dump
+docker compose exec -T postgres pg_restore -U hynor -d hynor --clean --if-exists < backup.dump
 docker compose up -d
 ```
 

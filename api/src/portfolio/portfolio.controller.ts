@@ -141,6 +141,18 @@ export class PortfolioController {
     return this.portfolio.marketStatus(user.id);
   }
 
+  /** Ibovespa, dollar, IFIX and S&P 500 — public data, the same for everyone. */
+  @Get("market/highlights")
+  highlights() {
+    return this.portfolio.marketHighlights();
+  }
+
+  /** The Hynor sentiment index. `null` with market data off or no source answering. */
+  @Get("market/sentiment")
+  sentiment() {
+    return this.portfolio.marketSentiment();
+  }
+
   /** Tickers for the entry form, as the person types. */
   @Get("market/search")
   @Throttle({ default: { limit: 120, ttl: 60_000 } })

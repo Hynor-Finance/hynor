@@ -1,12 +1,22 @@
 "use client";
 
+import { ArrowDownLeft, ArrowUpRight, Receipt } from "lucide-react";
+
 import { AssetLogo } from "@/components/ui/AssetLogo";
-import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { SignedCurrency } from "@/components/ui/Variation";
+import { EmptyState } from "@/components/ui/StatusState";
 import { Widget, WidgetLink } from "@/components/ui/Widget";
 import { useRecentActivity } from "@/hooks/queries";
-import { formatRelativeDateTime } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { formatCurrency, formatQuantity, formatPerShare } from "@/lib/format";
+
+const OPERATION = {
+  buy: { label: "Compra", icon: ArrowDownLeft, tone: "text-up bg-up/10" },
+  sell: { label: "Venda", icon: ArrowUpRight, tone: "text-down bg-down/10" },
+} as const;
+
+/** `"2026-09-02"` -> `"02/09/2026"`. */
+const brDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 function ActivitySkeleton() {
   return (
@@ -29,13 +39,13 @@ function ActivitySkeleton() {
 }
 
 /**
- * Últimas atividades.
+ * Últimas atividades: as operações mais recentes — compras e vendas, pela
+ * data em que aconteceram. Comprou VGIR11, aparece aqui; desdobramentos e
+ * oscilação de preço não são operação e ficam fora.
  *
- * Sem divisores entre linhas, diferente dos destaques do mercado — o
- * espacamento sozinho separa, e a lista fica mais leve.
- *
- * O timestamp e convertido de UTC para o fuso do usuario **aqui**, na
- * apresentacao. O armazenamento continua em UTC.
+ * O valor vai sem sinal e sem cor de lucro/prejuízo: é o tamanho da operação,
+ * não um resultado. A direção é dita pelo selo de compra ou venda, com seta
+ * e palavra — cor nunca sozinha.
  */
 export function RecentActivity({ className }: { className?: string }) {
   const query = useRecentActivity(4);
@@ -48,40 +58,53 @@ export function RecentActivity({ className }: { className?: string }) {
       skeleton={<ActivitySkeleton />}
       className={className}
     >
-      {(entries) => (
-        /*
-          `justify-between` so a partir de `lg`. Abaixo disso a altura do card
-          e ditada pelo vizinho da linha, nao pelos 302px do mockup, e as
-          quatro linhas se espalham ate parecer erro de renderizacao — 60px de
-          respiro entre uma transacao e outra nao lem como lista.
-        */
-        <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
-          {entries.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-3">
-              {entry.assetClass ? (
-                <AssetLogo assetClass={entry.assetClass} symbol={entry.symbol} size="lg" />
-              ) : (
-                <Avatar shape="square">{entry.avatar}</Avatar>
-              )}
+      {(entries) =>
+        entries.length === 0 ? (
+          <EmptyState
+            icon={Receipt}
+            title="Nenhuma operação ainda"
+            description="Suas compras e vendas aparecem aqui assim que forem lançadas."
+          />
+        ) : (
+          <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
+            {entries.map((entry) => {
+              const operation = OPERATION[entry.type];
+              return (
+                <li key={entry.id} className="flex items-center gap-3">
+                  <AssetLogo assetClass={entry.assetClass} symbol={entry.symbol} size="lg" />
 
-              <div className="min-w-0 flex-1">
-                <p className="text-14 truncate font-medium">{entry.symbol}</p>
-                <p className="text-13 text-text-muted truncate">{entry.description}</p>
-              </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2">
+                      <span className="text-14 truncate font-medium">{entry.symbol}</span>
+                      <span
+                        className={cn(
+                          "text-11 inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium",
+                          operation.tone,
+                        )}
+                      >
+                        <operation.icon size={11} strokeWidth={2.5} aria-hidden />
+                        {operation.label}
+                      </span>
+                    </p>
+                    <p data-sensitive className="text-13 text-text-muted truncate tabular-nums">
+                      {formatQuantity(entry.quantity)} × {formatPerShare(entry.price)}
+                    </p>
+                  </div>
 
-              <div className="flex shrink-0 flex-col items-end">
-                <SignedCurrency value={entry.amount} />
-                <time
-                  dateTime={entry.occurredAt}
-                  className="text-13 text-text-faint whitespace-nowrap"
-                >
-                  {formatRelativeDateTime(entry.occurredAt)}
-                </time>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span data-sensitive className="text-14 font-medium tabular-nums">
+                      {formatCurrency(entry.amount)}
+                    </span>
+                    <time dateTime={entry.date} className="text-13 text-text-muted whitespace-nowrap tabular-nums">
+                      {brDate(entry.date)}
+                    </time>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      }
     </Widget>
   );
 }

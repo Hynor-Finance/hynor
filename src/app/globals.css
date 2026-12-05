@@ -69,6 +69,20 @@ html[data-privacy="on"] [data-sensitive] {
   background-image: var(--gradient-protection);
 }
 
+@utility bg-gradient-brand {
+  background-image: var(--gradient-brand);
+}
+
+/* Projeção de proventos: listras finas no verde-água da marca, para ler
+   "ainda não caiu" sem depender só da cor. */
+@utility bg-projection {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-brand-teal) 45%, transparent) 0 3px,
+    color-mix(in srgb, var(--color-brand-teal) 18%, transparent) 3px 7px
+  );
+}
+
 @utility skeleton {
   background: linear-gradient(
     90deg,

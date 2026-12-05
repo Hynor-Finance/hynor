@@ -265,21 +265,27 @@ export function buildHistory(assets: AssetRow[], entries: EntryRow[]) {
 
 export function buildRecentActivity(assets: AssetRow[], entries: EntryRow[], limit: number) {
   const byId = indexAssets(assets);
-  const VERB = { buy: "Compra", sell: "Venda", split: "Desdobramento" } as const;
+  const VERB = { buy: "Compra", sell: "Venda" } as const;
 
-  return [...entries]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)
+  // Operations only — buys and sales, newest trade first. Splits change the
+  // count, not the wallet, and have their own place in the history table.
+  return entries
+    .filter((entry): entry is EntryRow & { type: "buy" | "sell" } => entry.type === "buy" || entry.type === "sell")
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)
     .slice(0, limit)
     .map((entry) => {
       const asset = byId.get(entry.assetId)!;
-      const total = entryTotal(entry);
       return {
         id: entry.id,
         symbol: asset.symbol,
+        type: entry.type,
         description: `${VERB[entry.type]} · ${asset.name}`,
-        // Signed like a statement: money out of the pocket is negative.
-        amount: money(entry.type === "buy" ? -total : total),
-        // When it was recorded — the trade date is in the history table.
+        quantity: quantity(entry.quantity),
+        price: price(entry.price),
+        // What the operation moved, fees included — unsigned: the type says the direction.
+        amount: money(entryTotal(entry)),
+        // Trade date; `occurredAt` is when it was recorded.
+        date: entry.date,
         occurredAt: entry.createdAt.toISOString(),
         // The client fetches the logo by class and ticker.
         assetClass: asset.assetClass,
@@ -291,7 +297,8 @@ export function buildRecentActivity(assets: AssetRow[], entries: EntryRow[], lim
 // ---------------------------------------------------------------- heatmap
 
 const ROWS = 7;
-const COLUMNS = 30;
+/** A year of weeks: the card shows as many of the latest as fit its width. */
+const COLUMNS = 53;
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 export function addDays(date: string, days: number): string {
@@ -300,8 +307,8 @@ export function addDays(date: string, days: number): string {
 }
 
 /**
- * Density of trades over the last 210 days, ending today, column by column —
- * the same geometry the mock had. Levels grow by doubling (1, 2–3, 4–7…):
+ * Density of trades over the last 371 days (53 weeks), ending today, column
+ * by column. Levels grow by doubling (1, 2–3, 4–7…):
  * a day with 40 trades should not flatten every day with two.
  */
 export function buildTradingActivity(entries: EntryRow[], today: string) {

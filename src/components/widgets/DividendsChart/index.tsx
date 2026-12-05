@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, Cell, ResponsiveContainer } from "recharts";
+import { Bar, BarChart, Rectangle, ResponsiveContainer } from "recharts";
 
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Widget } from "@/components/ui/Widget";
@@ -22,6 +22,18 @@ function monthLong(month: string): string {
     monthStart(month),
   );
 }
+
+type BarDatum = {
+  month: string;
+  label: string;
+  /** Creditado. */
+  value: number;
+  /** Projetado e ainda não creditado — o resto da barra do mês corrente. */
+  pending: number;
+  projected: number | null;
+};
+
+type ShapeProps = { x?: number; y?: number; width?: number; height?: number; index?: number };
 
 function DividendsSkeleton() {
   return (
@@ -83,11 +95,18 @@ export function DividendsChart({
       className={className}
     >
       {(report) => {
-        const data = report.months.map((month) => ({
-          month: month.month,
-          label: formatMonthAbbr(monthStart(month.month)),
-          value: Number(month.value),
-        }));
+        const data: BarDatum[] = report.months.map((month) => {
+          const value = Number(month.value);
+          const projected = month.projected ? Number(month.projected) : null;
+          return {
+            month: month.month,
+            label: formatMonthAbbr(monthStart(month.month)),
+            value,
+            pending: projected !== null ? Math.max(0, projected - value) : 0,
+            projected,
+          };
+        });
+        const projection = data.find((entry) => entry.projected !== null && entry.projected > 0);
         const last = data.length - 1;
 
         /** Sem selecao, o mes corrente fica aceso: e o "onde estamos". */
@@ -116,9 +135,15 @@ export function DividendsChart({
                 <p data-sensitive className="text-22 font-semibold">
                   {formatCurrency(focused.value)}
                 </p>
-                <p className="text-12 text-text-muted mt-0.5">
+                <p className="text-12 text-text-muted mt-0.5 tabular-nums">
                   {monthLong(focused.month)} · {credits}{" "}
                   {credits === 1 ? "crédito" : "créditos"}
+                  {focused.projected !== null && focused.projected > 0 && (
+                    <>
+                      {" "}
+                      · de <span data-sensitive>{formatCurrency(focused.projected)}</span> projetados
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -135,9 +160,25 @@ export function DividendsChart({
               </div>
             )}
 
+            {projection && (
+              <div className="text-12 text-text-muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="bg-up size-2.5 rounded-sm" />
+                  Recebido
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="bg-projection border-brand-teal size-2.5 rounded-sm border border-dashed" />
+                  Projeção de {formatMonthAbbr(monthStart(projection.month)).toLowerCase()}:{" "}
+                  <span data-sensitive className="text-text">
+                    {formatCurrency(projection.value)} de {formatCurrency(projection.projected!)}
+                  </span>
+                </span>
+              </div>
+            )}
+
             <div
               data-sensitive
-              className={cn("min-h-0 flex-1", (showTotals || onSelectMonth) && "mt-5")}
+              className={cn("min-h-0 flex-1", (showTotals || onSelectMonth || projection) && "mt-5")}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -162,23 +203,76 @@ export function DividendsChart({
                     )} em ${data[last]?.label}.`}
                   </desc>
 
+                  <defs>
+                    {/* Listras no verde-água da marca: "projetado", não "recebido". */}
+                    <pattern
+                      id="dividends-projection"
+                      width="6"
+                      height="6"
+                      patternUnits="userSpaceOnUse"
+                      patternTransform="rotate(45)"
+                    >
+                      <rect width="6" height="6" fill="var(--color-brand-teal)" fillOpacity={0.16} />
+                      <rect width="2.5" height="6" fill="var(--color-brand-teal)" fillOpacity={0.55} />
+                    </pattern>
+                  </defs>
+
+                  {/*
+                    Uma pilha por mês: o recebido embaixo, o que falta da
+                    projeção em cima. Cada crédito que cai aumenta a parte
+                    cheia e diminui a listrada — a barra do mês vai se
+                    preenchendo até o total projetado.
+                  */}
                   <Bar
                     dataKey="value"
-                    radius={[6, 6, 2, 2]}
+                    stackId="month"
                     isAnimationActive={false}
                     onClick={(_entry, index) => {
                       if (onSelectMonth) select(data[index].month);
                     }}
                     className={onSelectMonth ? "cursor-pointer" : undefined}
-                  >
-                    {data.map((entry, index) => (
-                      <Cell
-                        key={entry.month}
-                        fill="var(--color-up)"
-                        fillOpacity={index === highlighted ? 1 : 0.35}
-                      />
-                    ))}
-                  </Bar>
+                    shape={(props: ShapeProps) => {
+                      const index = props.index ?? 0;
+                      const capped = data[index]?.pending ? 0 : 6;
+                      return (
+                        <Rectangle
+                          x={props.x}
+                          y={props.y}
+                          width={props.width}
+                          height={props.height}
+                          radius={[capped, capped, 2, 2]}
+                          fill="var(--color-up)"
+                          fillOpacity={index === highlighted ? 1 : 0.35}
+                        />
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="pending"
+                    stackId="month"
+                    isAnimationActive={false}
+                    onClick={(_entry, index) => {
+                      if (onSelectMonth) select(data[index].month);
+                    }}
+                    className={onSelectMonth ? "cursor-pointer" : undefined}
+                    shape={(props: ShapeProps) => {
+                      const index = props.index ?? 0;
+                      const bottomRadius = data[index]?.value ? 0 : 2;
+                      return (
+                        <Rectangle
+                          x={props.x}
+                          y={props.y}
+                          width={props.width}
+                          height={props.height}
+                          radius={[6, 6, bottomRadius, bottomRadius]}
+                          fill="url(#dividends-projection)"
+                          stroke="var(--color-brand-teal)"
+                          strokeOpacity={0.7}
+                          strokeDasharray="3 3"
+                        />
+                      );
+                    }}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -194,7 +288,7 @@ export function DividendsChart({
                     key={entry.month}
                     type="button"
                     aria-pressed={entry.month === selectedMonth}
-                    aria-label={`${monthLong(entry.month)}, ${formatCurrency(entry.value)}`}
+                    aria-label={`${monthLong(entry.month)}, ${formatCurrency(entry.value)}${entry.projected ? ` de ${formatCurrency(entry.projected)} projetados` : ""}`}
                     onClick={() => select(entry.month)}
                     className={cn(
                       "text-11 rounded-full py-1 transition-colors",

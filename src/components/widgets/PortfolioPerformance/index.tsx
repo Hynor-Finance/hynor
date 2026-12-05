@@ -1,7 +1,7 @@
 "use client";
 
 import { LineChart } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -89,28 +89,76 @@ function PerformanceSkeleton() {
   );
 }
 
-/**
- * Tooltip: pill branca com texto preto e bico apontando para o ponto.
- *
- * Fica ancorada no topo do grafico, nao seguindo o ponto verticalmente — e o
- * que o mockup mostra e o que evita que ela dance junto com a serie.
- *
- * Tipagem propria em vez do generico do Recharts: em v3 `TooltipContentProps`
- * nao fecha com a assinatura que `content` espera, e passar o componente como
- * *elemento* (`content={<ValueTooltip />}`) deixa o Recharts injetar as props.
- */
-type TooltipProps = { active?: boolean; payload?: { value?: number }[] };
+/** Altura da pill do valor e folga entre ela e o ponto. */
+const PILL_HEIGHT = 28;
+const PILL_GAP = 12;
+const PILL_PAD_X = 12;
+/** Distância mínima da pill às bordas do gráfico. */
+const EDGE = 4;
 
-function ValueTooltip({ active, payload }: TooltipProps) {
-  if (!active || !payload?.length) return null;
+let measureCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Largura do texto da pill, medida com a fonte real. Sem ela não dá para
+ * centralizar a pill no ponto e ainda prendê-la dentro do card.
+ */
+function textWidth(text: string): number {
+  if (typeof document === "undefined") return text.length * 7.6;
+  measureCanvas ??= document.createElement("canvas");
+  const context = measureCanvas.getContext("2d");
+  if (!context) return text.length * 7.6;
+  context.font = `500 13px ${getComputedStyle(document.body).fontFamily}`;
+  return context.measureText(text).width;
+}
+
+/**
+ * Ponto ativo com o valor: pill branca com bico, **presa ao ponto**.
+ *
+ * Desenhada pelo próprio `activeDot` do Recharts, que recebe as coordenadas
+ * exatas do ponto (`cx`, `cy`) — o mesmo x do cursor tracejado. O tooltip
+ * padrão posiciona pela caixa dele e, perto da borda, vira para o outro lado
+ * do cursor: o bico deixava de apontar para o ponto. Aqui a pill centraliza
+ * no ponto, encosta na borda quando falta espaço, e o bico continua no x do
+ * ponto. Sem lugar acima (ponto no topo), ela desce para baixo dele.
+ */
+function ActiveMarker({
+  cx = 0,
+  cy = 0,
+  payload,
+  chartWidth,
+}: {
+  cx?: number;
+  cy?: number;
+  payload?: Point;
+  chartWidth: number;
+}) {
+  if (!payload) return null;
+  const label = formatCurrency(payload.value);
+  const width = Math.ceil(textWidth(label)) + PILL_PAD_X * 2;
+  const left = Math.min(Math.max(cx - width / 2, EDGE), Math.max(EDGE, chartWidth - width - EDGE));
+  const above = cy - PILL_GAP - PILL_HEIGHT >= 0;
+  const top = above ? cy - PILL_GAP - PILL_HEIGHT : cy + PILL_GAP;
+  // O bico nunca sai das curvas da pill, mesmo com ela encostada na borda.
+  const beak = Math.min(Math.max(cx - left, PILL_HEIGHT / 2), width - PILL_HEIGHT / 2);
 
   return (
-    <div className="relative">
-      <div className="text-13 shadow-tooltip rounded-full bg-white px-3 py-1.5 font-medium whitespace-nowrap text-black">
-        {formatCurrency(payload[0].value ?? 0)}
-      </div>
-      <div className="absolute top-full left-1/2 size-2 -translate-x-1/2 -translate-y-1 rotate-45 bg-white" />
-    </div>
+    <g>
+      <circle cx={cx} cy={cy} r={4} fill="var(--color-text)" />
+      <foreignObject x={left} y={top - 6} width={width} height={PILL_HEIGHT + 12} className="pointer-events-none overflow-visible">
+        <div className="relative pt-1.5" style={{ height: PILL_HEIGHT + 12 }}>
+          <div
+            className="text-13 shadow-tooltip flex items-center justify-center rounded-full bg-white font-medium whitespace-nowrap text-black tabular-nums"
+            style={{ height: PILL_HEIGHT }}
+          >
+            {label}
+          </div>
+          <div
+            className="absolute size-2 -translate-x-1/2 rotate-45 bg-white"
+            style={{ left: beak, top: above ? PILL_HEIGHT + 2 : 2 }}
+          />
+        </div>
+      </foreignObject>
+    </g>
   );
 }
 
@@ -156,6 +204,18 @@ export function PortfolioPerformance({ className }: { className?: string }) {
   const [cursorX, setCursorX] = useState<number | null>(null);
   const query = usePerformance(range);
 
+  /** Largura do gráfico, para a pill do valor não sair pela borda. */
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = useState(0);
+  const hasPlot = (query.data?.points.length ?? 0) >= 2;
+  useEffect(() => {
+    const node = plotRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => setChartWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasPlot]);
+
   const points: Point[] =
     query.data?.points.map((point) => ({ at: point.at, value: Number(point.value) })) ?? [];
 
@@ -197,7 +257,7 @@ export function PortfolioPerformance({ className }: { className?: string }) {
         />
       ) : (
         // Margens negativas: no mockup a série sangra até quase a borda do card.
-        <div data-sensitive className="-mx-3 min-h-0 flex-1">
+        <div ref={plotRef} data-sensitive className="-mx-3 min-h-0 flex-1">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={points}
@@ -232,17 +292,17 @@ export function PortfolioPerformance({ className }: { className?: string }) {
               {/* Sem eixo Y visível; o domínio existe só para dar folga à série. */}
               <YAxis hide domain={yDomain(points)} />
 
+              {/*
+                Só o cursor tracejado: o valor é desenhado no ponto ativo
+                (`ActiveMarker`), que sabe onde o ponto está de verdade.
+              */}
               <Tooltip
-                content={<ValueTooltip />}
+                content={() => null}
                 cursor={{
                   stroke: "var(--color-focus)",
                   strokeDasharray: "4 4",
                   strokeWidth: 1,
                 }}
-                // Ancorada no topo: só o eixo horizontal acompanha o cursor.
-                position={{ y: 0 }}
-                offset={0}
-                allowEscapeViewBox={{ x: false, y: true }}
               />
 
               <Area
@@ -254,7 +314,9 @@ export function PortfolioPerformance({ className }: { className?: string }) {
                 strokeWidth={1.5}
                 fill="url(#performance-fill)"
                 dot={false}
-                activeDot={{ r: 4, fill: "var(--color-text)", stroke: "none" }}
+                activeDot={(props: { cx?: number; cy?: number; payload?: Point }) => (
+                  <ActiveMarker cx={props.cx} cy={props.cy} payload={props.payload} chartWidth={chartWidth} />
+                )}
                 isAnimationActive={false}
               />
             </AreaChart>

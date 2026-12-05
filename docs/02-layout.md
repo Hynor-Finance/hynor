@@ -227,7 +227,7 @@ região `aria-live="assertive"`. Exemplo: `"Sentimento do mercado movido para a
 posição 3 de 8."`
 
 **Persistência.** A ordem resultante vive em `stores/layout-store.ts` (Zustand +
-`persist` no `localStorage`, chave `madsen:layout:v1`). Na fase 2, sincroniza com a
+`persist` no `localStorage`, chave `hynor:layout:v1`). Na fase 2, sincroniza com a
 coluna `layout` em JSONB no banco — o store expõe uma única função de escrita para
 que isso seja um ponto de mudança.
 

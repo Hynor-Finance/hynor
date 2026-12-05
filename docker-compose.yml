@@ -14,13 +14,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: madsen
-      POSTGRES_DB: madsen
+      POSTGRES_USER: hynor
+      POSTGRES_DB: hynor
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U madsen -d madsen"]
+      test: ["CMD-SHELL", "pg_isready -U hynor -d hynor"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -29,7 +29,7 @@ services:
     build: ./api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://madsen:${POSTGRES_PASSWORD}@postgres:5432/madsen
+      DATABASE_URL: postgres://hynor:${POSTGRES_PASSWORD}@postgres:5432/hynor
       APP_SECRET: ${APP_SECRET:?Defina APP_SECRET no .env}
       APP_URL: ${APP_URL:-http://localhost:3000}
       SESSION_DAYS: ${SESSION_DAYS:-30}
@@ -58,6 +58,4 @@ services:
 
 volumes:
   pgdata:
-    # Nome fixo, de antes do projeto virar Hynor: sem isto o volume passaria a
-    # se chamar `hynor_pgdata` e quem ja usava abriria um banco vazio.
-    name: madsen-capital_pgdata
+    name: hynor_pgdata

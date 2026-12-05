@@ -2,40 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  mockMarketHighlights,
-  mockMarketSentiment,
   mockAnalysisPosts,
   mockGlossary,
   mockGuides,
   mockProfile,
   mockRecommendedPortfolios,
 } from "./mock.ts";
-
-describe("mockMarketHighlights", () => {
-  it("traz as quatro linhas do mockup", () => {
-    const highlights = mockMarketHighlights();
-    assert.equal(highlights.length, 4);
-    assert.deepEqual(
-      highlights.map((h) => h.symbol),
-      ["IBOV", "DÓLAR", "IFIX", "S&P 500"],
-    );
-  });
-
-  it("carrega altas e baixas, para exercitar as duas cores", () => {
-    const changes = mockMarketHighlights().map((h) => h.changePercent);
-    assert.ok(changes.some((c) => c > 0));
-    assert.ok(changes.some((c) => c < 0));
-  });
-});
-
-describe("mockMarketSentiment", () => {
-  it("devolve o valor do mockup dentro da escala", () => {
-    const sentiment = mockMarketSentiment();
-    assert.equal(sentiment.score, 68);
-    assert.ok(sentiment.score >= 0 && sentiment.score <= 100);
-    assert.ok(sentiment.interpretation.length > 0);
-  });
-});
 
 describe("mockProfile", () => {
   it("traz conta, corretoras e datas em ISO", () => {

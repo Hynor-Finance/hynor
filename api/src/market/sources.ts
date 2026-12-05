@@ -79,7 +79,14 @@ type YahooChart = {
   chart?: {
     result?:
       | {
-          meta?: { currency?: string; gmtoffset?: number; priceHint?: number; regularMarketPrice?: number; regularMarketTime?: number };
+          meta?: {
+            currency?: string;
+            gmtoffset?: number;
+            priceHint?: number;
+            regularMarketPrice?: number;
+            regularMarketTime?: number;
+            chartPreviousClose?: number;
+          };
           timestamp?: number[];
           indicators?: { quote?: { close?: (number | null)[] }[] };
           events?: {
@@ -161,6 +168,26 @@ export function parseYahooDaily(json: unknown): YahooSeries {
     splits,
     dividends: dividends.sort((a, b) => a.exDate.localeCompare(b.exDate)),
   };
+}
+
+/** Last price and the previous session's close, from a one-day chart's header. */
+export type YahooQuote = { price: string; previousClose: string; date: string };
+
+/**
+ * The quote line of a one-day chart: `regularMarketPrice` against
+ * `chartPreviousClose`. Daily candles are not enough for every symbol — Yahoo
+ * answers the IFIX with a single candle whatever the window.
+ */
+export function parseYahooQuote(json: unknown): YahooQuote {
+  const result = yahooResult(json);
+  const meta = result.meta ?? {};
+  const digits = yahooDigits(meta);
+  const price = fromFloat(meta.regularMarketPrice, digits);
+  const previousClose = fromFloat(meta.chartPreviousClose, digits);
+  if (!price || !previousClose || typeof meta.regularMarketTime !== "number") {
+    throw new SourceError("Resposta do Yahoo sem cotação.");
+  }
+  return { price, previousClose, date: exchangeDate(meta.regularMarketTime, meta.gmtoffset ?? 0) };
 }
 
 /** Intraday candles (5 or 30 minutes). Splits do not happen mid-session. */

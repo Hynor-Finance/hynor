@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-export const PRIVACY_STORAGE_KEY = "madsen:privacy:v1";
+export const PRIVACY_STORAGE_KEY = "hynor:privacy:v1";
 
 type PrivacyState = {
   enabled: boolean;

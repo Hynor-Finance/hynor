@@ -13,6 +13,7 @@ import {
   parseCoingeckoChart,
   parseYahooDaily,
   parseYahooIntraday,
+  parseYahooQuote,
   parseYahooSearch,
   pickCoingeckoId,
   SourceError,
@@ -20,6 +21,7 @@ import {
   type IntradayPoint,
   type Point,
   type TickerSuggestion,
+  type YahooQuote,
   type YahooSeries,
 } from "./sources.ts";
 
@@ -100,6 +102,12 @@ export class MarketClient {
         ? `https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/${encoded}`
         : `https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/${encoded}`;
     return parseB3Dividends(await this.get("b3", url));
+  }
+
+  /** Last price and previous close. */
+  async yahooQuote(remoteId: string): Promise<YahooQuote> {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(remoteId)}?range=1d&interval=1d`;
+    return parseYahooQuote(await this.get("yahoo", url));
   }
 
   /** Last session in 5-minute candles, or the last five sessions in 30-minute ones. */

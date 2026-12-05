@@ -61,7 +61,7 @@ export function problem(
   instance: string,
 ): ProblemDetails {
   return {
-    type: `https://api.madsencapital.com/problems/${status}`,
+    type: `urn:hynor:problem:${status}`,
     title,
     status,
     detail,

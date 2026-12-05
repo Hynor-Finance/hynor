@@ -14,8 +14,6 @@ import type {
   Guide,
   GlossaryTerm,
   AssetProtection,
-  MarketHighlight,
-  MarketSentiment,
   Profile,
   RecommendedPortfolio,
 } from "@/types/domain";
@@ -33,15 +31,6 @@ function atLocalTime(daysAgo: number, hour: number, minute: number): string {
   return date.toISOString();
 }
 
-// ------------------------------------------------------- sentimento do mercado
-
-export function mockMarketSentiment(): MarketSentiment {
-  return {
-    score: 68,
-    interpretation: "Mercado caminhando para alta no curto prazo.",
-  };
-}
-
 // -------------------------------------------------------- proteção patrimonial
 
 export function mockAssetProtection(): AssetProtection {
@@ -53,17 +42,6 @@ export function mockAssetProtection(): AssetProtection {
     description: "Ative a proteção da sua conta com criptografia de nível institucional.",
     ctaLabel: "Ativar proteção",
   };
-}
-
-// ------------------------------------------------------- destaques do mercado
-
-export function mockMarketHighlights(): MarketHighlight[] {
-  return [
-    { symbol: "IBOV", name: "Ibovespa", value: 126102, unit: "points", changePercent: 1.25, avatar: "🇧🇷" },
-    { symbol: "DÓLAR", name: "Dólar comercial", value: 5.12, unit: "currency", changePercent: -0.35, avatar: "💲" },
-    { symbol: "IFIX", name: "Índice de fundos imobiliários", value: 3267, unit: "points", changePercent: 0.78, avatar: "📊" },
-    { symbol: "S&P 500", name: "Standard & Poor's 500", value: 5221, unit: "points", changePercent: 0.91, avatar: "🇺🇸" },
-  ];
 }
 
 // --------------------------------------------------------------------- relatórios

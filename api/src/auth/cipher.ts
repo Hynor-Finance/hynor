@@ -19,7 +19,7 @@ export class Cipher {
   private readonly key: Buffer;
 
   constructor(appSecret: string, purpose: string) {
-    this.key = Buffer.from(hkdfSync("sha256", appSecret, "madsen-capital", purpose, 32));
+    this.key = Buffer.from(hkdfSync("sha256", appSecret, "hynor", purpose, 32));
   }
 
   encrypt(plaintext: string): string {

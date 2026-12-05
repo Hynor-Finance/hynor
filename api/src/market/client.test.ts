@@ -42,6 +42,6 @@ describe("MarketClient", () => {
     await new MarketClient(fake.impl).coingeckoId("SOL");
     assert.equal(fake.calls[0]!.url, "https://api.coingecko.com/api/v3/search?query=SOL");
     assert.deepEqual(Object.keys(fake.calls[0]!.headers).sort(), ["accept", "user-agent"]);
-    assert.doesNotMatch(fake.calls[0]!.headers["user-agent"]!, /@|madsen/i);
+    assert.doesNotMatch(fake.calls[0]!.headers["user-agent"]!, /@|hynor/i);
   });
 });

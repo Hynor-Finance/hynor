@@ -67,7 +67,7 @@ export class AuthService {
     const passwordHash = await hashPassword(input.password);
 
     const user = await this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('madsen-capital:setup'))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hynor:setup'))`);
       const [existing] = await tx.select({ id: users.id }).from(users).limit(1);
       if (existing) throw new ConflictException("A conta principal já foi criada. Entre com ela.");
 

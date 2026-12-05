@@ -88,27 +88,30 @@ test("history: newest first, totals with fees on the right side", () => {
   assert.equal(history.fees, "4.90");
 });
 
-test("recent activity: by recording time, buys negative and sales positive", () => {
-  const recent = buildRecentActivity(ASSETS, ENTRIES, 2);
-  assert.deepEqual(recent.map((item) => [item.symbol, item.amount]), [
-    ["MXRF11", "9500.00"],
-    ["BTC", "-5000.00"],
+test("recent activity: operations only, newest trade first, unsigned totals", () => {
+  const split: EntryRow = { ...row("a1", "buy", "2025-04-01", "0", "0"), type: "split", splitFrom: 1, splitTo: 2 };
+  const recent = buildRecentActivity(ASSETS, [...ENTRIES, split], 2);
+  assert.deepEqual(recent.map((item) => [item.symbol, item.type, item.amount, item.date]), [
+    ["MXRF11", "sell", "9500.00", "2025-03-05"],
+    ["BTC", "buy", "5000.00", "2025-03-01"],
   ]);
+  assert.equal(recent[0]!.quantity, "1000");
+  assert.equal(recent[0]!.price, "9.50");
   assert.match(recent[0]!.description, /^Venda · Maxi Renda$/);
 });
 
-test("heatmap: 210 days ending today, counts on the right cell, month labels on column starts", () => {
+test("heatmap: 53 weeks ending today, counts on the right cell, month labels on column starts", () => {
   const today = "2025-03-05";
   const activity = buildTradingActivity(ENTRIES, today);
-  assert.equal(activity.days.length, 210);
+  assert.equal(activity.days.length, 371);
   assert.equal(activity.days.at(-1)!.date, "2025-03-05T12:00:00.000Z");
-  assert.equal(activity.days[0]!.date.slice(0, 10), addDays(today, -209));
+  assert.equal(activity.days[0]!.date.slice(0, 10), addDays(today, -370));
 
   const cell = (date: string) => activity.days.find((day) => day.date.startsWith(date))!;
   assert.equal(cell("2025-03-05").trades, 1);
   assert.equal(cell("2025-03-05").level, 1);
   assert.equal(cell("2025-03-04").level, 0);
-  assert.ok(activity.monthLabels.every((label) => label.column >= 0 && label.column < 30));
+  assert.ok(activity.monthLabels.every((label) => label.column >= 0 && label.column < 53));
 });
 
 test("addDays crosses months and leap years", () => {

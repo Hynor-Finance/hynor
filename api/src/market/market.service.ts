@@ -8,6 +8,7 @@ import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
 import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
 import { MarketClient } from "./client.ts";
+import { buildHighlight, buildSentiment, HIGHLIGHTS, type Highlight, type Sentiment } from "./overview.ts";
 import {
   dividendSource,
   KNOWN_COINGECKO_IDS,
@@ -21,10 +22,11 @@ import {
   type DividendEvent,
   type Split,
   type TickerSuggestion,
+  type YahooQuote,
 } from "./sources.ts";
 
 /** How often to sync: during the B3 session, and outside it. */
-const SESSION_INTERVAL_MS = 5 * 60_000;
+const SESSION_INTERVAL_MS = 2 * 60_000;
 const IDLE_INTERVAL_MS = 30 * 60_000;
 /** Intraday charts are fetched on demand and kept this long. */
 const INTRADAY_TTL_MS = 2 * 60_000;
@@ -97,6 +99,9 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   private readonly intradayCache = new Map<string, { expires: number; data: Promise<Intraday | null> }>();
   private readonly searchCache = new Ttl<TickerSuggestion[]>(10 * 60_000);
   private readonly priceCache = new Ttl<PriceOn>(10 * 60_000);
+  /** Index closes for the highlights and the gauge: a minute old at most. */
+  private readonly overviewCache = new Ttl<Point[]>(60_000);
+  private readonly quoteCache = new Ttl<YahooQuote>(60_000);
   /** Ticker → CoinGecko id. Ids do not change; the lookup costs a rate-limited call. */
   private readonly coinIds = new Map<string, string | null>(Object.entries(KNOWN_COINGECKO_IDS));
 
@@ -594,6 +599,42 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       // Thrown, not returned: the cache drops failures, so the next ask tries again.
       throw error;
     }
+  }
+
+  // -------------------------------------------------------------- overview
+
+  /** About fourteen months of daily closes, live day included, cached a minute. */
+  private overviewCloses(remoteId: string): Promise<Point[]> {
+    return this.overviewCache.get(remoteId, async () => (await this.client.yahooDaily(remoteId, addDays(this.today(), -430))).points);
+  }
+
+  /** Ibovespa, dollar, IFIX and S&P 500: last price and the day's change. */
+  async highlights(): Promise<Highlight[]> {
+    if (!this.enabled) return [];
+    const results = await Promise.all(
+      HIGHLIGHTS.map(async (spec) => {
+        try {
+          const quote = await this.quoteCache.get(spec.remoteId, () => this.client.yahooQuote(spec.remoteId));
+          return buildHighlight(spec, quote);
+        } catch (error) {
+          this.logger.warn(`Destaque ${spec.symbol}: ${(error as Error).message}`);
+          return null;
+        }
+      }),
+    );
+    return results.filter((item): item is Highlight => item !== null);
+  }
+
+  /** The Hynor sentiment index (see `overview.ts`). `null` when no source answered. */
+  async sentiment(): Promise<Sentiment | null> {
+    if (!this.enabled) return null;
+    const load = (remoteId: string) =>
+      this.overviewCloses(remoteId).catch((error: unknown) => {
+        this.logger.warn(`Sentimento, ${remoteId}: ${(error as Error).message}`);
+        return [] as Point[];
+      });
+    const [ibovespa, usdbrl, vix] = await Promise.all([load("^BVSP"), load("BRL=X"), load("^VIX")]);
+    return buildSentiment({ ibovespa, usdbrl, vix });
   }
 
   // -------------------------------------------------------------- intraday

@@ -108,4 +108,25 @@ describe("buildDividends", () => {
     const report = buildDividends([MXRF], entries, rows, TODAY, null);
     assert.deepEqual(report.payments.map((payment) => payment.payDate), ["2026-02-13"]);
   });
+
+  it("projeta o mês: recebido + anunciado + estimativa de quem paga todo mês", () => {
+    const MXRF_ISIN = "BRMXRFCTF008";
+    const entries = [trade(MXRF, "buy", "2026-08-01", "100"), trade(ITSA, "buy", "2026-08-01", "100")];
+    const rows = [
+      // MXRF11 paid in October and November: a monthly payer, not announced for December yet.
+      event("b3-fund:MXRF", MXRF_ISIN, "2026-09-30", "2026-10-14", "0.10000000", "rendimento"),
+      event("b3-fund:MXRF", MXRF_ISIN, "2026-10-31", "2026-11-14", "0.09000000", "rendimento"),
+      // ITSA4: credited on Dec 1st, and another one announced for later in December.
+      event("b3-company:ITSA", "BRITSAACNPR7", "2026-11-03", "2026-12-01", "0.02000000", "dividendo"),
+      event("b3-company:ITSA", "BRITSAACNPR7", "2026-11-28", "2026-12-20", "0.03000000", "dividendo"),
+    ];
+    const report = buildDividends([MXRF, ITSA], entries, rows, TODAY, null);
+    const december = report.months.at(-1)! as { month: string; value: string; projected?: string; estimated?: string };
+    assert.equal(december.month, "2026-12");
+    assert.equal(december.value, "2.00");
+    // 2,00 received + 3,00 announced + 100 × 0,09 estimated for MXRF11.
+    assert.equal(december.projected, "14.00");
+    assert.equal(december.estimated, "9.00");
+    assert.equal((report.months.at(-2) as { projected?: string }).projected, undefined);
+  });
 });

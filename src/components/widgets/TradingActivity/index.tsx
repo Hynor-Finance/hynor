@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -10,23 +10,36 @@ import { HeatmapModal } from "@/components/widgets/TradingActivity/HeatmapModal"
 import { useTradingActivity } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
 import { describeDate } from "@/lib/format";
+import type { TradingActivity as TradingActivityData } from "@/types/domain";
 
 /**
- * Geometria do grid.
+ * Geometria do grid: **fluida**.
  *
- * A especificação pedia célula de 14px com gap de 4: 30 × 14 + 29 × 4 = 536px,
- * e a área útil do card tem 489. Não cabia.
- *
- * O mockup resolve com células de 20px e **21 colunas** — mas 21 colunas × 7
- * linhas são 21 semanas, ou 4,8 meses, o que contradiz os sete rótulos de mês
- * desenhados no próprio mockup. Num heatmap de contribuição as linhas são os
- * dias da semana, então sete meses exigem 30 colunas.
- *
- * 13px com gap 3 dá 477px: cabe, e preserva a janela de sete meses que tanto o
- * texto quanto os rótulos do mockup afirmam.
+ * A API manda 53 semanas. O card mostra as mais recentes que cabem: a altura
+ * disponível define o tamanho da célula (entre 10 e 22px), a largura define
+ * quantas semanas entram, e a célula estica o necessário para a grade fechar
+ * exatamente na borda do card. Card estreito, poucos meses; card largo, o ano
+ * inteiro — nunca uma grade pequena encostada à esquerda com o resto vazio.
  */
-const CELL = 13;
 const GAP = 3;
+const MIN_CELL = 10;
+const MAX_CELL = 22;
+/** Faixa dos meses embaixo da grade: margem + linha de texto. */
+const LABELS_HEIGHT = 30;
+
+type Fit = { columns: number; cell: number };
+
+function fitGrid(width: number, height: number, rows: number, available: number): Fit {
+  // Maior célula que a altura comporta, dentro dos limites.
+  const tallest = (height - LABELS_HEIGHT - (rows - 1) * GAP) / rows;
+  const byHeight = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor(tallest)));
+  const columns = Math.max(1, Math.min(available, Math.floor((width + GAP) / (byHeight + GAP))));
+  // Estica para fechar a largura, sem passar da altura nem do teto.
+  const stretched = (width - (columns - 1) * GAP) / columns;
+  return { columns, cell: Math.max(MIN_CELL, Math.min(stretched, MAX_CELL, Math.max(byHeight, tallest))) };
+}
+
+const CELL = 13;
 
 /** Sete tons, do oliva escuríssimo ao amarelo luminoso. */
 const LEVEL_COLOR = [
@@ -47,7 +60,7 @@ function HeatmapSkeleton() {
         style={{
           gap: GAP,
           gridTemplateRows: `repeat(7, ${CELL}px)`,
-          gridTemplateColumns: `repeat(30, ${CELL}px)`,
+          gridTemplateColumns: `repeat(30, minmax(0, 1fr))`,
         }}
       >
         {Array.from({ length: 210 }, (_, i) => (
@@ -63,16 +76,23 @@ function HeatmapSkeleton() {
   );
 }
 
-export function TradingActivity({ className }: { className?: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const query = useTradingActivity();
-
+function FluidGrid({
+  data,
+  width,
+  height,
+  onExpand,
+}: {
+  data: TradingActivityData;
+  width: number;
+  height: number;
+  onExpand: () => void;
+}) {
   /**
-   * Foco rotativo: das 210 celulas, so uma esta na ordem do Tab por vez, e as
-   * setas movem entre elas.
+   * Foco rotativo: das centenas de celulas, so uma esta na ordem do Tab por
+   * vez, e as setas movem entre elas.
    *
-   * Sem isto o heatmap sozinho responde por 210 paradas de Tab — quem navega
-   * por teclado teria de atravessar sete meses de operacoes, uma tecla por
+   * Sem isto o heatmap sozinho responderia por uma parada de Tab por dia —
+   * quem navega por teclado teria de atravessar meses de operacoes, uma tecla por
    * dia, so para chegar ao card seguinte. As celulas continuam sendo
    * `<button>` de verdade, cada uma com seu rotulo; muda so quantas delas o
    * Tab visita.
@@ -107,6 +127,90 @@ export function TradingActivity({ className }: { className?: string }) {
     }
   }
 
+  const { rows } = data;
+  const fit = fitGrid(width, height, rows, data.columns);
+  const hidden = data.columns - fit.columns;
+  const days = data.days.slice(hidden * rows);
+  const labels = data.monthLabels
+    .filter((month) => month.column >= hidden)
+    .map((month) => ({ ...month, column: month.column - hidden }));
+  const focused = Math.min(focusIndex, days.length - 1);
+
+  return (
+    <div className="pt-1">
+      <div
+        ref={gridRef}
+        role="group"
+        aria-label="Operações por dia. Use as setas para navegar entre os dias."
+        onKeyDown={(event) => onGridKeyDown(event, rows, days.length)}
+        className="mx-auto grid w-fit grid-flow-col"
+        style={{
+          gap: GAP,
+          gridTemplateRows: `repeat(${rows}, ${fit.cell}px)`,
+          gridTemplateColumns: `repeat(${fit.columns}, ${fit.cell}px)`,
+        }}
+      >
+        {days.map((day, index) => (
+          <button
+            key={day.date}
+            type="button"
+            tabIndex={index === focused ? 0 : -1}
+            onFocus={() => setFocusIndex(index)}
+            // `<button>` real, não `<div>`: cada célula é um dado
+            // navegável por teclado, com rótulo próprio.
+            aria-label={`${describeDate(day.date)}, ${day.trades} ${day.trades === 1 ? "operação" : "operações"}`}
+            onClick={onExpand}
+            className={cn(
+              "rounded-cell transition-transform duration-[var(--duration-hover)] hover:scale-125 hover:shadow-[0_0_0_2px_rgb(255_255_255/0.25)]",
+              LEVEL_COLOR[day.level],
+            )}
+          />
+        ))}
+      </div>
+
+      {/*
+        Mesma grade de colunas do heatmap: cada rótulo começa
+        exatamente na coluna em que o mês começa.
+      */}
+      <div
+        className="text-11 text-text-faint mx-auto mt-3 grid w-fit"
+        style={{
+          columnGap: GAP,
+          gridTemplateColumns: `repeat(${fit.columns}, ${fit.cell}px)`,
+        }}
+      >
+        {labels.map((month) => (
+          <span
+            key={`${month.label}-${month.column}`}
+            className="whitespace-nowrap"
+            style={{ gridColumnStart: month.column + 1, gridColumnEnd: "span 3", gridRowStart: 1 }}
+          >
+            {month.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TradingActivity({ className }: { className?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const query = useTradingActivity();
+
+  /** Espaço do corpo do card, medido: decide célula e semanas visíveis. */
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
+  const ready = query.isSuccess;
+  useEffect(() => {
+    const node = areaRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setArea({ width: entry.contentRect.width, height: entry.contentRect.height }),
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ready]);
+
   return (
     <Card className={cn("flex flex-col", className)}>
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -126,80 +230,10 @@ export function TradingActivity({ className }: { className?: string }) {
       ) : query.isError ? (
         <ErrorState onRetry={() => void query.refetch()} />
       ) : (
-        // Célula quadrada de 13px deixa folga vertical no card; centralizar o
-        // bloco é preferível a esticar as células e perder o formato quadrado.
-        <div className="flex flex-1 flex-col justify-center">
-          {/* Rolagem horizontal quando o card encolhe: as células nunca comprimem,
-              porque comprimir destrói a leitura da escala de intensidade. */}
-          {/*
-            `pt-1` sem `pb-1`: a folga de 1px existe para o anel de hover da
-            celula nao ser cortado pela rolagem, e embaixo quem da essa folga
-            passou a ser a margem dos rotulos de mes, que agora rolam junto.
-            Manter as duas somaria 4px e deslocaria o bloco inteiro, que e
-            centralizado no card.
-          */}
-          <div className="relative -mx-1 overflow-x-auto px-1 pt-1">
-            <div
-              ref={gridRef}
-              role="group"
-              aria-label="Operações por dia. Use as setas para navegar entre os dias."
-              onKeyDown={(event) =>
-                onGridKeyDown(event, query.data.rows, query.data.days.length)
-              }
-              className="grid w-fit grid-flow-col"
-              style={{
-                gap: GAP,
-                gridTemplateRows: `repeat(${query.data.rows}, ${CELL}px)`,
-                gridTemplateColumns: `repeat(${query.data.columns}, ${CELL}px)`,
-              }}
-            >
-              {query.data.days.map((day, index) => (
-                <button
-                  key={day.date}
-                  type="button"
-                  tabIndex={index === focusIndex ? 0 : -1}
-                  onFocus={() => setFocusIndex(index)}
-                  // `<button>` real, não `<div>`: cada célula é um dado
-                  // navegável por teclado, com rótulo próprio.
-                  aria-label={`${describeDate(day.date)}, ${day.trades} ${day.trades === 1 ? "operação" : "operações"}`}
-                  onClick={() => setExpanded(true)}
-                  className={cn(
-                    "rounded-cell transition-transform duration-[var(--duration-hover)] hover:scale-125 hover:shadow-[0_0_0_2px_rgb(255_255_255/0.25)]",
-                    LEVEL_COLOR[day.level],
-                  )}
-                />
-              ))}
-            </div>
-
-            {/*
-              Mesma grade de colunas do heatmap: cada rótulo começa exatamente
-              na coluna em que o mês começa. Com `justify-between` eles ficariam
-              espalhados por igual e deixariam de apontar para o próprio mês.
-
-              Dentro do mesmo contêiner de rolagem que a grade, e não ao lado:
-              rolando separados, o rótulo deixaria de apontar para o próprio mês
-              no primeiro arrasto horizontal.
-            */}
-            <div
-              // `mt-4` e nao `mt-3`: dentro do contêiner de rolagem os 4px de
-              // `py-1` deixaram de separar a grade dos rotulos, e sem a
-              // compensacao a faixa de meses sobe 4px em relacao ao mockup.
-              className="text-11 text-text-faint mt-4 grid w-fit"
-              style={{
-                columnGap: GAP,
-                gridTemplateColumns: `repeat(${query.data.columns}, ${CELL}px)`,
-              }}
-            >
-              {query.data.monthLabels.map((month) => (
-                <span
-                  key={`${month.label}-${month.column}`}
-                  style={{ gridColumnStart: month.column + 1, gridColumnEnd: "span 3" }}
-                >
-                  {month.label}
-                </span>
-              ))}
-            </div>
-          </div>
+        <div ref={areaRef} className="flex min-h-0 flex-1 flex-col justify-center">
+          {area && area.width > 0 && (
+            <FluidGrid data={query.data} width={area.width} height={area.height} onExpand={() => setExpanded(true)} />
+          )}
 
           <HeatmapModal
             open={expanded}

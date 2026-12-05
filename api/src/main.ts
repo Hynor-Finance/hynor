@@ -37,7 +37,7 @@ async function bootstrap() {
     const origin = request.get("origin");
     if (origin && origin !== config.appOrigin) {
       response.status(403).type("application/problem+json").json({
-        type: "https://api.madsencapital.com/problems/403",
+        type: "urn:hynor:problem:403",
         title: "Acesso negado",
         status: 403,
         detail: `Origem ${origin} não autorizada. Confira APP_URL no .env.`,

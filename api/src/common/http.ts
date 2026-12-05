@@ -65,7 +65,7 @@ export class ProblemFilter implements ExceptionFilter {
       .status(status)
       .type("application/problem+json")
       .json({
-        type: `https://api.madsencapital.com/problems/${status}`,
+        type: `urn:hynor:problem:${status}`,
         title: TITLES[status] ?? "Erro",
         status,
         detail,

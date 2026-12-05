@@ -28,8 +28,6 @@ import {
   mockAssetProtection,
   mockGlossary,
   mockGuides,
-  mockMarketHighlights,
-  mockMarketSentiment,
   mockRecommendedPortfolios,
 } from "@/lib/api/mock";
 
@@ -43,9 +41,7 @@ const MAX_LATENCY_MS = 800;
 type Handler = (params: URLSearchParams) => unknown;
 
 const HANDLERS: Record<string, Handler> = {
-  "/sentiment": () => mockMarketSentiment(),
   "/protection": () => mockAssetProtection(),
-  "/market/highlights": () => mockMarketHighlights(),
   "/learning/guides": () => mockGuides(),
   "/learning/glossary": () => mockGlossary(),
   "/analyses": () => mockAnalysisPosts(),
@@ -72,7 +68,7 @@ function sleep(ms: number): Promise<void> {
  * Caminhos já servidos pela API real. A carteira inteira — posições,
  * lançamentos, histórico, atividade — saiu do mock na etapa 2; performance,
  * comparação com CDI/Ibovespa e estado das cotações, na etapa 3; proventos,
- * na etapa 4. Destaques do mercado e conteúdo seguem no mock.
+ * na etapa 4; destaques do mercado e sentimento, depois. Conteúdo segue no mock.
  */
 const REMOTE = new Set([
   "/profile",
@@ -89,6 +85,8 @@ const REMOTE = new Set([
   "/market/status",
   "/market/search",
   "/market/price",
+  "/market/highlights",
+  "/market/sentiment",
   "/dividends",
 ]);
 
@@ -105,12 +103,12 @@ export function remove<T>(path: string): Promise<T> {
 }
 
 export async function request<T>(path: string): Promise<T> {
-  if (REMOTE.has(new URL(path, "https://mock.madsencapital.local").pathname)) return http<T>(path);
+  if (REMOTE.has(new URL(path, "https://mock.hynor.local").pathname)) return http<T>(path);
 
   await sleep(MIN_LATENCY_MS + Math.random() * (MAX_LATENCY_MS - MIN_LATENCY_MS));
 
   // Base fictícia só para conseguir separar pathname de query string.
-  const url = new URL(path, "https://mock.madsencapital.local");
+  const url = new URL(path, "https://mock.hynor.local");
   const handler = HANDLERS[url.pathname];
 
   if (!handler) {

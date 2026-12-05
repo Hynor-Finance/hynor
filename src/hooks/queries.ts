@@ -78,10 +78,20 @@ import type {
   WalletEntry,
 } from "@/types/domain";
 
-export function useMarketSentiment(): UseQueryResult<MarketSentiment> {
+/**
+ * Leituras que mudam com a cotação. A API sincroniza as fontes a cada dois
+ * minutos no pregão; sem um intervalo aqui o cliente só buscaria de novo ao
+ * voltar o foco para a aba, e um painel aberto ficaria parado no preço de
+ * quando foi aberto.
+ */
+const LIVE = { refetchInterval: 60_000 } as const;
+
+/** `null` com as cotações desligadas ou nenhuma fonte respondendo. */
+export function useMarketSentiment(): UseQueryResult<MarketSentiment | null> {
   return useQuery({
     queryKey: queryKeys.sentiment,
     queryFn: fetchMarketSentiment,
+    refetchInterval: 5 * 60_000,
   });
 }
 
@@ -89,6 +99,7 @@ export function usePerformance(range: PerformanceRange): UseQueryResult<Performa
   return useQuery({
     queryKey: queryKeys.performance.range(range),
     queryFn: () => fetchPerformance(range),
+    ...LIVE,
     /**
      * Mantém a série anterior visível enquanto a nova carrega. Sem isso, cada
      * troca de período pisca para o skeleton e o gráfico "salta".
@@ -102,6 +113,7 @@ export function useBenchmarks(period: BenchmarkPeriod): UseQueryResult<Benchmark
   return useQuery({
     queryKey: queryKeys.benchmarks.period(period),
     queryFn: () => fetchBenchmarks(period),
+    ...LIVE,
     placeholderData: (previous) => previous,
   });
 }
@@ -138,7 +150,7 @@ export function usePriceOn(
 }
 
 export function useMarketStatus(): UseQueryResult<MarketStatus> {
-  return useQuery({ queryKey: queryKeys.market.status, queryFn: fetchMarketStatus });
+  return useQuery({ queryKey: queryKeys.market.status, queryFn: fetchMarketStatus, ...LIVE });
 }
 
 /**
@@ -160,6 +172,7 @@ export function usePortfolio(): UseQueryResult<Portfolio> {
   return useQuery({
     queryKey: queryKeys.portfolio.all,
     queryFn: fetchPortfolio,
+    ...LIVE,
   });
 }
 
@@ -167,6 +180,7 @@ export function useWallet(): UseQueryResult<Wallet> {
   return useQuery({
     queryKey: queryKeys.wallet,
     queryFn: fetchWallet,
+    ...LIVE,
   });
 }
 
@@ -339,6 +353,7 @@ export function useMarketHighlights(): UseQueryResult<MarketHighlight[]> {
   return useQuery({
     queryKey: queryKeys.market.highlights,
     queryFn: fetchMarketHighlights,
+    ...LIVE,
   });
 }
 

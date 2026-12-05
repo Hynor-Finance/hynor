@@ -6,7 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { TargetSlice } from "@/lib/target-allocation";
 import type { AssetClass } from "@/types/domain";
 
-export const TARGET_STORAGE_KEY = "madsen:target-allocation:v1";
+export const TARGET_STORAGE_KEY = "hynor:target-allocation:v1";
 
 /** Passo dos botões de mais e menos, em pontos percentuais. */
 export const TARGET_STEP = 1;

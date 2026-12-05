@@ -3,8 +3,7 @@
 ## Arquivos
 
 **Originais** — `LOGOS`, cópias de referência em
-`docs/reference/brand/hynor-*.png` (1080²). A marca anterior (Madsen Capital) ficou
-em `docs/reference/brand/legacy-madsen/`.
+`docs/reference/brand/hynor-*.png` (1080²).
 
 **Produção** — `public/brand/`, vetorizados com potrace e conferidos por diff de
 pixel (divergência só no anti-aliasing de 2px da borda):

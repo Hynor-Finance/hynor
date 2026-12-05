@@ -132,6 +132,7 @@ export function buildDividends(
     if (byMonth.has(month)) byMonth.set(month, byMonth.get(month)! + payment.totalUnits);
   }
   const total = [...byMonth.values()].reduce((sum, value) => sum + value, 0n);
+  const projection = projectMonth(payments, entries, today);
 
   // Yield on what the open positions cost, not on their market value.
   const cost = [...replay(entries).values()].reduce((sum, holding) => sum + (holding.quantity > 0n ? holding.cost : 0n), 0n);
@@ -145,7 +146,11 @@ export function buildDividends(
 
   return {
     available: true,
-    months: [...byMonth].map(([month, value]) => ({ month, value: money(value) })),
+    months: [...byMonth].map(([month, value]) =>
+      month === projection.month
+        ? { month, value: money(value), projected: money(projection.total > value ? projection.total : value), estimated: money(projection.estimated) }
+        : { month, value: money(value) },
+    ),
     total: money(total),
     average: money(divRound(total, 12n)),
     yieldOnCost: percent(total, cost),
@@ -157,6 +162,72 @@ export function buildDividends(
       .sort((a, b) => (b.total > a.total ? 1 : b.total < a.total ? -1 : a.symbol.localeCompare(b.symbol)))
       .map((item) => ({ ...item, total: money(item.total), share: percent(item.total, total) })),
   };
+}
+
+type PaymentLike = {
+  assetId: string;
+  exDate: string;
+  payDate: string | null;
+  kind: DividendKind;
+  perShare: string;
+  currency: "BRL" | "USD";
+  totalUnits: bigint;
+};
+
+/**
+ * What the current month should pay in all: credited so far, plus announced
+ * with a credit this month, plus an estimate for regular monthly payers that
+ * have not announced yet.
+ *
+ * A monthly payer is an asset credited in each of the two previous months —
+ * most FIIs, and some stocks. Its estimate repeats the last value per share
+ * on today's quantity (net of JCP withholding). Anything else is left out:
+ * guessing a quarterly dividend would make the bar promise money that may
+ * not come.
+ */
+export function projectMonth(payments: PaymentLike[], entries: EntryRow[], today: string) {
+  const month = today.slice(0, 7);
+  const monthOf = (offset: number) => {
+    const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + offset, 1));
+    return date.toISOString().slice(0, 7);
+  };
+  const previous = monthOf(-1);
+  const beforePrevious = monthOf(-2);
+
+  let total = 0n;
+  const covered = new Set<string>();
+  for (const payment of payments) {
+    if (effectiveDate(payment).slice(0, 7) !== month) continue;
+    total += payment.totalUnits;
+    covered.add(payment.assetId);
+  }
+
+  const held = new Map([...replay(entries.filter((entry) => entry.date <= today))].map(([id, holding]) => [id, holding.quantity]));
+  const lastBy = new Map<string, PaymentLike>();
+  const months = new Map<string, Set<string>>();
+  for (const payment of payments) {
+    const paidMonth = effectiveDate(payment).slice(0, 7);
+    if (!months.has(payment.assetId)) months.set(payment.assetId, new Set());
+    months.get(payment.assetId)!.add(paidMonth);
+    if (paidMonth < month) {
+      const current = lastBy.get(payment.assetId);
+      if (!current || effectiveDate(payment) > effectiveDate(current)) lastBy.set(payment.assetId, payment);
+    }
+  }
+
+  let estimated = 0n;
+  for (const [assetId, last] of lastBy) {
+    if (covered.has(assetId)) continue;
+    const seen = months.get(assetId)!;
+    if (!seen.has(previous) || !seen.has(beforePrevious)) continue;
+    const quantity = held.get(assetId) ?? 0n;
+    if (quantity <= 0n || last.currency === "USD") continue;
+    const gross = divRound(quantity * units8(last.perShare), 10n ** BigInt(8 + MARKET - MONEY));
+    const withholding = last.kind === "jcp" ? divRound(gross * WITHHOLDING_PERCENT.jcp!, 100n) : 0n;
+    estimated += gross - withholding;
+  }
+
+  return { month, total: total + estimated, estimated };
 }
 
 /** Market data off: the same shape, empty, saying why. */

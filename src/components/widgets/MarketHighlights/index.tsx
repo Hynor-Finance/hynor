@@ -1,7 +1,7 @@
 "use client";
 
-import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { MarketIcon } from "@/components/widgets/MarketHighlights/MarketIcon";
 import { Variation } from "@/components/ui/Variation";
 import { Widget } from "@/components/ui/Widget";
 import { useMarketHighlights } from "@/hooks/queries";
@@ -22,14 +22,15 @@ function formatValue(highlight: MarketHighlight): string {
  * quatro setas se empilham, apesar de "126.102 pts" e "R$ 5,12" terem larguras
  * muito diferentes.
  */
-const ROW = "border-border grid flex-1 grid-cols-[32px_minmax(0,1fr)_150px_84px] items-center gap-x-3 border-t first:border-t-0";
+const ROW =
+  "border-border grid min-h-11 flex-1 grid-cols-[36px_minmax(0,1fr)_minmax(0,9.5rem)_5.5rem] items-center gap-x-3 border-t first:border-t-0";
 
 function HighlightsSkeleton() {
   return (
     <ul className="flex flex-1 flex-col">
       {[0, 1, 2, 3].map((row) => (
         <li key={row} className={ROW}>
-          <Skeleton className="size-8 rounded-full" />
+          <Skeleton className="rounded-avatar size-9" />
           <Skeleton className="h-3.5 w-20 rounded-full" />
           <Skeleton className="h-3.5 w-[92px] rounded-full" />
           <Skeleton className="h-3.5 w-[64px] rounded-full" />
@@ -56,12 +57,17 @@ export function MarketHighlights({ className }: { className?: string }) {
       skeleton={<HighlightsSkeleton />}
       className={className}
     >
-      {(highlights) => (
+      {(highlights) =>
+        highlights.length === 0 ? (
+          <p className="text-13 text-text-muted flex flex-1 items-center">
+            Cotações indisponíveis agora. As fontes gratuitas não responderam; tentamos de novo em um minuto.
+          </p>
+        ) : (
         <ul className="flex flex-1 flex-col">
           {highlights.map((highlight) => (
             // Divisor entre linhas, sem borda na primeira.
-            <li key={highlight.symbol} className={ROW}>
-              <Avatar>{highlight.avatar}</Avatar>
+            <li key={highlight.id} className={ROW}>
+              <MarketIcon id={highlight.id} />
 
               <span className="text-14 truncate font-medium">
                 {highlight.symbol}
@@ -69,13 +75,14 @@ export function MarketHighlights({ className }: { className?: string }) {
               </span>
 
               {/* Índice de mercado é dado público: não leva `data-sensitive`. */}
-              <span className="text-14">{formatValue(highlight)}</span>
+              <span className="text-14 truncate tabular-nums">{formatValue(highlight)}</span>
 
               <Variation value={highlight.changePercent} size="md" />
             </li>
           ))}
         </ul>
-      )}
+        )
+      }
     </Widget>
   );
 }

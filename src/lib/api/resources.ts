@@ -38,8 +38,8 @@ import type {
   WalletEntry,
 } from "@/types/domain";
 
-export function fetchMarketSentiment(): Promise<MarketSentiment> {
-  return request<MarketSentiment>("/sentiment");
+export function fetchMarketSentiment(): Promise<MarketSentiment | null> {
+  return request<MarketSentiment | null>("/market/sentiment");
 }
 
 export function fetchPerformance(range: PerformanceRange): Promise<PerformanceSeries> {
