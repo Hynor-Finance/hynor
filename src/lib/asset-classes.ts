@@ -20,6 +20,7 @@ export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
   "reits-us": "REITs",
   funds: "Fundos de Investimentos",
   pension: "Previdência",
+  cash: "Caixa e reserva",
   treasury: "Tesouro Direto",
   other: "Outros",
 };

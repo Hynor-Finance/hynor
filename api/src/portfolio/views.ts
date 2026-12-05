@@ -10,8 +10,8 @@
 
 import { CLASS_AVATAR, CLASS_LABEL, ASSET_CLASSES, type AssetClass } from "./asset-classes.ts";
 import { amount, formatFixed, formatTrimmed, MONEY, percent, PRICE, QTY } from "./decimal.ts";
-import { averagePrice, replay, valueOf, valueSeries, type Holding, type LedgerEntry } from "./ledger.ts";
-import { daysBetween, incomeTax, TAX_EXEMPT, type Terms } from "./fixed-income.ts";
+import { averagePrice, chronological, replay, valueOf, valueSeries, type Holding, type LedgerEntry } from "./ledger.ts";
+import { openLots, redemptionTax, TAX_EXEMPT, type Terms } from "./fixed-income.ts";
 import { addDays as addCalendarDays, markPrice, type Mark, type PriceBook } from "./performance.ts";
 
 export type AssetRow = {
@@ -28,9 +28,9 @@ export type AssetRow = {
 export type FixedIncomeInfo = Terms & { issuer: string };
 
 /** The contract as the screen shows it, and the tax a redemption today would withhold. */
-function fixedIncomeView(info: FixedIncomeInfo | null | undefined, gain: bigint, today: string) {
+function fixedIncomeView(info: FixedIncomeInfo | null | undefined, own: EntryRow[], held: bigint, mark: bigint, today: string) {
   if (!info) return null;
-  const tax = incomeTax(info.product, gain, daysBetween(info.start, today));
+  const tax = redemptionTax(info.product, openLots([...own].sort(chronological)), held, mark, today);
   return {
     product: info.product,
     issuer: info.issuer,
@@ -157,7 +157,13 @@ export function buildWallet(assets: AssetRow[], entries: EntryRow[], market?: Ma
     priceDate: mark.date,
     priceSource: mark.source,
     pendingSplit: pendingSplit(asset, entries, market),
-    fixedIncome: fixedIncomeView(asset.fixedIncome, value - holding.cost, market?.today ?? mark.date),
+    fixedIncome: fixedIncomeView(
+      asset.fixedIncome,
+      entries.filter((entry) => entry.assetId === asset.id),
+      holding.quantity,
+      mark.price,
+      market?.today ?? mark.date,
+    ),
   }));
 
   const groups = ASSET_CLASSES.flatMap((assetClass) => {
@@ -190,8 +196,10 @@ export function buildWallet(assets: AssetRow[], entries: EntryRow[], market?: Ma
     realizedProfit: money(realized),
     dailyChange: money(total - previousTotal),
     dailyChangePercent: percent(total - previousTotal, previousTotal),
-    // Cash is not tracked yet; `null` hides the row instead of showing R$ 0,00.
-    cash: null,
+    // Without a cash account, `null` hides the row instead of showing R$ 0,00.
+    cash: priced.some((item) => item.asset.assetClass === "cash")
+      ? money(priced.filter((item) => item.asset.assetClass === "cash").reduce((sum, item) => sum + item.value, 0n))
+      : null,
     priceSource:
       positions.length > 0 && quoted === positions.length
         ? ("quotes" as const)

@@ -17,6 +17,8 @@ import {
 
 import {
   addApplication,
+  depositCash,
+  openCashAccount,
   previewRedemption,
   redeemApplication,
   addWalletEntry,
@@ -77,6 +79,7 @@ import type {
   ImportRequest,
   ImportResult,
   NewApplication,
+  NewCashAccount,
   NewWalletEntry,
   Profile,
   RedemptionPreview,
@@ -249,6 +252,16 @@ export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWa
 export function useAddApplication(): UseMutationResult<WalletEntry, Error, NewApplication> {
   const invalidate = useInvalidateLedger();
   return useMutation({ mutationFn: addApplication, onSuccess: invalidate });
+}
+
+export function useOpenCashAccount(): UseMutationResult<WalletEntry, Error, NewCashAccount> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: openCashAccount, onSuccess: invalidate });
+}
+
+export function useDepositCash(): UseMutationResult<WalletEntry, Error, { assetId: string; date: string; amount: string }> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: ({ assetId, ...input }) => depositCash(assetId, input), onSuccess: invalidate });
 }
 
 /**

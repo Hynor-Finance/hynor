@@ -321,7 +321,7 @@ export function RedemptionFields({
 
 // ------------------------------------------------------------------ shared
 
-function MoneyInput({
+export function MoneyInput({
   className,
   id,
   label,

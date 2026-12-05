@@ -225,13 +225,8 @@ export function PositionsTable({ className }: { className?: string }) {
                             total={wallet.totalValue}
                             target={group.target}
                             label={group.label}
-                            onAddEntry={(position) =>
-                              setPreset({
-                                assetClass: position.assetClass,
-                                symbol: position.symbol,
-                                // Aplicação com taxa: o menu oferece o resgate.
-                                type: position.fixedIncome ? "sell" : undefined,
-                              })
+                            onAddEntry={(position, type) =>
+                              setPreset({ assetClass: position.assetClass, symbol: position.symbol, type })
                             }
                           />
                         </div>
@@ -244,7 +239,7 @@ export function PositionsTable({ className }: { className?: string }) {
 
             <AddEntryModal
               /* Remonta a cada ativo escolhido — ver a nota no componente. */
-              key={preset ? `${preset.assetClass}:${preset.symbol}` : "vazio"}
+              key={preset ? `${preset.assetClass}:${preset.symbol}:${preset.type ?? ""}` : "vazio"}
               open={preset !== null}
               onClose={() => setPreset(null)}
               preset={preset ?? undefined}

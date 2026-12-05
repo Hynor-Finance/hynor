@@ -109,6 +109,14 @@ const PATHS: Record<AssetClass, React.ReactNode> = {
     </>
   ),
 
+  // Caixa e reserva: carteira de bolso.
+  cash: (
+    <>
+      <path d="M4 7.5h14.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2H16v3.5" />
+      <path d="M20.5 12h-4a1.75 1.75 0 0 0 0 3.5h4" />
+    </>
+  ),
+
   // Tesouro Direto: frontão e colunas.
   treasury: (
     <>

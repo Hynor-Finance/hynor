@@ -161,6 +161,7 @@ export const ASSET_CLASSES = [
   "funds",
   "pension",
   "treasury",
+  "cash",
   "other",
 ] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];
@@ -232,10 +233,13 @@ export type Position = {
 };
 
 export const FIXED_INCOME_PRODUCTS = ["cdb", "lci", "lca", "lc"] as const;
-export type FixedIncomeProduct = (typeof FIXED_INCOME_PRODUCTS)[number];
+/** Contas de caixa: remunerada (% do CDI), poupança ou dinheiro parado. */
+export const CASH_KINDS = ["account", "savings", "idle"] as const;
+export type CashKind = (typeof CASH_KINDS)[number];
+export type FixedIncomeProduct = (typeof FIXED_INCOME_PRODUCTS)[number] | CashKind;
 
 export const FIXED_INCOME_INDEXERS = ["cdi", "pre", "ipca"] as const;
-export type FixedIncomeIndexer = (typeof FIXED_INCOME_INDEXERS)[number];
+export type FixedIncomeIndexer = (typeof FIXED_INCOME_INDEXERS)[number] | "savings";
 
 export type FixedIncomeTerms = {
   product: FixedIncomeProduct;
@@ -260,6 +264,16 @@ export type NewApplication = {
   rate: Decimal;
   date: string;
   maturity: string | null;
+  amount: Decimal;
+};
+
+/** Conta nova de caixa e reserva, já com o primeiro depósito. */
+export type NewCashAccount = {
+  kind: CashKind;
+  institution: string;
+  /** % do CDI; só na conta remunerada. */
+  rate?: Decimal;
+  date: string;
   amount: Decimal;
 };
 

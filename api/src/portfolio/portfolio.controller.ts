@@ -6,7 +6,13 @@ import type { AuthContext } from "../auth/auth.service.ts";
 import { Auth } from "../auth/session.guard.ts";
 import { parseBody } from "../common/http.ts";
 import { ASSET_CLASSES } from "./asset-classes.ts";
-import { INDEXERS, PRODUCTS } from "./fixed-income.ts";
+
+/** Cash accounts open through their own route, with the terms that price them. */
+const TRADED_CLASSES = ASSET_CLASSES.filter((assetClass) => assetClass !== "cash") as [
+  (typeof ASSET_CLASSES)[number],
+  ...(typeof ASSET_CLASSES)[number][],
+];
+import { BANK_INDEXERS, BANK_PRODUCTS, CASH_KINDS } from "./fixed-income.ts";
 import { PERIODS, type Period } from "./performance.ts";
 import { PortfolioService } from "./portfolio.service.ts";
 
@@ -33,7 +39,7 @@ const isoDate = z
 
 const base = {
   symbol: z.string().trim().min(1, "Informe o ativo.").max(30, "Código do ativo longo demais."),
-  assetClass: z.enum(ASSET_CLASSES, "Classe de ativo inválida."),
+  assetClass: z.enum(TRADED_CLASSES, "Classe de ativo inválida."),
   name: z.string().trim().max(120).optional(),
   date: isoDate,
 };
@@ -61,13 +67,13 @@ const ImportBody = z.object({
   csv: z.string().min(1, "O arquivo está vazio.").max(2_000_000, "Arquivo grande demais (máx. 2 MB)."),
   filename: z.string().max(200).default("importação.csv"),
   /** Class chosen in the preview for each new ticker. */
-  classes: z.record(z.string(), z.enum(ASSET_CLASSES)).default({}),
+  classes: z.record(z.string(), z.enum(TRADED_CLASSES)).default({}),
 });
 
 const ApplicationBody = z.object({
-  product: z.enum(PRODUCTS, "Produto inválido."),
+  product: z.enum(BANK_PRODUCTS, "Produto inválido."),
   issuer: z.string().trim().min(1, "Informe o emissor.").max(80, "Nome do emissor longo demais."),
-  indexer: z.enum(INDEXERS, "Indexador inválido."),
+  indexer: z.enum(BANK_INDEXERS, "Indexador inválido."),
   rate: decimal(5, 4, "Taxa").refine((value) => Number(value) <= 1000, "Taxa fora do razoável."),
   date: isoDate,
   maturity: isoDate.nullish(),
@@ -78,6 +84,27 @@ const RedemptionBody = z.object({
   date: isoDate,
   /** Gross amount. Absent = everything. */
   amount: positive(decimal(13, 2, "Valor"), "O valor").optional(),
+});
+
+const AccountBody = z
+  .object({
+    kind: z.enum(CASH_KINDS, "Tipo de conta inválido."),
+    institution: z.string().trim().min(1, "Informe a instituição.").max(80, "Nome da instituição longo demais."),
+    /** % of CDI, for a yielding account only. */
+    rate: decimal(5, 4, "Taxa")
+      .refine((value) => Number(value) <= 1000, "Taxa fora do razoável.")
+      .optional(),
+    date: isoDate,
+    amount: positive(decimal(13, 2, "Valor"), "O valor"),
+  })
+  .refine((body) => body.kind !== "account" || body.rate !== undefined, {
+    message: "Informe o percentual do CDI.",
+    path: ["rate"],
+  });
+
+const DepositBody = z.object({
+  date: isoDate,
+  amount: positive(decimal(13, 2, "Valor"), "O valor"),
 });
 
 const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
@@ -129,6 +156,16 @@ export class PortfolioController {
   @HttpCode(200)
   previewRedemption(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     return this.portfolio.previewRedemption(user.id, id, parseBody(RedemptionBody, body));
+  }
+
+  @Post("wallet/cash")
+  openAccount(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.openAccount(user.id, parseBody(AccountBody, body));
+  }
+
+  @Post("wallet/cash/:id/deposit")
+  deposit(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.portfolio.deposit(user.id, id, parseBody(DepositBody, body));
   }
 
   @Post("wallet/fixed-income/:id/redemption")

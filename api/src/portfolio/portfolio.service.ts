@@ -10,18 +10,21 @@ import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from ".
 import { amount, divRound, formatFixed, formatTrimmed, MONEY, parseFixed, PRICE, QTY, rescale } from "./decimal.ts";
 import {
   canPrice,
-  daysBetween,
-  incomeTax,
+  cashTerms,
+  isCash,
+  openLots,
   PU_START,
   puOn,
   puSeries,
+  redemptionTax,
   titleName,
   unitsFor,
+  type CashKind,
   type CurveInputs,
   type Indexer,
   type Product,
 } from "./fixed-income.ts";
-import { EXACT, LedgerError, replay } from "./ledger.ts";
+import { chronological, EXACT, LedgerError, replay } from "./ledger.ts";
 import {
   buildBenchmarks,
   buildDailyPerformance,
@@ -73,6 +76,18 @@ export type NewApplicationInput = {
   /** Amount applied, scale 2. */
   amount: string;
 };
+
+export type NewAccountInput = {
+  kind: CashKind;
+  institution: string;
+  /** % of CDI, yielding accounts only. */
+  rate?: string;
+  date: string;
+  /** First deposit, scale 2. */
+  amount: string;
+};
+
+export type DepositInput = { date: string; amount: string };
 
 export type RedemptionInput = {
   date: string;
@@ -449,6 +464,9 @@ export class PortfolioService {
 
       if (asset) {
         const [terms] = await tx.select().from(fixedIncomeTerms).where(eq(fixedIncomeTerms.assetId, asset.id));
+        if (terms && isCash(terms.product)) {
+          throw new ConflictException(`${symbol} é uma conta de caixa: use "Depositar" e "Sacar".`);
+        }
         if (terms) {
           throw new ConflictException(
             `${symbol} é renda fixa com taxa contratada: use "Resgatar" para retirar, e uma nova aplicação para aportar.`,
@@ -530,12 +548,7 @@ export class PortfolioService {
       await this.lock(tx, userId);
 
       // `CDB-INTER-2027`, then `-2`, `-3`… — readable in lists, unique per user.
-      const base = `${input.product.toUpperCase()}-${issuerCode(issuer)}-${(input.maturity ?? input.date).slice(0, 4)}`;
-      const taken = new Set(
-        (await tx.select({ symbol: assets.symbol }).from(assets).where(eq(assets.userId, userId))).map((row) => row.symbol),
-      );
-      let symbol = base;
-      for (let n = 2; taken.has(symbol); n++) symbol = `${base}-${n}`;
+      const symbol = await this.freeSymbol(tx, userId, `${input.product.toUpperCase()}-${issuerCode(issuer)}-${(input.maturity ?? input.date).slice(0, 4)}`);
 
       const [asset] = await tx
         .insert(assets)
@@ -584,28 +597,129 @@ export class PortfolioService {
    * tax withheld, net. The same function backs the save, so the preview is
    * exactly what gets recorded.
    */
+  private async freeSymbol(tx: Tx, userId: string, base: string): Promise<string> {
+    const taken = new Set(
+      (await tx.select({ symbol: assets.symbol }).from(assets).where(eq(assets.userId, userId))).map((row) => row.symbol),
+    );
+    let symbol = base;
+    for (let n = 2; taken.has(symbol); n++) symbol = `${base}-${n}`;
+    return symbol;
+  }
+
+  // ---------------------------------------------------------------- cash
+
+  /**
+   * A cash account — yielding at a share of CDI, savings, or idle: a new
+   * asset of class Caixa e reserva with its terms, and the first deposit as
+   * a purchase at R$ 1.000. Later deposits buy at the PU of their date, so
+   * one account carries many deposits, each with its own age for the tax.
+   */
+  async openAccount(userId: string, input: NewAccountInput) {
+    if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    const institution = input.institution.trim();
+    const { indexer, rate } = cashTerms(input.kind, Number(input.rate ?? 0));
+    const units = unitsFor(parseFixed(input.amount, MONEY));
+
+    const result = await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const prefix = input.kind === "savings" ? "POUPANCA" : input.kind === "idle" ? "CAIXA" : "CONTA";
+      const symbol = await this.freeSymbol(tx, userId, `${prefix}-${issuerCode(institution)}`);
+      const [asset] = await tx
+        .insert(assets)
+        .values({
+          userId,
+          symbol,
+          name: titleName(input.kind, institution, indexer, rate, null),
+          assetClass: "cash",
+          quoteCheckedAt: new Date(),
+        })
+        .returning();
+      const [terms] = await tx
+        .insert(fixedIncomeTerms)
+        .values({
+          assetId: asset!.id,
+          product: input.kind,
+          issuer: institution,
+          indexer,
+          rate: String(rate),
+          startDate: input.date,
+          maturity: null,
+        })
+        .returning();
+      const [created] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          assetId: asset!.id,
+          type: "buy",
+          date: input.date,
+          quantity: formatFixed(units, QTY),
+          price: formatFixed(PU_START, PRICE),
+          fees: "0",
+        })
+        .returning();
+      return entryView(toEntryRow(created!), toAssetRow(asset!, terms));
+    });
+    this.market.refreshSoon();
+    return result;
+  }
+
+  /** A deposit into an open account: units bought at the PU of the date. */
+  async deposit(userId: string, assetId: string, input: DepositInput) {
+    if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    return this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const data = await this.load(userId, tx);
+      const asset = data.assets.find((item) => item.id === assetId);
+      if (!asset?.fixedIncome || !isCash(asset.fixedIncome.product)) throw new NotFoundException("Conta não encontrada.");
+      if (input.date < asset.fixedIncome.start) {
+        throw new BadRequestException(`A conta foi aberta em ${brDate(asset.fixedIncome.start)}: o depósito não pode ser anterior.`);
+      }
+      const pu = await this.puOn(asset, input.date);
+      const value = parseFixed(input.amount, MONEY);
+      const units = divRound(value * 10n ** BigInt(QTY + PRICE - MONEY), pu);
+      const [created] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          assetId,
+          type: "buy",
+          date: input.date,
+          quantity: formatFixed(units, QTY),
+          price: formatFixed(pu, PRICE),
+          fees: "0",
+        })
+        .returning();
+      return entryView(toEntryRow(created!), asset);
+    });
+  }
+
+  /** PU of a curve-priced asset on a date, or a 409 that says which series is missing. */
+  private async puOn(asset: AssetRow, date: string): Promise<bigint> {
+    const curve = (await this.curves([asset], date)).get(asset.id);
+    const pu = curve ? puOn(curve, date) : null;
+    if (pu !== null) return pu;
+    const series = { ipca: "IPCA", savings: "rendimento da poupança" }[asset.fixedIncome!.indexer as string] ?? "CDI";
+    throw new ConflictException(`Sem ${series} sincronizado para calcular o valor. Ligue as cotações (MARKET_DATA=on) e tente de novo.`);
+  }
+
   private async planRedemption(userId: string, assetId: string, input: RedemptionInput, executor: Executor) {
     if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
     const data = await this.load(userId, executor);
     const asset = data.assets.find((item) => item.id === assetId);
     if (!asset?.fixedIncome) throw new NotFoundException("Aplicação não encontrada.");
     const info = asset.fixedIncome;
-    if (input.date < info.start) throw new BadRequestException("A data é anterior à aplicação.");
+    const cash = isCash(info.product);
+    if (input.date < info.start) throw new BadRequestException(cash ? "A data é anterior à abertura da conta." : "A data é anterior à aplicação.");
 
-    const curves = await this.curves([asset], input.date);
-    const curve = curves.get(asset.id);
-    const pu = curve ? puOn(curve, input.date) : null;
-    if (pu === null) {
-      throw new ConflictException(
-        info.indexer === "ipca"
-          ? "Sem IPCA sincronizado para calcular o valor. Ligue as cotações (MARKET_DATA=on) e tente de novo."
-          : "Sem CDI sincronizado para calcular o valor. Ligue as cotações (MARKET_DATA=on) e tente de novo.",
-      );
-    }
+    const pu = await this.puOn(asset, input.date);
 
     // What was held on that date, and what it cost.
-    const holding = replay(data.entries.filter((entry) => entry.assetId === asset.id && entry.date <= input.date)).get(asset.id);
-    if (!holding || holding.quantity === 0n) throw new ConflictException("Não há saldo nesta aplicação na data informada.");
+    const own = data.entries.filter((entry) => entry.assetId === asset.id && entry.date <= input.date).sort(chronological);
+    const holding = replay(own).get(asset.id);
+    if (!holding || holding.quantity === 0n) {
+      throw new ConflictException(cash ? "Não há saldo nesta conta na data informada." : "Não há saldo nesta aplicação na data informada.");
+    }
 
     const available = amount(holding.quantity, pu);
     const asked = input.amount === undefined ? null : parseFixed(input.amount, MONEY);
@@ -625,7 +739,7 @@ export class PortfolioService {
       EXACT,
       MONEY,
     );
-    const tax = incomeTax(info.product, gross - cost, daysBetween(info.start, input.date));
+    const tax = redemptionTax(info.product, openLots(own), quantity, pu, input.date);
     return { asset, pu, quantity, gross, cost, tax, available, total: quantity === holding.quantity };
   }
 

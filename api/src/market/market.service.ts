@@ -83,6 +83,7 @@ const BENCHMARKS: { key: string; provider: Provider; remoteId: string }[] = [
   { key: SERIES.cdi, provider: "bcb", remoteId: "12" },
   { key: SERIES.usdbrl, provider: "bcb", remoteId: "1" },
   { key: SERIES.ipca, provider: "bcb", remoteId: "433" },
+  { key: SERIES.savings, provider: "bcb", remoteId: "195" },
 ];
 
 /**
@@ -614,13 +615,14 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   /** CDI and IPCA from `from` on: the curves of bank fixed income. */
-  async curveInputs(from: string): Promise<{ cdi: SeriesPoints; ipca: SeriesPoints }> {
+  async curveInputs(from: string): Promise<{ cdi: SeriesPoints; ipca: SeriesPoints; savings: SeriesPoints }> {
     // IPCA is monthly: the month of `from` needs its own 1st.
-    const [cdi, ipca] = await Promise.all([
+    const [cdi, ipca, savings] = await Promise.all([
       this.points(SERIES.cdi, addDays(from, -10)),
       this.points(SERIES.ipca, addDays(`${from.slice(0, 7)}-01`, -40)),
+      this.points(SERIES.savings, addDays(from, -10)),
     ]);
-    return { cdi, ipca };
+    return { cdi, ipca, savings };
   }
 
   async splits(keys: string[]): Promise<Map<string, Split[]>> {

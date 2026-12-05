@@ -5,6 +5,14 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "@/components/auth/form";
 import { TickerCombobox, useDebounced } from "@/components/widgets/PositionsTable/TickerCombobox";
+import {
+  AccountPicker,
+  DepositFields,
+  NEW_ACCOUNT,
+  OpenAccountFields,
+  useDepositForm,
+  useOpenAccountForm,
+} from "@/components/widgets/PositionsTable/CashFields";
 import { ApplicationFields, RedemptionFields, useApplicationForm, useRedemptionForm } from "@/components/widgets/PositionsTable/FixedIncomeFields";
 import { useAddWalletEntry, useAssetCatalog, useFundLookup, usePriceOn } from "@/hooks/queries";
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
@@ -100,6 +108,7 @@ const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] =
   { value: "fixed", label: "Renda fixa", placeholder: "Aplicação na carteira: CDB, LCI…" },
   { value: "funds", label: "Fundos", placeholder: "CNPJ do fundo: 00.000.000/0000-00" },
   { value: "pension", label: "Previdência", placeholder: "CNPJ do fundo do plano (PGBL/VGBL)" },
+  { value: "cash", label: "Caixa", placeholder: "" },
   { value: "other", label: "Outros", placeholder: "Código ou nome do ativo…" },
 ];
 
@@ -179,6 +188,8 @@ export function AddEntryModal({
   const [sellAll, setSellAll] = useState(false);
   const [ratioFrom, setRatioFrom] = useState("1");
   const [ratioTo, setRatioTo] = useState("2");
+  /** Caixa: a conta escolhida (id do ativo) ou `NEW_ACCOUNT`; `null` = a sugerida. */
+  const [cashPick, setCashPick] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -227,9 +238,27 @@ export function AddEntryModal({
     os campos e o envio; o resto do formulário (tipo, data) é o mesmo.
   */
   const applying = type === "buy" && newClass === "fixed";
-  const redeeming = type === "sell" && Boolean(known?.fixedIncome);
+
+  /*
+    Caixa e reserva: escolhe-se a conta, não um ticker. Na compra, deposita-se
+    numa conta existente ou abre-se outra; na venda, saca-se pela curva, com
+    os mesmos campos do resgate da renda fixa.
+  */
+  const cashMode = newClass === "cash" && type !== "split";
+  const cashAccounts = (catalog.data ?? []).filter((asset) => asset.assetClass === "cash");
+  const presetAccount = cashAccounts.find((asset) => asset.symbol === preset?.symbol);
+  const cashAccount =
+    cashPick ?? presetAccount?.id ?? (type === "sell" || cashAccounts.length > 0 ? (cashAccounts[0]?.id ?? "") : NEW_ACCOUNT);
+  const pickedAccount = cashAccounts.find((asset) => asset.id === cashAccount);
+  const opening = cashMode && type === "buy" && cashAccount === NEW_ACCOUNT;
+  const depositing = cashMode && type === "buy" && Boolean(pickedAccount);
+  const withdrawing = cashMode && type === "sell" && Boolean(pickedAccount);
+
+  const redeeming = withdrawing || (!cashMode && type === "sell" && Boolean(known?.fixedIncome));
   const application = useApplicationForm(date);
-  const redemption = useRedemptionForm(redeeming ? known!.id : null, date);
+  const redemption = useRedemptionForm(withdrawing ? pickedAccount!.id : redeeming ? known!.id : null, date);
+  const openAccount = useOpenAccountForm(date);
+  const depositForm = useDepositForm(depositing ? pickedAccount!.id : null, date);
 
   const tooMuch = type === "sell" && known && quantityValue ? exceeds(quantityValue, known.quantity) : false;
 
@@ -250,14 +279,40 @@ export function AddEntryModal({
       ? Boolean(known) && validRatio
       : Boolean(quantityValue && /[1-9]/.test(quantityValue) && priceValue && /[1-9]/.test(priceValue)));
 
-  const canSubmit = applying ? application.valid : redeeming ? redemption.valid : valid;
-  const pending = mutation.isPending || application.mutation.isPending || redemption.mutation.isPending;
-  const failure = applying ? application.mutation.error : redeeming ? redemption.mutation.error : mutation.error;
+  const canSubmit = applying
+    ? application.valid
+    : redeeming
+      ? redemption.valid
+      : opening
+        ? openAccount.valid
+        : depositing
+          ? depositForm.valid
+          : cashMode
+            ? false
+            : valid;
+  const pending =
+    mutation.isPending ||
+    application.mutation.isPending ||
+    redemption.mutation.isPending ||
+    openAccount.mutation.isPending ||
+    depositForm.mutation.isPending;
+  const failure = applying
+    ? application.mutation.error
+    : redeeming
+      ? redemption.mutation.error
+      : opening
+        ? openAccount.mutation.error
+        : depositing
+          ? depositForm.mutation.error
+          : mutation.error;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (applying) return application.submit(onClose);
     if (redeeming) return redemption.submit(onClose);
+    if (opening) return openAccount.submit(onClose);
+    if (depositing) return depositForm.submit(onClose);
+    if (cashMode) return;
     if (!valid) return;
 
     const typedName = name.trim() || (fundMode && fundName ? fundName : "");
@@ -362,7 +417,17 @@ export function AddEntryModal({
             </div>
           </fieldset>
 
-          <div hidden={applying}>
+          {cashMode && (
+            <AccountPicker
+              accounts={cashAccounts}
+              value={cashAccount}
+              onChange={setCashPick}
+              allowNew={type === "buy"}
+              labelClass={LABEL}
+            />
+          )}
+
+          <div hidden={applying || cashMode}>
             <label className={LABEL} htmlFor={`${titleId}-symbol`}>
               {FUNDS.has(newClass)
                 ? `CNPJ do fundo · ${ASSET_CLASS_LABEL[newClass]}`
@@ -421,7 +486,19 @@ export function AddEntryModal({
           {/* Na aplicação, a data desce para o lado do emissor, abaixo do produto. */}
           <div className={cn(applying && "sm:order-1")}>
             <label className={LABEL} htmlFor={`${titleId}-date`}>
-              {type === "split" ? "Data do desdobramento" : applying ? "Data da aplicação" : redeeming ? "Data do resgate" : "Data da transação"}
+              {type === "split"
+                ? "Data do desdobramento"
+                : applying
+                  ? "Data da aplicação"
+                  : opening
+                    ? "Data de abertura"
+                    : depositing
+                      ? "Data do depósito"
+                      : withdrawing
+                        ? "Data do saque"
+                        : redeeming
+                          ? "Data do resgate"
+                          : "Data da transação"}
             </label>
             <input
               id={`${titleId}-date`}
@@ -433,7 +510,7 @@ export function AddEntryModal({
             />
           </div>
 
-          {isNew && type === "buy" && !applying && (
+          {isNew && type === "buy" && !applying && !cashMode && (
             <>
               <div className="sm:col-span-2">
                 <label className={cn(LABEL, "flex items-baseline justify-between gap-2")} htmlFor={`${titleId}-name`}>
@@ -454,9 +531,13 @@ export function AddEntryModal({
 
           {applying ? (
             <ApplicationFields form={application} idPrefix={titleId} labelClass={LABEL} fieldClass={FIELD} />
-          ) : redeeming ? (
+          ) : opening ? (
+            <OpenAccountFields form={openAccount} idPrefix={titleId} labelClass={LABEL} fieldClass={FIELD} />
+          ) : depositing ? (
+            <DepositFields form={depositForm} account={pickedAccount} idPrefix={titleId} labelClass={LABEL} />
+          ) : withdrawing || (!cashMode && redeeming) ? (
             <RedemptionFields form={redemption} idPrefix={titleId} labelClass={LABEL} />
-          ) : type === "split" ? (
+          ) : cashMode ? null : type === "split" ? (
             <fieldset className="sm:col-span-2">
               <legend className={LABEL}>Proporção</legend>
               <div className="flex items-center gap-3">
@@ -591,7 +672,7 @@ export function AddEntryModal({
           )}
         </div>
 
-        {type !== "split" && !applying && !redeeming && (
+        {type !== "split" && !applying && !redeeming && !cashMode && (
           <p className="border-border bg-surface-sunken rounded-card mt-6 flex items-center justify-between gap-4 border px-4 py-3">
             <span className="text-14 font-medium">{type === "buy" ? "Valor pago" : "Valor recebido"}</span>
             <span data-sensitive className="text-16 font-semibold tabular-nums">
@@ -625,7 +706,19 @@ export function AddEntryModal({
             className="text-14 bg-text text-bg flex h-11 items-center gap-2 rounded-full px-5 font-medium press hover:opacity-90 disabled:opacity-40"
           >
             <Plus size={16} strokeWidth={2.5} aria-hidden />
-            {pending ? "Registrando…" : applying ? "Registrar aplicação" : redeeming ? "Registrar resgate" : "Adicionar lançamento"}
+            {pending
+              ? "Registrando…"
+              : applying
+                ? "Registrar aplicação"
+                : opening
+                  ? "Abrir conta"
+                  : depositing
+                    ? "Registrar depósito"
+                    : withdrawing
+                      ? "Registrar saque"
+                      : redeeming
+                        ? "Registrar resgate"
+                        : "Adicionar lançamento"}
           </button>
         </div>
       </form>

@@ -26,6 +26,7 @@ export const ASSET_CLASSES = [
   "funds",
   "pension",
   "treasury",
+  "cash",
   "other",
 ] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];

@@ -15,6 +15,7 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   funds: "Fundos de Investimentos",
   pension: "Previdência",
   treasury: "Tesouro Direto",
+  cash: "Caixa e reserva",
   other: "Outros",
 };
 
@@ -31,5 +32,6 @@ export const CLASS_AVATAR: Record<AssetClass, string> = {
   funds: "💼",
   pension: "🛡️",
   treasury: "🏛️",
+  cash: "💰",
   other: "•",
 };

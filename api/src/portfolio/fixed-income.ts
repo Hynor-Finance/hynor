@@ -18,16 +18,45 @@
 import { divRound, MONEY, PRICE, QTY } from "./decimal.ts";
 import { addDays, lastIndexOnOrBefore, type SeriesPoints } from "./performance.ts";
 
-export const PRODUCTS = ["cdb", "lci", "lca", "lc"] as const;
+/** Bank titles: one application each, class Renda Fixa. */
+export const BANK_PRODUCTS = ["cdb", "lci", "lca", "lc"] as const;
+/**
+ * Cash accounts, class Caixa e reserva: one account each, with deposits and
+ * withdrawals over time. A yielding account is a daily-liquidity CDB in
+ * everything but name; savings follow the BCB's own rate; idle cash is
+ * priced at a flat R$ 1.000, so it shows up in the allocation and earns 0%.
+ */
+export const CASH_KINDS = ["account", "savings", "idle"] as const;
+export const PRODUCTS = [...BANK_PRODUCTS, ...CASH_KINDS] as const;
 export type Product = (typeof PRODUCTS)[number];
+export type CashKind = (typeof CASH_KINDS)[number];
 
-export const INDEXERS = ["cdi", "pre", "ipca"] as const;
+export const BANK_INDEXERS = ["cdi", "pre", "ipca"] as const;
+/** `savings`: the BCB's monthly savings yield (`bcb:195`), TR included. */
+export const INDEXERS = [...BANK_INDEXERS, "savings"] as const;
 export type Indexer = (typeof INDEXERS)[number];
 
-export const PRODUCT_LABEL: Record<Product, string> = { cdb: "CDB", lci: "LCI", lca: "LCA", lc: "LC" };
+export const PRODUCT_LABEL: Record<Product, string> = {
+  cdb: "CDB",
+  lci: "LCI",
+  lca: "LCA",
+  lc: "LC",
+  account: "Conta",
+  savings: "Poupança",
+  idle: "Caixa",
+};
 
-/** LCI and LCA are exempt for individuals. */
-export const TAX_EXEMPT: ReadonlySet<Product> = new Set(["lci", "lca"]);
+/** LCI, LCA and savings are exempt for individuals; idle cash has no gain. */
+export const TAX_EXEMPT: ReadonlySet<Product> = new Set(["lci", "lca", "savings", "idle"]);
+
+export const isCash = (product: Product): product is CashKind => (CASH_KINDS as readonly string[]).includes(product);
+
+/** How each kind of account yields. `rate` only matters for `account` (% of CDI). */
+export function cashTerms(kind: CashKind, rate: number): { indexer: Indexer; rate: number } {
+  if (kind === "account") return { indexer: "cdi", rate };
+  if (kind === "savings") return { indexer: "savings", rate: 0 };
+  return { indexer: "pre", rate: 0 };
+}
 
 /** Unit price on the application date: R$ 1.000,00 (scale 6). */
 export const PU_START = 1_000_000_000n;
@@ -80,6 +109,8 @@ export type CurveInputs = {
   cdi: SeriesPoints | null;
   /** IPCA, % per month, dated the 1st (`bcb:433`). */
   ipca: SeriesPoints | null;
+  /** Savings yield of the month that starts on each date, % (`bcb:195`). */
+  savings?: SeriesPoints | null;
 };
 
 /**
@@ -90,6 +121,7 @@ export type CurveInputs = {
 export function canPrice(terms: Terms, inputs: CurveInputs): boolean {
   if (terms.indexer === "cdi") return (inputs.cdi?.dates.length ?? 0) > 0;
   if (terms.indexer === "ipca") return (inputs.ipca?.dates.length ?? 0) > 0;
+  if (terms.indexer === "savings") return (inputs.savings?.dates.length ?? 0) > 0;
   return true;
 }
 
@@ -111,6 +143,18 @@ function dayFactor(terms: Terms, date: string, inputs: CurveInputs, isBusiness: 
     if (index < 0) return 1;
     factor *= 1 + (toNumber(inputs.cdi.values[index]!) / 100) * (terms.rate / 100);
     return factor;
+  }
+
+  if (terms.indexer === "savings") {
+    // Savings credit a month's yield on each deposit's anniversary. One PU
+    // per account cannot follow every deposit's own anniversary, so the
+    // month's rate is spread over its calendar days: the balance runs ahead
+    // of the bank's by up to one month of yield (~0,6%) and catches up on
+    // the anniversary. The last published rate stands in past its date.
+    if (!inputs.savings) return 1;
+    const index = lastIndexOnOrBefore(inputs.savings, date);
+    if (index < 0) return 1;
+    return (1 + toNumber(inputs.savings.values[index]!) / 100) ** (1 / daysInMonth(date));
   }
 
   if (business) factor *= (1 + terms.rate / 100) ** (1 / 252);
@@ -183,6 +227,51 @@ export function incomeTax(product: Product, gain: bigint, daysHeld: number): big
   return divRound(gain * taxRateBps(daysHeld), 10_000n);
 }
 
+/** Units still held from one purchase. Quantity scale 8, price (PU) scale 6. */
+export type Lot = { date: string; quantity: bigint; price: bigint };
+
+type LotEntry = { type: "buy" | "sell" | "split"; date: string; quantity: bigint; price: bigint };
+
+/**
+ * Purchases still open after the sales, first in first out — how banks
+ * withhold tax on an account with many deposits: each deposit has its own
+ * age, and a withdrawal takes the oldest first. Entries in ledger order.
+ */
+export function openLots(entries: LotEntry[]): Lot[] {
+  const lots: Lot[] = [];
+  for (const entry of entries) {
+    if (entry.type === "buy") lots.push({ date: entry.date, quantity: entry.quantity, price: entry.price });
+    if (entry.type !== "sell") continue;
+    let left = entry.quantity;
+    while (left > 0n && lots.length > 0) {
+      const take = left < lots[0]!.quantity ? left : lots[0]!.quantity;
+      lots[0]!.quantity -= take;
+      left -= take;
+      if (lots[0]!.quantity === 0n) lots.shift();
+    }
+  }
+  return lots;
+}
+
+/**
+ * Tax on selling `quantity` units at `pu` on `date`, oldest lots first, each
+ * at the rate of its own age. A single application is a single lot, so this
+ * is `incomeTax` on the whole gain.
+ */
+export function redemptionTax(product: Product, lots: Lot[], quantity: bigint, pu: bigint, date: string): bigint {
+  if (TAX_EXEMPT.has(product)) return 0n;
+  const value = (units: bigint, unitPrice: bigint) => divRound(units * unitPrice, 10n ** BigInt(QTY + PRICE - MONEY));
+  let left = quantity;
+  let tax = 0n;
+  for (const lot of lots) {
+    if (left <= 0n) break;
+    const take = left < lot.quantity ? left : lot.quantity;
+    left -= take;
+    tax += incomeTax(product, value(take, pu) - value(take, lot.price), daysBetween(lot.date, date));
+  }
+  return tax;
+}
+
 /**
  * Units bought with `amount` reais at `PU_START`: exact, because R$ 1.000
  * divides any cent amount within scale 8 (R$ 0,01 = 0,00001 unit).
@@ -195,6 +284,9 @@ export function unitsFor(amount: bigint): bigint {
 /** Display name: `CDB Banco Inter · 110% do CDI · 2027`. */
 export function titleName(product: Product, issuer: string, indexer: Indexer, rate: number, maturity: string | null): string {
   const rateText = rate.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (product === "savings") return `Poupança ${issuer}`;
+  if (product === "idle") return `Caixa ${issuer} · sem rendimento`;
+  if (product === "account") return `Conta ${issuer} · ${rateText}% do CDI`;
   const yield_ =
     indexer === "cdi" ? `${rateText}% do CDI` : indexer === "pre" ? `${rateText}% a.a.` : `IPCA + ${rateText}%`;
   return [`${PRODUCT_LABEL[product]} ${issuer}`, yield_, maturity?.slice(0, 4)].filter(Boolean).join(" · ");

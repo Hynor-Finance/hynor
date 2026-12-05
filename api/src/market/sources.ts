@@ -466,6 +466,8 @@ export const SERIES = {
   usdbrl: "bcb:1",
   /** IPCA, % per month, dated the 1st. Prices IPCA-linked fixed income. */
   ipca: "bcb:433",
+  /** Savings yield of the month starting on each date, %, TR included. Prices savings accounts. */
+  savings: "bcb:195",
 } as const;
 
 export type QuoteCandidate =

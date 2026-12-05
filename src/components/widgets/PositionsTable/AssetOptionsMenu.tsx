@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, List, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, List, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -138,13 +138,25 @@ export function AssetOptionsMenu({ label, items }: { label: string; items: Item[
  */
 export function assetMenuItems(
   symbol: string,
-  onAddEntry: () => void,
+  onAddEntry: (type?: "buy" | "sell") => void,
   navigate: (href: string) => void,
-  /** Renda fixa com taxa: não se compra mais do mesmo título, só se resgata. */
-  fixedIncome = false,
+  /**
+   * Renda fixa com taxa: não se compra mais do mesmo título, só se resgata.
+   * Conta de caixa: deposita-se e saca-se, sem quantidade nem preço.
+   */
+  kind: "traded" | "fixed" | "cash" = "traded",
 ): Item[] {
+  const entries: Item[] =
+    kind === "cash"
+      ? [
+          { label: "Depositar", icon: ArrowDownLeft, onSelect: () => onAddEntry("buy") },
+          { label: "Sacar", icon: ArrowUpRight, onSelect: () => onAddEntry("sell") },
+        ]
+      : kind === "fixed"
+        ? [{ label: "Resgatar", icon: ArrowUpRight, onSelect: () => onAddEntry("sell") }]
+        : [{ label: "Adicionar lançamento", icon: Plus, onSelect: () => onAddEntry() }];
   return [
-    { label: fixedIncome ? "Resgatar" : "Adicionar lançamento", icon: fixedIncome ? ArrowUpRight : Plus, onSelect: onAddEntry },
+    ...entries,
     {
       label: "Ver lançamentos",
       icon: List,

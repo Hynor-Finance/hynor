@@ -33,6 +33,7 @@ import type {
   ImportRequest,
   ImportResult,
   NewApplication,
+  NewCashAccount,
   NewWalletEntry,
   Profile,
   RedemptionPreview,
@@ -93,6 +94,14 @@ export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
 
 export function addApplication(input: NewApplication): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/fixed-income", input);
+}
+
+export function openCashAccount(input: NewCashAccount): Promise<WalletEntry> {
+  return send<WalletEntry>("/wallet/cash", input);
+}
+
+export function depositCash(assetId: string, input: { date: string; amount: string }): Promise<WalletEntry> {
+  return send<WalletEntry>(`/wallet/cash/${encodeURIComponent(assetId)}/deposit`, input);
 }
 
 export function previewRedemption(assetId: string, input: RedemptionRequest): Promise<RedemptionPreview> {

@@ -74,7 +74,7 @@ export function AssetsTable({
   target: number | null;
   label: string;
   /** Abre o lançamento já configurado para o ativo da linha. */
-  onAddEntry: (position: Position) => void;
+  onAddEntry: (position: Position, type?: "buy" | "sell") => void;
 }) {
   const router = useRouter();
   /**
@@ -192,7 +192,12 @@ export function AssetsTable({
               <td className="py-3 pr-1 pl-4 text-right">
                 <AssetOptionsMenu
                   label={position.symbol}
-                  items={assetMenuItems(position.symbol, () => onAddEntry(position), router.push, Boolean(position.fixedIncome))}
+                  items={assetMenuItems(
+                    position.symbol,
+                    (type) => onAddEntry(position, type),
+                    router.push,
+                    position.assetClass === "cash" ? "cash" : position.fixedIncome ? "fixed" : "traded",
+                  )}
                 />
               </td>
             </tr>

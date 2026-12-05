@@ -381,12 +381,37 @@ avaliada pela série `cvm:<CNPJ>`, como qualquer cotação.
   previdência, com o regime (progressivo ou regressivo). No resgate, o campo "IR
   retido e custos" recebe o valor do extrato.
 
-Falta: caixa e reserva, metas.
+**Feito: caixa e reserva.** Classe nova, **Caixa e reserva**, com três tipos de
+conta: remunerada (% do CDI — caixinha, conta digital, CDB de liquidez diária),
+poupança e dinheiro parado. Cada conta é um ativo com depósitos e saques ao longo
+do tempo, e reaproveita a máquina da renda fixa: o contrato fica em
+`fixed_income_terms` (produtos `account`, `savings`, `idle`), o valor de cada dia
+é o PU da curva e o saque usa a mesma prévia e o mesmo endpoint do resgate. O
+total aparece em "Disponível em caixa", no resumo da carteira.
+
+- **Depósito compra cotas ao PU da data**, como num fundo: a abertura é a R$ 1.000
+  e o depósito de seis meses depois entra a, digamos, R$ 1.060. Uma conta, uma
+  curva, quantos depósitos houver.
+- **IR por depósito, o mais antigo primeiro.** O saque consome os depósitos em
+  ordem (`openLots`) e cada um paga a alíquota da própria idade
+  (`redemptionTax`). Uma aplicação de renda fixa é um depósito só, então a conta
+  dela não mudou. IOF continua fora.
+- **Poupança pela série 195 do Banco Central** (rendimento do ciclo que começa em
+  cada dia, TR incluída), isenta. O banco credita no aniversário de cada depósito;
+  aqui o rendimento do mês é distribuído pelos dias dele, porque um PU por conta
+  não acompanha um aniversário por depósito. O saldo do painel fica até um mês de
+  rendimento (~0,6%) à frente do extrato e se alinha no aniversário.
+- **Dinheiro parado vale R$ 1.000 fixos por cota**: entra na alocação e rende 0%.
+  É o que a alocação precisava mostrar.
+- **Caixa não se lança por compra e venda genérica nem por CSV**: a API recusa a
+  classe nessas rotas, porque uma conta sem contrato ficaria no último preço.
+
+Falta: metas.
 
 ### Próximas
 
 5. **Investimentos fora da bolsa e metas** — renda fixa bancária, fundos e
-   previdência feitos; faltam caixa e reserva, metas.
+   previdência e caixa feitos; faltam as metas.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

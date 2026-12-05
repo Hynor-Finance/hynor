@@ -17,6 +17,7 @@ export const ASSET_COLOR: Record<AssetClass, string> = {
   "reits-us": "bg-asset-reits-us",
   funds: "bg-asset-funds",
   pension: "bg-asset-pension",
+  cash: "bg-asset-cash",
   treasury: "bg-asset-treasury",
   other: "bg-asset-other",
 };
@@ -33,6 +34,7 @@ export const ASSET_STROKE: Record<AssetClass, string> = {
   "reits-us": "stroke-asset-reits-us",
   funds: "stroke-asset-funds",
   pension: "stroke-asset-pension",
+  cash: "stroke-asset-cash",
   treasury: "stroke-asset-treasury",
   other: "stroke-asset-other",
 };
