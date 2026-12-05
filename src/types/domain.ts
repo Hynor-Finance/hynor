@@ -109,7 +109,7 @@ export type TickerSuggestion = {
   symbol: string;
   name: string;
   assetClass: AssetClass;
-  market: "B3" | "EUA" | "Cripto";
+  market: "B3" | "EUA" | "Cripto" | "Tesouro";
 };
 
 /** Fechamento de um ativo numa data, em reais — sugestão de preço do formulário. */
@@ -119,7 +119,7 @@ export type PriceOnDate =
       price: Decimal;
       /** O pregão usado: o último até a data pedida. */
       date: string;
-      source: "yahoo" | "coingecko" | "cvm";
+      source: "yahoo" | "coingecko" | "cvm" | "tesouro";
       /** Ativo em dólar: o preço original e a PTAX usada. */
       usd?: { price: Decimal; rate: Decimal };
     }

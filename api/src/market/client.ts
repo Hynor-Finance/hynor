@@ -35,7 +35,7 @@ const FILE_TIMEOUT_MS = 180_000;
  * Minimum spacing between calls, per source. CoinGecko's public API allows a
  * handful of calls a minute per IP; Yahoo and the Banco Central are lenient.
  */
-const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000 } as const;
+const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000, tesouro: 1_000 } as const;
 type Provider = keyof typeof SPACING_MS;
 
 const toUnix = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
@@ -165,6 +165,22 @@ export class MarketClient {
     if (response.status === 404) throw new SourceError("Arquivo ainda não publicado pela CVM.", true);
     if (!response.ok) throw new SourceError(`cvm respondeu ${response.status}.`);
     return Buffer.from(await response.arrayBuffer());
+  }
+
+  /** The Tesouro Transparente price file (~15 MB, every title since 2002). */
+  async tesouroFile(url: string): Promise<string> {
+    const wait = (this.last.get("tesouro") ?? 0) + SPACING_MS.tesouro - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.last.set("tesouro", Date.now());
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, { headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
+    } catch (error) {
+      throw new SourceError(`Sem resposta do Tesouro Transparente: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!response.ok) throw new SourceError(`Tesouro Transparente respondeu ${response.status}.`);
+    // Latin-1 in older dumps; the names the parser matches are plain ASCII either way.
+    return new TextDecoder("latin1").decode(await response.arrayBuffer());
   }
 
   /** SGS series, in windows of up to ten years — the API's limit for daily series. */

@@ -416,7 +416,11 @@ export class PortfolioService {
     };
   }
 
-  searchTickers(query: string) {
+  /** Tickers, or Tesouro titles when the form asks for that class. */
+  searchTickers(query: string, assetClass: "treasury" | null) {
+    if (assetClass === "treasury") {
+      return this.market.searchTitles(query).catch(() => []);
+    }
     return this.market.search(query);
   }
 
@@ -796,6 +800,23 @@ export class PortfolioService {
       this.assertConsistent(data.assets, data.entries);
       return entryView(toEntryRow(created!), plan.asset);
     });
+  }
+
+  // --------------------------------------------------------------- Tesouro
+
+  /**
+   * Income tax a Tesouro sale would withhold: regressive, each purchase at
+   * the rate of its own age, oldest sold first — the Tesouro's own rule. The
+   * form shows it next to the costs field; nothing is saved.
+   */
+  async treasuryTax(userId: string, input: { symbol: string; date: string; quantity: string; price: string }) {
+    const data = await this.load(userId);
+    const symbol = normalizeSymbol(input.symbol);
+    const asset = data.assets.find((item) => item.symbol === symbol && item.assetClass === "treasury");
+    if (!asset) throw new NotFoundException("Título não encontrado na carteira.");
+    const own = data.entries.filter((entry) => entry.assetId === asset.id && entry.date <= input.date).sort(chronological);
+    const tax = redemptionTax("cdb", openLots(own), parseFixed(input.quantity, QTY), parseFixed(input.price, PRICE), input.date);
+    return { incomeTax: formatFixed(tax, MONEY) };
   }
 
   // ------------------------------------------------------------------- plan

@@ -63,7 +63,7 @@ export function TickerCombobox({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const query = useDebounced(value.trim(), 250);
-  const search = useTickerSearch(searchEnabled ? query : "");
+  const search = useTickerSearch(searchEnabled ? query : "", assetClass === "treasury" ? "treasury" : undefined);
   const listId = `${id}-list`;
 
   const text = fold(value.trim());

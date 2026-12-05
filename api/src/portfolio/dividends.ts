@@ -15,7 +15,8 @@
 
 import { b3IsinMatches, dividendSource, MARKET, type DividendKind } from "../market/sources.ts";
 import { divRound, formatFixed, formatTrimmed, MONEY, percent } from "./decimal.ts";
-import { replay } from "./ledger.ts";
+import { daysBetween, openLots, taxRateBps } from "./fixed-income.ts";
+import { chronological, replay } from "./ledger.ts";
 import { lastIndexOnOrBefore, type SeriesPoints } from "./performance.ts";
 import type { AssetRow, EntryRow } from "./views.ts";
 
@@ -30,6 +31,19 @@ export type DividendRow = {
   currency: string;
   relatedTo: string;
 };
+
+/**
+ * Regressive tax on a coupon: the coupon per title (scale 8) times the units
+ * of each purchase still held, at the bracket of that purchase's age.
+ */
+function couponTax(own: EntryRow[], perShare: bigint, payDate: string): bigint {
+  let tax = 0n;
+  for (const lot of openLots([...own].sort(chronological))) {
+    const coupon = divRound(lot.quantity * perShare, 10n ** BigInt(8 + MARKET - MONEY));
+    tax += divRound(coupon * taxRateBps(daysBetween(lot.date, payDate)), 10_000n);
+  }
+  return tax;
+}
 
 const WITHHOLDING_PERCENT: Record<string, bigint> = { jcp: 15n, usd: 30n };
 const money = (units: bigint) => formatFixed(units, MONEY);
@@ -75,7 +89,7 @@ export function buildDividends(
 
     return rows.flatMap((row) => {
       if (row.sourceKey !== source.key) return [];
-      if (source.provider !== "yahoo" && !b3IsinMatches(asset.symbol, row.isin)) return [];
+      if ((source.provider === "b3-company" || source.provider === "b3-fund") && !b3IsinMatches(asset.symbol, row.isin)) return [];
       // The B3 sometimes lists the same event twice.
       const id = `${asset.id}:${row.isin}:${row.exDate}:${row.payDate ?? ""}:${row.kind}:${row.relatedTo}:${row.value}`;
       if (seen.has(id)) return [];
@@ -95,7 +109,11 @@ export function buildDividends(
 
       const gross = divRound(quantity * perShare, 10n ** BigInt(8 + MARKET - MONEY));
       const rate = row.kind === "jcp" ? WITHHOLDING_PERCENT.jcp! : usd ? WITHHOLDING_PERCENT.usd! : 0n;
-      const withholding = divRound(gross * rate, 100n);
+      // A Tesouro coupon is taxed like the title: each purchase at the rate of its own age.
+      const withholding =
+        row.kind === "juros"
+          ? couponTax(entries.filter((entry) => entry.assetId === asset.id && entry.date <= row.exDate), perShare, row.payDate ?? row.exDate)
+          : divRound(gross * rate, 100n);
       const announced = row.payDate ? row.payDate > today : row.exDate > today;
 
       return [

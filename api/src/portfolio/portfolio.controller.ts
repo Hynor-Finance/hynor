@@ -38,7 +38,8 @@ const isoDate = z
   }, "Data inválida.");
 
 const base = {
-  symbol: z.string().trim().min(1, "Informe o ativo.").max(30, "Código do ativo longo demais."),
+  // 60: "Tesouro IPCA+ com Juros Semestrais 2045" is typed as such before it becomes TD-IPCA-JS-2045.
+  symbol: z.string().trim().min(1, "Informe o ativo.").max(60, "Código do ativo longo demais."),
   assetClass: z.enum(TRADED_CLASSES, "Classe de ativo inválida."),
   name: z.string().trim().max(120).optional(),
   date: isoDate,
@@ -128,6 +129,13 @@ const GoalsBody = z.object({
   monthlyContribution: money("O aporte").nullable(),
 });
 
+const TreasuryTaxBody = z.object({
+  symbol: base.symbol,
+  date: isoDate,
+  quantity: positive(decimal(16, 8, "Quantidade"), "A quantidade"),
+  price: positive(decimal(12, 6, "Preço"), "O preço"),
+});
+
 const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
 
 const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
@@ -192,6 +200,13 @@ export class PortfolioController {
   @Post("wallet/fixed-income/:id/redemption")
   redeem(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     return this.portfolio.redeem(user.id, id, parseBody(RedemptionBody, body));
+  }
+
+  /** IR a Tesouro sale would withhold, for the entry form. */
+  @Post("wallet/treasury-tax")
+  @HttpCode(200)
+  treasuryTax(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.treasuryTax(user.id, parseBody(TreasuryTaxBody, body));
   }
 
   @Get("plan")
@@ -267,8 +282,8 @@ export class PortfolioController {
   /** Tickers for the entry form, as the person types. */
   @Get("market/search")
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
-  search(@Query("q") query = "") {
-    return this.portfolio.searchTickers(query.slice(0, 40));
+  search(@Query("q") query = "", @Query("assetClass") assetClass = "") {
+    return this.portfolio.searchTickers(query.slice(0, 40), assetClass === "treasury" ? "treasury" : null);
   }
 
   /** Close of an asset on a date, to prefill the price of an entry. */

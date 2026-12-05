@@ -8,6 +8,7 @@ import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
 import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
 import { MarketClient } from "./client.ts";
+import { coupons, parseTesouro, parseTitle, TESOURO_URL } from "./tesouro.ts";
 import { findInRegistry, FIRST_MONTH, formatCnpj, monthsBetween, monthUrl, normalizeCnpj, parseDailyReport, REGISTRY_URL, unzip, type FundInfo } from "./cvm.ts";
 import { buildHighlight, buildSentiment, HIGHLIGHTS, type Highlight, type Sentiment } from "./overview.ts";
 import {
@@ -40,8 +41,12 @@ const DIVIDENDS_EVERY_MS = 12 * 60 * 60_000;
  * megabytes: fetching more often than this only re-downloads the same bytes.
  */
 const CVM_EVERY_MS = 6 * 60 * 60_000;
+/** The Tesouro's file is one per day, 15 MB: same reasoning as the CVM. */
+const TESOURO_EVERY_MS = 6 * 60 * 60_000;
+/** The IPCA chain of the IPCA+ coupons starts here: VNA = R$ 1.000 on 15/07/2000. */
+const VNA_BASE = "2000-06-01";
 
-type Provider = "yahoo" | "coingecko" | "bcb" | "cvm";
+type Provider = "yahoo" | "coingecko" | "bcb" | "cvm" | "tesouro";
 type SeriesRow = typeof marketSeries.$inferSelect;
 export type Intraday = { currency: string; points: IntradayPoint[] };
 
@@ -53,7 +58,7 @@ export type PriceOn =
       price: string;
       /** The close used: the last trading day on or before the date asked. */
       date: string;
-      source: "yahoo" | "coingecko" | "cvm";
+      source: "yahoo" | "coingecko" | "cvm" | "tesouro";
       /** Present when the asset trades in dollars: the original price and the PTAX used. */
       usd?: { price: string; rate: string };
     }
@@ -75,6 +80,9 @@ class Ttl<T> {
     // A failure is not worth remembering.
     value.catch(() => this.items.delete(key));
     return value;
+  }
+  set(key: string, value: T): void {
+    this.items.set(key, { expires: Date.now() + this.ttl, value: Promise.resolve(value) });
   }
 }
 
@@ -113,6 +121,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   /** The CVM registry (~45 MB unzipped): kept while the person fills the form, then dropped. */
   private readonly registryCache = new Ttl<Map<string, Buffer>>(10 * 60_000);
   private readonly fundCache = new Ttl<FundInfo | null>(24 * 60 * 60_000);
+  /** The Tesouro file as text (~15 MB): the search and the form parse it, 0,15 s a time. An hour. */
+  private readonly tesouroCache = new Ttl<string>(60 * 60_000);
   /** Ticker → CoinGecko id. Ids do not change; the lookup costs a rate-limited call. */
   private readonly coinIds = new Map<string, string | null>(Object.entries(KNOWN_COINGECKO_IDS));
 
@@ -215,12 +225,15 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     await this.resolveAssets();
     const plan = await this.plan();
     let failures = 0;
-    for (const item of plan.filter((entry) => entry.series.provider !== "cvm")) {
+    for (const item of plan.filter((entry) => entry.series.provider !== "cvm" && entry.series.provider !== "tesouro")) {
       if (!(await this.fetchSeries(item.series, item.from))) failures++;
     }
     // Fund quotas: one file per month holds every fund, so they go together.
     const funds = plan.filter((entry) => entry.series.provider === "cvm");
     if (funds.length && !(await this.syncFunds(funds))) failures += funds.length;
+    // Tesouro: one file holds every title. After the IPCA, which its coupons need.
+    const titles = plan.filter((entry) => entry.series.provider === "tesouro");
+    if (titles.length && !(await this.syncTesouro(titles))) failures += titles.length;
     if (plan.length > 0) {
       this.logger.log(`${plan.length} séries atualizadas em ${Math.round((Date.now() - started) / 1000)}s${failures ? `, ${failures} com falha` : ""}.`);
     }
@@ -246,8 +259,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       if (candidate?.provider === "yahoo") {
         await this.ensureSeries(candidate.key, "yahoo", candidate.remoteId);
         key = candidate.key;
-      } else if (candidate?.provider === "cvm") {
-        await this.ensureSeries(candidate.key, "cvm", candidate.remoteId);
+      } else if (candidate?.provider === "cvm" || candidate?.provider === "tesouro") {
+        await this.ensureSeries(candidate.key, candidate.provider, candidate.remoteId);
         key = candidate.key;
       } else if (candidate?.provider === "coingecko") {
         try {
@@ -284,7 +297,9 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     const firsts = new Map<string, string>(firstByKey.map((row) => [row.key!, row.first!]));
     for (const benchmark of BENCHMARKS) firsts.set(benchmark.key, overall.first);
     // Monthly, dated the 1st: the first entry's month needs its own point.
-    firsts.set(SERIES.ipca, addDays(`${overall.first.slice(0, 7)}-01`, -1));
+    // With an IPCA+ com Juros held, the whole chain since 2000 — its coupon is the VNA.
+    const ipcaCoupons = firstByKey.some((row) => row.key?.startsWith("tesouro:IPCA-JS-"));
+    firsts.set(SERIES.ipca, ipcaCoupons ? VNA_BASE : addDays(`${overall.first.slice(0, 7)}-01`, -1));
 
     const rows = await this.db.select().from(marketSeries).where(inArray(marketSeries.key, [...firsts.keys()]));
     const today = this.today();
@@ -297,6 +312,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       if (series.provider === "coingecko" && first < addDays(today, -364)) first = addDays(today, -364);
       const covered = series.coveredFrom !== null && series.coveredFrom <= first && series.lastDate !== null;
       if (series.provider === "cvm" && covered && (series.fetchedAt?.getTime() ?? 0) > Date.now() - CVM_EVERY_MS) return [];
+      if (series.provider === "tesouro" && covered && (series.fetchedAt?.getTime() ?? 0) > Date.now() - TESOURO_EVERY_MS) return [];
       return [{ series, from: covered ? addDays(series.lastDate!, -OVERLAP_DAYS) : first }];
     });
   }
@@ -325,7 +341,9 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
         points = await this.client.bcbSeries(Number(series.remoteId), from, today);
       }
 
-      points = points.filter((point) => point.date <= today);
+      // One row per date: the BCB repeats the month where its ten-year windows meet,
+      // and Postgres refuses the same key twice in one upsert.
+      points = [...new Map(points.filter((point) => point.date <= today).map((point) => [point.date, point])).values()];
       // US listings: their distributions come with the closes (the B3 ones come from the B3).
       // Only once `syncDividends` has backfilled the whole history: before that,
       // this short window would mark the source as done.
@@ -443,7 +461,97 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     return true;
   }
 
-  private async storePoints(key: string, points: Point[]): Promise<void> {
+  // ------------------------------------------------------------- Tesouro
+
+  /** The whole file, parsed for `wanted`; titles always. Fresh download unless cached for the same set. */
+  private async tesouro(wanted: ReadonlySet<string> = new Set()) {
+    return parseTesouro(await this.tesouroCache.get("file", () => this.client.tesouroFile(TESOURO_URL)), wanted);
+  }
+
+  /**
+   * Prices of every Tesouro title held on the install, from one download,
+   * and the coupons of the ones that pay them — computed here, from the
+   * title's dates and the IPCA, and stored as distributions.
+   */
+  private async syncTesouro(items: { series: SeriesRow; from: string }[]): Promise<boolean> {
+    const today = this.today();
+    let parsed: ReturnType<typeof parseTesouro>;
+    try {
+      // Not the cache: the sync is the one that must see today's file. The form gets it next.
+      const file = await this.client.tesouroFile(TESOURO_URL);
+      this.tesouroCache.set("file", file);
+      parsed = parseTesouro(file, new Set(items.map((item) => item.series.key)));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Tesouro: ${message}`);
+      await this.db
+        .update(marketSeries)
+        .set({ status: "error", error: message.slice(0, 300), fetchedAt: new Date() })
+        .where(inArray(marketSeries.key, items.map((item) => item.series.key)));
+      return false;
+    }
+
+    const ipca = await this.points(SERIES.ipca, VNA_BASE);
+    for (const { series, from } of items) {
+      const points = (parsed.series.get(series.key) ?? []).filter((point) => point.date >= from && point.date <= today);
+      if (points.length) await this.storePoints(series.key, points);
+      const title = parsed.titles.get(series.key);
+      if (title && dividendSource(title.symbol, "treasury")) {
+        // From the first purchase on: earlier coupons were paid to someone else.
+        const events = coupons(title, addDays(from, -1), today, ipca).map((coupon) => ({
+          isin: "",
+          exDate: coupon.exDate,
+          payDate: coupon.payDate,
+          value: coupon.value,
+          kind: "juros" as const,
+          relatedTo: "",
+        }));
+        await this.replaceDividends(series.key, events, "BRL", addDays(from, -1));
+      }
+      const lastDate = points.at(-1)?.date ?? series.lastDate;
+      await this.db
+        .update(marketSeries)
+        .set({
+          status: lastDate ? "ok" : "unavailable",
+          error: lastDate ? null : "Título não encontrado no arquivo do Tesouro Transparente.",
+          fetchedAt: new Date(),
+          lastDate: lastDate && (!series.lastDate || lastDate > series.lastDate) ? lastDate : series.lastDate,
+          coveredFrom: series.coveredFrom && series.coveredFrom < from ? series.coveredFrom : from,
+        })
+        .where(eq(marketSeries.key, series.key));
+    }
+    return true;
+  }
+
+  /** Titles matching what was typed: code, name or legacy name. Still sold first, then by maturity. */
+  async searchTitles(query: string): Promise<TickerSuggestion[]> {
+    if (!this.enabled) return [];
+    const text = query.trim();
+    const { titles } = await this.tesouro();
+    const latest = [...titles.values()].reduce((last, title) => (title.lastDate > last ? title.lastDate : last), "");
+    const wanted = parseTitle(text);
+    const words = text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    return [...titles.values()]
+      .filter((title) => title.maturity >= this.today() || title.lastDate === latest)
+      .filter((title) =>
+        wanted
+          ? title.code === wanted.code && String(title.year).startsWith(String(wanted.year))
+          : words.every((word) => `${title.symbol} ${title.name.toUpperCase()}`.includes(word)),
+      )
+      .sort((a, b) => a.maturity.localeCompare(b.maturity))
+      .slice(0, 12)
+      .map((title) => ({ symbol: title.symbol, name: title.name, assetClass: "treasury" as const, market: "Tesouro" as const }));
+  }
+
+  private async storePoints(key: string, all: Point[]): Promise<void> {
+    // One row per date: the BCB repeats the month where its ten-year windows meet,
+    // and Postgres refuses the same key twice in one upsert.
+    const points = [...new Map(all.map((point) => [point.date, point])).values()];
     await this.db.transaction(async (tx) => {
       for (let i = 0; i < points.length; i += 1000) {
         await tx
@@ -523,6 +631,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       const state = known.get(source.key);
       const age = Date.now() - (state?.fetchedAt?.getTime() ?? 0);
       try {
+        // Coupons are computed by the Tesouro sync, not fetched.
+        if (source.provider === "tesouro") continue;
         if (source.provider === "yahoo") {
           // Kept current by the price sync; only the first time needs the whole history.
           if (state?.status === "ok" || (state && age < 30 * 60_000)) continue;
@@ -695,6 +805,15 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
           );
         if (!point) return { available: false, reason: "not-found" };
         return { available: true, price: toPrice(parseFixed(point.value, MARKET)), date: point.date, source: "coingecko" };
+      }
+
+      if (candidate.provider === "tesouro") {
+        const [series] = await this.db.select().from(marketSeries).where(eq(marketSeries.key, candidate.key));
+        let point = series?.status === "ok" && series.lastDate && date <= series.lastDate ? await this.stored(candidate.key, date) : null;
+        if (!point) point = lastOnOrBefore((await this.tesouro(new Set([candidate.key]))).series.get(candidate.key) ?? []);
+        if (!point) return { available: false, reason: "not-found" };
+        const units = parseFixed(point.value, MARKET);
+        return { available: true, price: formatTrimmed(divRound(units, 10n ** BigInt(MARKET - PRICE)), PRICE, 2), date: point.date, source: "tesouro" };
       }
 
       if (candidate.provider === "cvm") {

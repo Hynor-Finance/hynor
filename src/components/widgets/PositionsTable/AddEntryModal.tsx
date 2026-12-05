@@ -14,7 +14,7 @@ import {
   useOpenAccountForm,
 } from "@/components/widgets/PositionsTable/CashFields";
 import { ApplicationFields, RedemptionFields, useApplicationForm, useRedemptionForm } from "@/components/widgets/PositionsTable/FixedIncomeFields";
-import { useAddWalletEntry, useAssetCatalog, useFundLookup, usePriceOn } from "@/hooks/queries";
+import { useAddWalletEntry, useAssetCatalog, useFundLookup, usePriceOn, useTreasuryTax } from "@/hooks/queries";
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
 import { centsToDecimal, divideToQuantity, formatCurrency, formatQuantity, multiplyToCents, parseAmount } from "@/lib/format";
@@ -71,7 +71,9 @@ function priceNote(quote: PriceOnDate | undefined, requested: string, filled: bo
     const day =
       quote.source === "cvm"
         ? `Cota de ${brDate(quote.date)}, informada à CVM`
-        : quote.date === requested
+        : quote.source === "tesouro"
+          ? `Preço do título em ${brDate(quote.date)}, pelo Tesouro`
+          : quote.date === requested
           ? `Fechamento de ${brDate(quote.date)}`
           : `Último pregão até a data: ${brDate(quote.date)}`;
     const usd = quote.usd ? ` (US$ ${toField(quote.usd.price)} × PTAX ${toField(quote.usd.rate)})` : "";
@@ -104,7 +106,7 @@ const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] =
   { value: "stocks-us", label: "Stocks", placeholder: "Ticker ou nome: AAPL, Apple…" },
   { value: "reits-us", label: "REITs", placeholder: "Ticker ou nome: O, Realty Income…" },
   { value: "crypto", label: "Cripto", placeholder: "Sigla ou nome: BTC, Ethereum…" },
-  { value: "treasury", label: "Tesouro", placeholder: "Título: Tesouro Selic 2029…" },
+  { value: "treasury", label: "Tesouro", placeholder: "Título: Selic 2029, IPCA+ 2035…" },
   { value: "fixed", label: "Renda fixa", placeholder: "Aplicação na carteira: CDB, LCI…" },
   { value: "funds", label: "Fundos", placeholder: "CNPJ do fundo: 00.000.000/0000-00" },
   { value: "pension", label: "Previdência", placeholder: "CNPJ do fundo do plano (PGBL/VGBL)" },
@@ -113,7 +115,7 @@ const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] =
 ];
 
 /** Classes sem cotação em fonte gratuita: o ativo é texto livre, sem busca. */
-const UNQUOTED: ReadonlySet<AssetClass> = new Set(["treasury", "fixed", "other"]);
+const UNQUOTED: ReadonlySet<AssetClass> = new Set(["fixed", "other"]);
 
 /**
  * Fundos e previdência: o ativo é o CNPJ, a cota vem do informe diário da
@@ -229,6 +231,8 @@ export function AddEntryModal({
         : null
     : parseAmount(quantity);
   const feesValue = parseAmount(fees) ?? "0";
+  // Tesouro: a venda retém IR regressivo, compra a compra. A API calcula; o campo de custos recebe se a pessoa quiser.
+  const treasurySale = type === "sell" && known?.assetClass === "treasury";
   const from = Number(ratioFrom);
   const to = Number(ratioTo);
 
@@ -261,6 +265,10 @@ export function AddEntryModal({
   const depositForm = useDepositForm(depositing ? pickedAccount!.id : null, date);
 
   const tooMuch = type === "sell" && known && quantityValue ? exceeds(quantityValue, known.quantity) : false;
+  const treasuryTax = useTreasuryTax(
+    { symbol, date, quantity: quantityValue, price: priceValue },
+    treasurySale && !tooMuch && settledSymbol === symbol,
+  );
 
   /**
    * Total em centavos, exato. Custos entram no que se paga na compra e saem
@@ -662,11 +670,26 @@ export function AddEntryModal({
 
               <MoneyField
                 id={`${titleId}-fees`}
-                label={fundMode && type === "sell" ? "IR retido e custos" : "Outros custos"}
+                label={(fundMode || treasurySale) && type === "sell" ? "IR retido e custos" : "Outros custos"}
                 hint="(opcional)"
                 value={fees}
                 onChange={setFees}
                 placeholder="0,00"
+                note={
+                  treasurySale && treasuryTax.data ? (
+                    <>
+                      IR estimado: <span data-sensitive>{formatCurrency(treasuryTax.data.incomeTax)}</span>
+                      {" · "}
+                      <button
+                        type="button"
+                        onClick={() => setFees(toField(treasuryTax.data.incomeTax))}
+                        className="text-text underline underline-offset-2"
+                      >
+                        usar
+                      </button>
+                    </>
+                  ) : undefined
+                }
               />
             </>
           )}

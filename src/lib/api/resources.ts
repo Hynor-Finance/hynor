@@ -63,8 +63,9 @@ export function fetchMarketStatus(): Promise<MarketStatus> {
   return request<MarketStatus>("/market/status");
 }
 
-export function searchTickers(query: string): Promise<TickerSuggestion[]> {
-  return request<TickerSuggestion[]>(`/market/search?q=${encodeURIComponent(query)}`);
+export function searchTickers(query: string, assetClass?: "treasury"): Promise<TickerSuggestion[]> {
+  const scope = assetClass ? `&assetClass=${assetClass}` : "";
+  return request<TickerSuggestion[]>(`/market/search?q=${encodeURIComponent(query)}${scope}`);
 }
 
 export function fetchFund(cnpj: string): Promise<FundLookup> {
@@ -98,6 +99,10 @@ export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
 
 export function addApplication(input: NewApplication): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/fixed-income", input);
+}
+
+export function fetchTreasuryTax(input: { symbol: string; date: string; quantity: string; price: string }): Promise<{ incomeTax: string }> {
+  return send<{ incomeTax: string }>("/wallet/treasury-tax", input);
 }
 
 export function fetchPlan(): Promise<InvestorPlan> {

@@ -15,6 +15,7 @@
 import { divRound, formatFixed, parseFixed, rescale } from "../portfolio/decimal.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { guessAssetClass } from "../portfolio/csv.ts";
+import { parseTitle, titleKey } from "../common/tesouro-titles.ts";
 import { normalizeCnpj } from "../common/cnpj.ts";
 
 /** Scale of every stored market value: prices, index points, rates, FX. */
@@ -24,7 +25,8 @@ export type Point = { date: string; value: string };
 export type IntradayPoint = { at: number; value: string };
 export type Split = { date: string; from: number; to: number };
 
-export const DIVIDEND_KINDS = ["dividendo", "jcp", "rendimento"] as const;
+/** `juros`: a Tesouro Direto coupon — taxed by the age of each purchase, not at a flat rate. */
+export const DIVIDEND_KINDS = ["dividendo", "jcp", "rendimento", "juros"] as const;
 export type DividendKind = (typeof DIVIDEND_KINDS)[number];
 
 /** A cash distribution per share, as the source declared it. */
@@ -209,7 +211,7 @@ export type TickerSuggestion = {
   symbol: string;
   name: string;
   assetClass: AssetClass;
-  market: "B3" | "EUA" | "Cripto";
+  market: "B3" | "EUA" | "Cripto" | "Tesouro";
 };
 
 /** Yahoo names the same exchange two ways depending on the query (`NYQ` and `NYSE`). */
@@ -263,7 +265,7 @@ export function parseYahooSearch(json: unknown): TickerSuggestion[] {
   return [...out.values()];
 }
 
-const MARKET_RANK: Record<TickerSuggestion["market"], number> = { B3: 0, Cripto: 1, EUA: 2 };
+const MARKET_RANK: Record<TickerSuggestion["market"], number> = { B3: 0, Tesouro: 1, Cripto: 2, EUA: 3 };
 
 /**
  * Order for a Brazilian investor: the exact ticker typed, then the B3, then
@@ -437,6 +439,8 @@ export function b3IsinMatches(symbol: string, isin: string): boolean {
 export type DividendSource =
   | { provider: "b3-company" | "b3-fund"; key: string; code: string }
   | { provider: "yahoo"; key: string }
+  /** Tesouro coupons, computed by the sync from the title and the IPCA — not fetched. */
+  | { provider: "tesouro"; key: string }
   | null;
 
 /**
@@ -452,6 +456,8 @@ export function dividendSource(symbol: string, assetClass: AssetClass): Dividend
       : { provider: "b3-company", key: `b3-company:${code}`, code };
   }
   const quote = quoteCandidate(symbol, assetClass);
+  // Only titles with semiannual coupons pay anything before maturity.
+  if (quote?.provider === "tesouro") return /^tesouro:(PRE|IPCA)-JS-/.test(quote.key) ? { provider: "tesouro", key: quote.key } : null;
   return quote?.provider === "yahoo" && !quote.remoteId.endsWith(".SA") ? { provider: "yahoo", key: quote.key } : null;
 }
 
@@ -473,6 +479,7 @@ export const SERIES = {
 export type QuoteCandidate =
   | { provider: "yahoo"; key: string; remoteId: string }
   | { provider: "cvm"; key: string; remoteId: string }
+  | { provider: "tesouro"; key: string; remoteId: string }
   | { provider: "coingecko"; symbol: string }
   | null;
 
@@ -492,7 +499,11 @@ export function quoteCandidate(symbol: string, assetClass: AssetClass): QuoteCan
     const cnpj = normalizeCnpj(symbol);
     return cnpj ? { provider: "cvm", key: `cvm:${cnpj}`, remoteId: cnpj } : null;
   }
-  if (assetClass === "treasury" || assetClass === "fixed") return null;
+  if (assetClass === "treasury") {
+    const title = parseTitle(symbol);
+    return title ? { provider: "tesouro", key: titleKey(title), remoteId: `${title.code}-${title.year}` } : null;
+  }
+  if (assetClass === "fixed") return null;
   if (B3_TICKER.test(symbol)) return { provider: "yahoo", key: `yahoo:${symbol}.SA`, remoteId: `${symbol}.SA` };
   if (US_TICKER.test(symbol) && (assetClass === "stocks-us" || assetClass === "reits-us" || assetClass === "etf" || assetClass === "other")) {
     return { provider: "yahoo", key: `yahoo:${symbol}`, remoteId: symbol };

@@ -431,10 +431,50 @@ distribuição-alvo por classe e, abaixo, as três metas do investidor. Tudo fic
 
 A etapa 5 está completa.
 
+### Etapa 6 — Tesouro Direto real ✅
+
+- [x] **Preço diário** do Tesouro Transparente: um CSV (~15 MB) com o PU de todos os
+  títulos desde 2002, gratuito e sem chave. A sincronização baixa o arquivo uma vez
+  para todos os títulos da instalação, no máximo a cada 6 h, e guarda só as linhas
+  deles. O formulário usa o mesmo arquivo, em cache por uma hora.
+- [x] **Código canônico** `TD-<TIPO>-<ANO>` (`TD-IPCA-2035`, `TD-IPCA-JS-2045`,
+  `TD-SELIC-2029`). O nome digitado ("Tesouro IPCA+ 2035", "NTN-B Principal 2035",
+  "LFT 2029") vira o código no lançamento e na importação. A migration 0006 religa
+  os títulos já lançados.
+- [x] **Busca de títulos** no formulário quando o tipo é Tesouro: só os títulos à
+  venda ou ainda não vencidos, por ordem de vencimento.
+- [x] **Cupons semestrais como proventos** (tipo `juros`), calculados e não
+  baixados. Prefixado com Juros: R$ 48,808848 por título em 1/1 e 1/7. IPCA+ com
+  Juros: 2,956301% do VNA (R$ 1.000 em 15/07/2000 corrigido pelo IPCA) no dia e mês
+  do vencimento e seis meses depois. Conferidos contra a queda do PU no dia do
+  cupom. O IR é regressivo, compra a compra, pela idade de cada uma.
+- [x] **IR estimado na venda**: o campo de custos mostra o IR que o Tesouro reteria,
+  por lote (mais antigo primeiro), com um botão "usar".
+- IGPM+ com Juros (fora de venda desde 2006), Renda+ e Educa+ não têm pagamentos
+  modelados: valem pelo preço, sem fluxo antes do vencimento.
+- Correção junto: o Banco Central repete o mês onde as janelas de 10 anos se
+  encontram, e a gravação recusava a série inteira. Agora fica uma linha por data.
+
+### Etapa 7 — Imposto de renda
+
+Ganho de capital mês a mês (ações com isenção de vendas até R$ 20 mil, FIIs a 20%,
+day trade separado), prejuízo a compensar por categoria, DARF a pagar e o relatório
+anual de bens e direitos e de rendimentos isentos e tributados.
+
+### Etapa 8 — Conteúdo real ou nenhum
+
+Educação, Análises, Carteiras recomendadas e o card de Proteção patrimonial ainda
+mostram dados fictícios. Cada tela vira conteúdo real e versionado no repositório,
+ou sai do produto.
+
+### Etapa 9 — Pronto para distribuir
+
+Layout do painel salvo por usuário na API, backup e restauração pelo painel,
+primeira instalação guiada e um roteiro de atualização testado do zero.
+
 ### Próximas
 
-5. **Investimentos fora da bolsa e metas** — renda fixa bancária, fundos e
-   previdência, caixa e metas feitos.
+Etapas 6 a 9, nessa ordem, decididas pelo usuário em 05/12/2026.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

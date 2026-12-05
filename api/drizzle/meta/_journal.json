@@ -43,6 +43,13 @@
       "when": 1796504468650,
       "tag": "0005_investor_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796505927984,
+      "tag": "0006_treasury_quotes",
+      "breakpoints": true
     }
   ]
 }

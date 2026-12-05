@@ -9,6 +9,8 @@ import type { BenchmarkPeriod, PerformanceRange } from "@/types/domain";
  */
 export const queryKeys = {
   plan: ["plan"] as const,
+  treasuryTax: (symbol: string, date: string, quantity: string, price: string) =>
+    ["wallet", "treasury-tax", symbol, date, quantity, price] as const,
   /** Sob `wallet`: lançamento novo muda o progresso, e a invalidação da carteira já o alcança. */
   goalProgress: ["wallet", "goals"] as const,
   sentiment: ["sentiment"] as const,
@@ -65,7 +67,7 @@ export const queryKeys = {
   market: {
     highlights: ["market", "highlights"] as const,
     status: ["market", "status"] as const,
-    search: (query: string) => ["market", "search", query] as const,
+    search: (query: string, scope = "") => ["market", "search", query, scope] as const,
     price: (symbol: string, assetClass: string, date: string) => ["market", "price", symbol, assetClass, date] as const,
     fund: (cnpj: string) => ["market", "fund", cnpj] as const,
   },

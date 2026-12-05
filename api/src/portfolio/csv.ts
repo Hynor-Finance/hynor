@@ -11,6 +11,7 @@
  * database; the service decides what to do with the result.
  */
 
+import { parseTitle, titleSymbol } from "../common/tesouro-titles.ts";
 import { formatCnpj, normalizeCnpj } from "../common/cnpj.ts";
 import { MONEY, PRICE, QTY } from "./decimal.ts";
 
@@ -219,6 +220,11 @@ export function normalizeSymbol(raw: string): string {
   if (/^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/.test(symbol)) {
     const cnpj = normalizeCnpj(symbol);
     if (cnpj) return formatCnpj(cnpj);
+  }
+  // A Tesouro title, typed by its name or the legacy one: its code.
+  if (/^(TD-|TESOURO |LFT|LTN|NTN)/.test(symbol)) {
+    const title = parseTitle(symbol);
+    if (title) return titleSymbol(title);
   }
   return /^[A-Z]{4}\d{1,2}F$/.test(symbol) ? symbol.slice(0, -1) : symbol;
 }

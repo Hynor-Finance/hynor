@@ -129,4 +129,16 @@ describe("buildDividends", () => {
     assert.equal(december.estimated, "9.00");
     assert.equal((report.months.at(-2) as { projected?: string }).projected, undefined);
   });
+
+  it("cupom do Tesouro: IR regressivo pela idade de cada compra, sem checar ISIN", () => {
+    const NTNB: AssetRow = { id: "a-ntnb", symbol: "TD-IPCA-JS-2035", name: "Tesouro IPCA+ com Juros Semestrais 2035", assetClass: "treasury" };
+    const entries = [
+      trade(NTNB, "buy", "2025-06-01", "2", "4000"), // 532 dias em 15/11/2026: 17,5%
+      trade(NTNB, "buy", "2026-09-01", "1", "4100"), // 75 dias: 22,5%
+    ];
+    const rows = [event("tesouro:IPCA-JS-2035", "", "2026-11-14", "2026-11-15", "134.86454100", "juros")];
+    const [payment] = buildDividends([NTNB], entries, rows, TODAY, null).payments;
+    // Bruto 3 × 134,864541 = 404,59; IR 2 × 134,86 × 17,5% + 134,86 × 22,5% = 47,20 + 30,34.
+    assert.deepEqual([payment!.gross, payment!.withholding, payment!.total], ["404.59", "77.54", "327.05"]);
+  });
 });

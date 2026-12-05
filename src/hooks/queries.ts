@@ -20,6 +20,7 @@ import {
   depositCash,
   fetchGoalProgress,
   fetchPlan,
+  fetchTreasuryTax,
   saveGoals,
   openCashAccount,
   previewRedemption,
@@ -139,11 +140,12 @@ export function useBenchmarks(period: BenchmarkPeriod): UseQueryResult<Benchmark
  * Busca de ticker para o formulário. Só a partir de duas letras; o texto já
  * chega com debounce de quem chama.
  */
-export function useTickerSearch(query: string): UseQueryResult<TickerSuggestion[]> {
+export function useTickerSearch(query: string, assetClass?: "treasury"): UseQueryResult<TickerSuggestion[]> {
   const text = query.trim();
   return useQuery({
-    queryKey: queryKeys.market.search(text.toUpperCase()),
-    queryFn: () => searchTickers(text),
+    queryKey: queryKeys.market.search(text.toUpperCase(), assetClass),
+    queryFn: () => searchTickers(text, assetClass),
+    // Títulos do Tesouro: uma palavra basta ("selic"), e o ano sozinho também.
     enabled: text.length >= 2,
     staleTime: 10 * 60_000,
     placeholderData: (previous) => previous,
@@ -258,6 +260,20 @@ export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWa
 export function useAddApplication(): UseMutationResult<WalletEntry, Error, NewApplication> {
   const invalidate = useInvalidateLedger();
   return useMutation({ mutationFn: addApplication, onSuccess: invalidate });
+}
+
+/** IR que a venda de um título do Tesouro reteria, por compra, para o campo de custos. */
+export function useTreasuryTax(
+  input: { symbol: string; date: string; quantity: string | null; price: string | null },
+  enabled: boolean,
+): UseQueryResult<{ incomeTax: string }> {
+  const { symbol, date, quantity, price } = input;
+  return useQuery({
+    queryKey: queryKeys.treasuryTax(symbol, date, quantity ?? "", price ?? ""),
+    queryFn: () => fetchTreasuryTax({ symbol, date, quantity: quantity!, price: price! }),
+    enabled: enabled && Boolean(quantity && price && /[1-9]/.test(quantity) && /[1-9]/.test(price)),
+    retry: false,
+  });
 }
 
 /** Metas gravadas na API: distribuição-alvo e as três metas do investidor. */
