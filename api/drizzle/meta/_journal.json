@@ -36,6 +36,13 @@
       "when": 1796498034669,
       "tag": "0004_fixed_income",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796504468650,
+      "tag": "0005_investor_plans",
+      "breakpoints": true
     }
   ]
 }

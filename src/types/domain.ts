@@ -753,3 +753,56 @@ export type ImportRequest = {
 export type ImportResult = { importId: string; imported: number; skipped: number; newAssets: number };
 
 export type ImportBatch = { id: string; filename: string; entryCount: number; createdAt: Timestamp };
+
+// ------------------------------------------------------------------ metas
+
+/** Meta de uma classe na distribuição-alvo, em pontos percentuais inteiros. */
+export type TargetSliceInput = { assetClass: AssetClass; percent: number };
+
+export type InvestorGoals = {
+  /** Renda passiva mensal desejada. */
+  passiveIncome: Decimal | null;
+  /** Patrimônio investido desejado até uma data. */
+  wealth: { amount: Decimal; date: string } | null;
+  /** Aporte planejado para todo mês. */
+  monthlyContribution: Decimal | null;
+};
+
+/** O que está gravado na API. `targets` nulo: nunca salvo, vale o padrão do painel. */
+export type InvestorPlan = {
+  targets: TargetSliceInput[] | null;
+  goals: InvestorGoals;
+};
+
+/** Cada meta contra a carteira. Meta não definida vem nula. */
+export type GoalProgress = {
+  passiveIncome: {
+    target: Decimal;
+    /** Média mensal de proventos dos últimos doze meses. */
+    current: Decimal;
+    progress: number;
+    /** Sem cotações ligadas, não há proventos: a média é desconhecida, não zero. */
+    available: boolean;
+  } | null;
+  wealth: {
+    target: Decimal;
+    date: string;
+    current: Decimal;
+    missing: Decimal;
+    progress: number;
+    monthsLeft: number;
+    /** Aporte mensal que fecha a diferença até a data, sem contar rendimento. */
+    neededPerMonth: Decimal | null;
+    reached: boolean;
+  } | null;
+  monthlyContribution: {
+    target: Decimal;
+    /** Aportes do mês, menos vendas e resgates. Pode ser negativo. */
+    thisMonth: Decimal;
+    progress: number;
+    average: Decimal;
+    /** Meses dos últimos doze em que o aporte bateu a meta. */
+    monthsMet: number;
+    months: { month: string; value: Decimal }[];
+  } | null;
+};

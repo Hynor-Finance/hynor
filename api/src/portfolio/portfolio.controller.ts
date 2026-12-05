@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
 
@@ -107,6 +107,27 @@ const DepositBody = z.object({
   amount: positive(decimal(13, 2, "Valor"), "O valor"),
 });
 
+/** A goal amount: up to numeric(18,2). `label` names it in the error ("A renda passiva…"). */
+const money = (label: string) => positive(decimal(16, 2, "Valor"), label);
+
+const TargetsBody = z.object({
+  targets: z
+    .array(
+      z.object({
+        assetClass: z.enum(ASSET_CLASSES, "Classe de ativo inválida."),
+        percent: z.number().int("Meta em pontos inteiros.").min(0).max(100, "Meta acima de 100%."),
+      }),
+    )
+    .max(ASSET_CLASSES.length)
+    .refine((targets) => new Set(targets.map((target) => target.assetClass)).size === targets.length, "Classe repetida nas metas."),
+});
+
+const GoalsBody = z.object({
+  passiveIncome: money("A renda passiva").nullable(),
+  wealth: z.object({ amount: money("O patrimônio"), date: isoDate }).nullable(),
+  monthlyContribution: money("O aporte").nullable(),
+});
+
 const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
 
 const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
@@ -171,6 +192,26 @@ export class PortfolioController {
   @Post("wallet/fixed-income/:id/redemption")
   redeem(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     return this.portfolio.redeem(user.id, id, parseBody(RedemptionBody, body));
+  }
+
+  @Get("plan")
+  plan(@Auth() { user }: AuthContext) {
+    return this.portfolio.investorPlan(user.id);
+  }
+
+  @Put("plan/targets")
+  saveTargets(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.saveTargets(user.id, parseBody(TargetsBody, body).targets);
+  }
+
+  @Put("plan/goals")
+  saveGoals(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.saveGoals(user.id, parseBody(GoalsBody, body));
+  }
+
+  @Get("plan/progress")
+  goalProgress(@Auth() { user }: AuthContext) {
+    return this.portfolio.goalProgress(user.id);
   }
 
   @Get("history")

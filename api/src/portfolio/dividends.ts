@@ -39,7 +39,7 @@ const units8 = (value: string) => {
 };
 
 /** `AAAA-MM` of the twelve months ending in `today`'s, oldest first. */
-function lastTwelveMonths(today: string): string[] {
+export function lastTwelveMonths(today: string): string[] {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7)) - 1;
   return Array.from({ length: 12 }, (_, index) => {

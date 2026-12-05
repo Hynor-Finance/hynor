@@ -4,7 +4,17 @@ import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
 import { MarketService } from "../market/market.service.ts";
-import { assets, entries, fixedIncomeTerms, imports, type Asset, type Entry, type FixedIncomeTerms } from "../db/schema.ts";
+import {
+  assets,
+  entries,
+  fixedIncomeTerms,
+  imports,
+  investorPlans,
+  type Asset,
+  type Entry,
+  type FixedIncomeTerms,
+} from "../db/schema.ts";
+import { buildGoalProgress } from "./goals.ts";
 import type { AssetClass } from "./asset-classes.ts";
 import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from "./csv.ts";
 import { amount, divRound, formatFixed, formatTrimmed, MONEY, parseFixed, PRICE, QTY, rescale } from "./decimal.ts";
@@ -88,6 +98,14 @@ export type NewAccountInput = {
 };
 
 export type DepositInput = { date: string; amount: string };
+
+export type TargetsInput = { assetClass: AssetClass; percent: number }[];
+
+export type GoalsInput = {
+  passiveIncome: string | null;
+  wealth: { amount: string; date: string } | null;
+  monthlyContribution: string | null;
+};
 
 export type RedemptionInput = {
   date: string;
@@ -778,6 +796,70 @@ export class PortfolioService {
       this.assertConsistent(data.assets, data.entries);
       return entryView(toEntryRow(created!), plan.asset);
     });
+  }
+
+  // ------------------------------------------------------------------- plan
+
+  /** Allocation targets and goals as saved. Nothing saved yet = all null. */
+  async investorPlan(userId: string) {
+    const [row] = await this.db.select().from(investorPlans).where(eq(investorPlans.userId, userId));
+    return {
+      targets: row?.targets ?? null,
+      goals: {
+        passiveIncome: row?.passiveIncome ?? null,
+        wealth: row?.wealthTarget && row.wealthDate ? { amount: row.wealthTarget, date: row.wealthDate } : null,
+        monthlyContribution: row?.monthlyContribution ?? null,
+      },
+    };
+  }
+
+  async saveTargets(userId: string, targets: TargetsInput) {
+    await this.db
+      .insert(investorPlans)
+      .values({ userId, targets })
+      .onConflictDoUpdate({ target: investorPlans.userId, set: { targets, updatedAt: new Date() } });
+    return this.investorPlan(userId);
+  }
+
+  async saveGoals(userId: string, goals: GoalsInput) {
+    if (goals.wealth && goals.wealth.date <= this.today()) {
+      throw new BadRequestException("A data da meta de patrimônio precisa estar no futuro.");
+    }
+    const values = {
+      passiveIncome: goals.passiveIncome,
+      wealthTarget: goals.wealth?.amount ?? null,
+      wealthDate: goals.wealth?.date ?? null,
+      monthlyContribution: goals.monthlyContribution,
+    };
+    await this.db
+      .insert(investorPlans)
+      .values({ userId, ...values })
+      .onConflictDoUpdate({ target: investorPlans.userId, set: { ...values, updatedAt: new Date() } });
+    return this.investorPlan(userId);
+  }
+
+  /** Each goal against the wallet: dividends, invested value and contributions. */
+  async goalProgress(userId: string) {
+    const { goals } = await this.investorPlan(userId);
+    const parse = (value: string | null) => (value === null ? null : parseFixed(value, MONEY));
+    const data = await this.load(userId);
+    const wallet = buildWallet(data.assets, data.entries, await this.prices(data));
+    // Dividends hit the market tables; only when the goal needs them.
+    const dividends = goals.passiveIncome !== null ? await this.dividends(userId) : null;
+    return buildGoalProgress(
+      {
+        passiveIncome: parse(goals.passiveIncome),
+        wealth: goals.wealth ? { amount: parseFixed(goals.wealth.amount, MONEY), date: goals.wealth.date } : null,
+        monthlyContribution: parse(goals.monthlyContribution),
+      },
+      {
+        today: this.today(),
+        totalValue: parseFixed(wallet.totalValue, MONEY),
+        dividendAverage: dividends ? parseFixed(dividends.average, MONEY) : 0n,
+        dividendsAvailable: dividends?.available ?? false,
+        entries: data.entries,
+      },
+    );
   }
 
   // ----------------------------------------------------------------- import

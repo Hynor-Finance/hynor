@@ -5,11 +5,15 @@
  * muda e o `request` em `transport.ts`.
  */
 
-import { remove, request, send } from "@/lib/api/transport";
+import { put, remove, request, send } from "@/lib/api/transport";
 import type {
   AssetClass,
   PriceOnDate,
   FundLookup,
+  GoalProgress,
+  InvestorGoals,
+  InvestorPlan,
+  TargetSliceInput,
   TickerSuggestion,
   BenchmarkComparison,
   BenchmarkPeriod,
@@ -94,6 +98,22 @@ export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
 
 export function addApplication(input: NewApplication): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/fixed-income", input);
+}
+
+export function fetchPlan(): Promise<InvestorPlan> {
+  return request<InvestorPlan>("/plan");
+}
+
+export function saveTargets(targets: TargetSliceInput[]): Promise<InvestorPlan> {
+  return put<InvestorPlan>("/plan/targets", { targets });
+}
+
+export function saveGoals(goals: InvestorGoals): Promise<InvestorPlan> {
+  return put<InvestorPlan>("/plan/goals", goals);
+}
+
+export function fetchGoalProgress(): Promise<GoalProgress> {
+  return request<GoalProgress>("/plan/progress");
 }
 
 export function openCashAccount(input: NewCashAccount): Promise<WalletEntry> {

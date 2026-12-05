@@ -279,7 +279,7 @@ O catálogo tem onze classes: as cinco da carteira mais BDRs, Stocks, REITs, Fun
 Investimentos, Tesouro Direto e Outros. Cada uma tem token de cor próprio — ver
 `01-design-tokens.md`.
 
-**A meta mora no cliente, as posições vêm da API.** `mergeClassRows`, em
+**A meta chega pelo store, as posições pela carteira.** `mergeClassRows`, em
 `lib/target-allocation.ts`, é onde as duas origens viram uma linha só de tabela — e é
 puro, sem React nem `localStorage`, para a regra ser testável sozinha. É também o que
 faz aparecer a linha de uma classe que tem meta e nenhuma posição: sem ela, a meta
@@ -295,10 +295,11 @@ no produto `quantidade × preço`. Multiplicar reais em ponto flutuante e arredo
 depois é exatamente o defeito que a regra 9 existe para impedir: num extrato de oito
 linhas a soma das partes deixa de bater com o total exibido.
 
-A **distribuição-alvo** não passa pela API: é preferência do dispositivo, no store
-`target-allocation-store`, com a mesma reidratação manual dos outros dois. Na fase 2
-ela vira coluna do usuário no banco, e o ponto de troca é o store — nenhum componente
-muda.
+A **distribuição-alvo** mora na API (`investor_plans.targets`), mas os componentes
+continuam lendo e escrevendo o store `target-allocation-store`. `PlanSync`, no
+layout das rotas logadas, adota a meta gravada ao entrar e grava cada mudança com
+uma espera curta. O `localStorage` ficou como cache e como origem da migração de
+quem já tinha meta salva no navegador. Nenhum componente mudou.
 
 `Wallet.groups` consolida cada classe — contagem, valor, custo, resultado e
 participação — e é estruturalmente compatível com `AllocationSlice`, então serve

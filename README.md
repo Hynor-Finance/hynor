@@ -108,7 +108,7 @@ Fase 2 — back-end e self-hosting:
 - [x] **Etapa 2** — Carteira real: lançamentos, posições, importação de CSV
 - [x] **Etapa 3** — Cotações gratuitas e benchmarks (CDI, Ibovespa), TWR e TIR
 - [x] **Etapa 4** — Proventos reais
-- [ ] **Etapa 5** — Investimentos fora da bolsa (renda fixa bancária, previdência, caixa) e metas
+- [x] **Etapa 5** — Investimentos fora da bolsa (renda fixa bancária, previdência, caixa) e metas
 
 ## Regras invioláveis
 

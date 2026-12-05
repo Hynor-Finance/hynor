@@ -18,6 +18,9 @@ import {
 import {
   addApplication,
   depositCash,
+  fetchGoalProgress,
+  fetchPlan,
+  saveGoals,
   openCashAccount,
   previewRedemption,
   redeemApplication,
@@ -80,6 +83,9 @@ import type {
   ImportResult,
   NewApplication,
   NewCashAccount,
+  GoalProgress,
+  InvestorGoals,
+  InvestorPlan,
   NewWalletEntry,
   Profile,
   RedemptionPreview,
@@ -252,6 +258,26 @@ export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWa
 export function useAddApplication(): UseMutationResult<WalletEntry, Error, NewApplication> {
   const invalidate = useInvalidateLedger();
   return useMutation({ mutationFn: addApplication, onSuccess: invalidate });
+}
+
+/** Metas gravadas na API: distribuição-alvo e as três metas do investidor. */
+export function usePlan(enabled = true): UseQueryResult<InvestorPlan> {
+  return useQuery({ queryKey: queryKeys.plan, queryFn: fetchPlan, enabled, staleTime: Infinity });
+}
+
+export function useGoalProgress(): UseQueryResult<GoalProgress> {
+  return useQuery({ queryKey: queryKeys.goalProgress, queryFn: fetchGoalProgress });
+}
+
+export function useSaveGoals(): UseMutationResult<InvestorPlan, Error, InvestorGoals> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: saveGoals,
+    onSuccess: (plan) => {
+      client.setQueryData(queryKeys.plan, plan);
+      return client.invalidateQueries({ queryKey: queryKeys.goalProgress });
+    },
+  });
 }
 
 export function useOpenCashAccount(): UseMutationResult<WalletEntry, Error, NewCashAccount> {

@@ -9,6 +9,7 @@
 
 import { sql } from "drizzle-orm";
 import {
+  jsonb,
   bigint,
   bigserial,
   check,
@@ -203,6 +204,39 @@ export const fixedIncomeTerms = pgTable(
   },
   (table) => [check("fixed_income_rate", sql`${table.rate} >= 0`)],
 );
+
+/**
+ * What the investor is aiming at: the target share of each asset class and
+ * the three goals (`portfolio/goals.ts`). One row per user, created on the
+ * first save. `targets` null = never saved: the dashboard keeps its default.
+ */
+export const investorPlans = pgTable(
+  "investor_plans",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** `[{ assetClass, percent }]`, whole percents, as the allocation page edits them. */
+    targets: jsonb("targets").$type<{ assetClass: (typeof ASSET_CLASSES)[number]; percent: number }[]>(),
+    /** Monthly passive income wanted, BRL. */
+    passiveIncome: numeric("passive_income", { precision: 18, scale: 2 }),
+    /** Invested value wanted by `wealth_date`. */
+    wealthTarget: numeric("wealth_target", { precision: 18, scale: 2 }),
+    wealthDate: date("wealth_date", { mode: "string" }),
+    /** Contribution planned for every month, BRL. */
+    monthlyContribution: numeric("monthly_contribution", { precision: 18, scale: 2 }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("investor_plan_wealth", sql`(${table.wealthTarget} is null) = (${table.wealthDate} is null)`),
+    check(
+      "investor_plan_positive",
+      sql`coalesce(${table.passiveIncome}, 1) > 0 and coalesce(${table.wealthTarget}, 1) > 0 and coalesce(${table.monthlyContribution}, 1) > 0`,
+    ),
+  ],
+);
+
+export type InvestorPlan = typeof investorPlans.$inferSelect;
 
 export type Asset = typeof assets.$inferSelect;
 export type Entry = typeof entries.$inferSelect;

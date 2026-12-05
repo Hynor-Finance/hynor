@@ -4,11 +4,12 @@ import Link from "next/link";
 
 import { HEADER_ACTION } from "@/components/layout/Header";
 import { Shell } from "@/components/layout/Shell";
+import { InvestorGoals } from "@/components/widgets/InvestorGoals";
 import { TargetAllocation } from "@/components/widgets/TargetAllocation";
 
 export const metadata: Metadata = {
-  title: "Distribuição da carteira · Hynor",
-  description: "Defina a participação ideal de cada classe de ativo.",
+  title: "Distribuição e metas · Hynor",
+  description: "Defina a participação ideal de cada classe de ativo e as suas metas.",
 };
 
 /**
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
 export default function TargetAllocationPage() {
   return (
     <Shell
-      title="Distribuição da carteira"
-      subtitle="Defina a meta de cada classe de ativo."
+      title="Distribuição e metas"
+      subtitle="A meta de cada classe de ativo, e o que você quer receber, ter e aportar."
       action={
         <Link href="/carteira" className={HEADER_ACTION}>
           <span className="max-lg:sr-only">Voltar à carteira</span>
@@ -35,7 +36,10 @@ export default function TargetAllocationPage() {
         só na tela. Esticada até 1440px, cada linha da lista viraria um campo
         de 1.100px para um número de dois dígitos.
       */}
-      <TargetAllocation className="mx-auto max-w-[960px]" />
+      <div className="mx-auto flex max-w-[960px] flex-col gap-6">
+        <TargetAllocation />
+        <InvestorGoals />
+      </div>
     </Shell>
   );
 }

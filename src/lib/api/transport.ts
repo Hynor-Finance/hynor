@@ -86,6 +86,8 @@ const REMOTE = new Set([
   "/market/search",
   "/market/price",
   "/market/fund",
+  "/plan",
+  "/plan/progress",
   "/market/highlights",
   "/market/sentiment",
   "/dividends",
@@ -97,6 +99,10 @@ const REMOTE = new Set([
  */
 export function send<T>(path: string, body: unknown): Promise<T> {
   return http<T>(path, { method: "POST", body });
+}
+
+export function put<T>(path: string, body: unknown): Promise<T> {
+  return http<T>(path, { method: "PUT", body });
 }
 
 export function remove<T>(path: string): Promise<T> {

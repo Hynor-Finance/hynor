@@ -8,6 +8,9 @@ import type { BenchmarkPeriod, PerformanceRange } from "@/types/domain";
  * derruba portfolio e alocacao de uma vez, porque a alocacao e prefixada por ele.
  */
 export const queryKeys = {
+  plan: ["plan"] as const,
+  /** Sob `wallet`: lançamento novo muda o progresso, e a invalidação da carteira já o alcança. */
+  goalProgress: ["wallet", "goals"] as const,
   sentiment: ["sentiment"] as const,
 
   performance: {

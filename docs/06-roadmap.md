@@ -406,12 +406,35 @@ total aparece em "Disponível em caixa", no resumo da carteira.
 - **Caixa não se lança por compra e venda genérica nem por CSV**: a API recusa a
   classe nessas rotas, porque uma conta sem contrato ficaria no último preço.
 
-Falta: metas.
+**Feito: metas.** A rota `/carteira/distribuicao` virou "Distribuição e metas": a
+distribuição-alvo por classe e, abaixo, as três metas do investidor. Tudo fica em
+`investor_plans`, uma linha por usuário.
+
+- **A distribuição-alvo saiu do `localStorage` para a API** (`GET /plan`,
+  `PUT /plan/targets`). O store continua sendo o que os componentes leem e
+  escrevem; `PlanSync`, no layout das rotas logadas, faz a ponte. Ao entrar, a
+  meta gravada substitui a do dispositivo. Sem nada gravado e com meta antiga no
+  navegador, é ela que sobe, para quem já usava não perder o que configurou. Cada
+  mudança grava com 600 ms de espera, então dez cliques no "+" viram uma gravação.
+- **Metas opcionais, sem projeção** (`api/src/portfolio/goals.ts`, puro):
+  - **renda passiva mensal** contra a média de proventos dos últimos 12 meses,
+    a mesma da página de proventos. Sem cotações ligadas, a tela diz que não há
+    como comparar, em vez de mostrar 0%;
+  - **patrimônio investido até uma data**: quanto falta e o aporte mensal que
+    fecha a diferença **sem contar rendimento**. É um piso que não promete nada,
+    em vez de uma projeção com taxa suposta;
+  - **aporte mensal**: compras e depósitos do mês menos vendas e resgates, a
+    média de 12 meses e em quantos meses a meta foi batida. Trocar um CDB por
+    ações não conta como aporte; um depósito no caixa conta.
+- **O progresso mora sob a chave `wallet`** do TanStack Query: um lançamento novo
+  invalida a carteira e, com ela, as metas.
+
+A etapa 5 está completa.
 
 ### Próximas
 
 5. **Investimentos fora da bolsa e metas** — renda fixa bancária, fundos e
-   previdência e caixa feitos; faltam as metas.
+   previdência, caixa e metas feitos.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

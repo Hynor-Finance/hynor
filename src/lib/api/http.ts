@@ -12,7 +12,7 @@ function isProblem(value: unknown): value is ProblemDetails {
   return typeof value === "object" && value !== null && "status" in value && "title" in value;
 }
 
-export async function http<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}): Promise<T> {
+export async function http<T>(path: string, init: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown } = {}): Promise<T> {
   const method = init.method ?? (init.body === undefined ? "GET" : "POST");
   let response: Response;
 
@@ -21,8 +21,8 @@ export async function http<T>(path: string, init: { method?: "GET" | "POST" | "D
       method,
       credentials: "same-origin",
       cache: "no-store",
-      headers: method === "POST" ? { "content-type": "application/json" } : undefined,
-      body: method === "POST" ? JSON.stringify(init.body ?? {}) : undefined,
+      headers: method === "POST" || method === "PUT" ? { "content-type": "application/json" } : undefined,
+      body: method === "POST" || method === "PUT" ? JSON.stringify(init.body ?? {}) : undefined,
     });
   } catch {
     throw new ApiError(
