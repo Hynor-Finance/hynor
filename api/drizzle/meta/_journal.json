@@ -29,6 +29,13 @@
       "when": 1796249759207,
       "tag": "0003_dividends",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796498034669,
+      "tag": "0004_fixed_income",
+      "breakpoints": true
     }
   ]
 }

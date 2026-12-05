@@ -463,6 +463,8 @@ export const SERIES = {
   cdi: "bcb:12",
   /** PTAX sell rate, BRL per USD. */
   usdbrl: "bcb:1",
+  /** IPCA, % per month, dated the 1st. Prices IPCA-linked fixed income. */
+  ipca: "bcb:433",
 } as const;
 
 export type QuoteCandidate =

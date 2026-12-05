@@ -63,6 +63,13 @@ export class PriceBook {
     this.fx = usdbrl;
   }
 
+  /** A copy with more series — fixed-income curves priced like quotes. */
+  with(extra: Map<string, SeriesPoints>): PriceBook {
+    const series = new Map(this.series);
+    for (const [assetId, points] of extra) series.set(assetId, { points, currency: "BRL" });
+    return new PriceBook(series, this.fx);
+  }
+
   has(assetId: string): boolean {
     return (this.series.get(assetId)?.points.dates.length ?? 0) > 0;
   }

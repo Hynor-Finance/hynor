@@ -31,8 +31,11 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  NewApplication,
   NewWalletEntry,
   Profile,
+  RedemptionPreview,
+  RedemptionRequest,
   RecommendedPortfolio,
   Wallet,
   WalletEntry,
@@ -81,6 +84,18 @@ export function fetchAssetCatalog(): Promise<AssetOption[]> {
 
 export function addWalletEntry(entry: NewWalletEntry): Promise<WalletEntry> {
   return send<WalletEntry>("/wallet/entries", entry);
+}
+
+export function addApplication(input: NewApplication): Promise<WalletEntry> {
+  return send<WalletEntry>("/wallet/fixed-income", input);
+}
+
+export function previewRedemption(assetId: string, input: RedemptionRequest): Promise<RedemptionPreview> {
+  return send<RedemptionPreview>(`/wallet/fixed-income/${encodeURIComponent(assetId)}/redemption/preview`, input);
+}
+
+export function redeemApplication(assetId: string, input: RedemptionRequest): Promise<WalletEntry> {
+  return send<WalletEntry>(`/wallet/fixed-income/${encodeURIComponent(assetId)}/redemption`, input);
 }
 
 export function deleteWalletEntry(id: string): Promise<{ status: "deleted" }> {

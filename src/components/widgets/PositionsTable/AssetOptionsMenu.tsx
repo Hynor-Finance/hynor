@@ -1,6 +1,6 @@
 "use client";
 
-import { List, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, List, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -140,9 +140,11 @@ export function assetMenuItems(
   symbol: string,
   onAddEntry: () => void,
   navigate: (href: string) => void,
+  /** Renda fixa com taxa: não se compra mais do mesmo título, só se resgata. */
+  fixedIncome = false,
 ): Item[] {
   return [
-    { label: "Adicionar lançamento", icon: Plus, onSelect: onAddEntry },
+    { label: fixedIncome ? "Resgatar" : "Adicionar lançamento", icon: fixedIncome ? ArrowUpRight : Plus, onSelect: onAddEntry },
     {
       label: "Ver lançamentos",
       icon: List,

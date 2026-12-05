@@ -4,11 +4,24 @@ import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
 import { MarketService } from "../market/market.service.ts";
-import { assets, entries, imports, type Asset, type Entry } from "../db/schema.ts";
+import { assets, entries, fixedIncomeTerms, imports, type Asset, type Entry, type FixedIncomeTerms } from "../db/schema.ts";
 import type { AssetClass } from "./asset-classes.ts";
 import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from "./csv.ts";
-import { formatTrimmed, MONEY, parseFixed, PRICE, QTY } from "./decimal.ts";
-import { LedgerError, replay } from "./ledger.ts";
+import { amount, divRound, formatFixed, formatTrimmed, MONEY, parseFixed, PRICE, QTY, rescale } from "./decimal.ts";
+import {
+  canPrice,
+  daysBetween,
+  incomeTax,
+  PU_START,
+  puOn,
+  puSeries,
+  titleName,
+  unitsFor,
+  type CurveInputs,
+  type Indexer,
+  type Product,
+} from "./fixed-income.ts";
+import { EXACT, LedgerError, replay } from "./ledger.ts";
 import {
   buildBenchmarks,
   buildDailyPerformance,
@@ -30,6 +43,7 @@ import {
   entryView,
   type AssetRow,
   type EntryRow,
+  type FixedIncomeInfo,
   type Market,
 } from "./views.ts";
 
@@ -48,7 +62,28 @@ export type NewEntryInput = {
   ratio?: { from: number; to: number };
 };
 
+export type NewApplicationInput = {
+  product: Product;
+  issuer: string;
+  indexer: Indexer;
+  /** Decimal string: `"110"`, `"12.5"`. */
+  rate: string;
+  date: string;
+  maturity?: string | null;
+  /** Amount applied, scale 2. */
+  amount: string;
+};
+
+export type RedemptionInput = {
+  date: string;
+  /** Gross amount to redeem, scale 2. Absent = everything. */
+  amount?: string;
+};
+
 const MAX_IMPORT_ROWS = 5000;
+
+/** Display only, in a message: the amount itself stays fixed point. */
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function toEntryRow(entry: Entry): EntryRow {
   return {
@@ -66,14 +101,42 @@ function toEntryRow(entry: Entry): EntryRow {
   };
 }
 
-function toAssetRow(asset: Asset): AssetRow {
+function toFixedIncome(terms: FixedIncomeTerms | undefined): FixedIncomeInfo | null {
+  if (!terms) return null;
+  return {
+    product: terms.product,
+    issuer: terms.issuer,
+    indexer: terms.indexer,
+    rate: Number(terms.rate),
+    start: terms.startDate,
+    maturity: terms.maturity,
+  };
+}
+
+function toAssetRow(asset: Asset, terms?: FixedIncomeTerms): AssetRow {
   return {
     id: asset.id,
     symbol: asset.symbol,
     name: asset.name,
     assetClass: asset.assetClass,
     quoteSeries: asset.quoteSeries,
+    fixedIncome: toFixedIncome(terms),
   };
+}
+
+/** `"Banco Inter S.A."` → `"INTER"`: the issuer inside a generated code. */
+function issuerCode(issuer: string): string {
+  return (
+    issuer
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9 ]/g, "")
+      .split(/\s+/)
+      .filter((word) => !["BANCO", "BCO", "SA", "DE", "DO", "DA"].includes(word))
+      .join("")
+      .slice(0, 12) || "EMISSOR"
+  );
 }
 
 function brDate(date: string): string {
@@ -100,11 +163,20 @@ export class PortfolioService {
   }
 
   private async load(userId: string, executor: Executor = this.db) {
-    const [assetRows, entryRows] = await Promise.all([
+    const [assetRows, entryRows, termRows] = await Promise.all([
       executor.select().from(assets).where(eq(assets.userId, userId)),
       executor.select().from(entries).where(eq(entries.userId, userId)),
+      executor
+        .select({ terms: fixedIncomeTerms })
+        .from(fixedIncomeTerms)
+        .innerJoin(assets, eq(assets.id, fixedIncomeTerms.assetId))
+        .where(eq(assets.userId, userId)),
     ]);
-    return { assets: assetRows.map(toAssetRow), entries: entryRows.map(toEntryRow) };
+    const terms = new Map(termRows.map((row) => [row.terms.assetId, row.terms]));
+    return {
+      assets: assetRows.map((asset) => toAssetRow(asset, terms.get(asset.id))),
+      entries: entryRows.map(toEntryRow),
+    };
   }
 
   /**
@@ -145,14 +217,40 @@ export class PortfolioService {
       );
   }
 
-  /** Prices for one user's reads. `undefined` with market data off. */
+  /**
+   * Prices for one user's reads: quotes, plus the curve of each bank
+   * fixed-income application. `undefined` when there is nothing to price —
+   * market data off and no curve — and the wallet stays on the last trade.
+   */
   private async prices(data: { assets: AssetRow[]; entries: EntryRow[] }): Promise<Market | undefined> {
-    if (!this.market.enabled || data.entries.length === 0) return undefined;
+    if (data.entries.length === 0) return undefined;
+    const today = this.today();
+    const curves = await this.curves(data.assets, today);
+    if (!this.market.enabled) {
+      return curves.size ? { book: new PriceBook(new Map(), null).with(curves), today } : undefined;
+    }
     const first = data.entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), data.entries[0]!.date);
     const links = data.assets.map((asset) => ({ assetId: asset.id, seriesKey: asset.quoteSeries ?? null }));
     const keys = links.flatMap((link) => (link.seriesKey ? [link.seriesKey] : []));
     const [book, splits] = await Promise.all([this.market.priceBook(links, first), this.market.splits(keys)]);
-    return { book, today: this.today(), splits };
+    return { book: book.with(curves), today, splits };
+  }
+
+  /**
+   * PU series of each fixed-income application that can be priced. The CDI
+   * and IPCA come from the shared tables even with market data off: whatever
+   * was synced before still prices the days it covers.
+   */
+  private async curves(assetRows: AssetRow[], today: string) {
+    const fixed = assetRows.filter((asset) => asset.fixedIncome);
+    const out = new Map<string, ReturnType<typeof puSeries>>();
+    if (fixed.length === 0) return out;
+    const first = fixed.reduce((earliest, asset) => (asset.fixedIncome!.start < earliest ? asset.fixedIncome!.start : earliest), today);
+    const inputs: CurveInputs = await this.market.curveInputs(first);
+    for (const asset of fixed) {
+      if (canPrice(asset.fixedIncome!, inputs)) out.set(asset.id, puSeries(asset.fixedIncome!, inputs, today));
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ reads
@@ -345,6 +443,15 @@ export class PortfolioService {
         .where(and(eq(assets.userId, userId), eq(assets.symbol, symbol)))
         .limit(1);
 
+      if (asset) {
+        const [terms] = await tx.select().from(fixedIncomeTerms).where(eq(fixedIncomeTerms.assetId, asset.id));
+        if (terms) {
+          throw new ConflictException(
+            `${symbol} é renda fixa com taxa contratada: use "Resgatar" para retirar, e uma nova aplicação para aportar.`,
+          );
+        }
+      }
+
       if (!asset) {
         if (input.type !== "buy") {
           throw new ConflictException(
@@ -396,6 +503,162 @@ export class PortfolioService {
       const data = await this.load(userId, tx);
       this.assertConsistent(data.assets, data.entries);
       await this.deleteOrphanAssets(tx, userId);
+    });
+  }
+
+  // ----------------------------------------------------- bank fixed income
+
+  /**
+   * A CDB, LCI, LCA or LC application: a new asset with its contract, and
+   * one purchase of `amount / 1000` units at R$ 1.000. Each application is
+   * its own asset — its own start date, its own curve, its own tax bracket.
+   */
+  async addApplication(userId: string, input: NewApplicationInput) {
+    if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    if (input.maturity && input.maturity <= input.date) {
+      throw new BadRequestException("O vencimento precisa ser depois da data da aplicação.");
+    }
+    const issuer = input.issuer.trim();
+    const rate = Number(input.rate);
+    const units = unitsFor(parseFixed(input.amount, MONEY));
+
+    const result = await this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+
+      // `CDB-INTER-2027`, then `-2`, `-3`… — readable in lists, unique per user.
+      const base = `${input.product.toUpperCase()}-${issuerCode(issuer)}-${(input.maturity ?? input.date).slice(0, 4)}`;
+      const taken = new Set(
+        (await tx.select({ symbol: assets.symbol }).from(assets).where(eq(assets.userId, userId))).map((row) => row.symbol),
+      );
+      let symbol = base;
+      for (let n = 2; taken.has(symbol); n++) symbol = `${base}-${n}`;
+
+      const [asset] = await tx
+        .insert(assets)
+        .values({
+          userId,
+          symbol,
+          name: titleName(input.product, issuer, input.indexer, rate, input.maturity ?? null),
+          assetClass: "fixed",
+          // No market series: the curve is the price.
+          quoteCheckedAt: new Date(),
+        })
+        .returning();
+      const [terms] = await tx
+        .insert(fixedIncomeTerms)
+        .values({
+          assetId: asset!.id,
+          product: input.product,
+          issuer,
+          indexer: input.indexer,
+          rate: input.rate,
+          startDate: input.date,
+          maturity: input.maturity ?? null,
+        })
+        .returning();
+      const [created] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          assetId: asset!.id,
+          type: "buy",
+          date: input.date,
+          quantity: formatFixed(units, QTY),
+          price: formatFixed(PU_START, PRICE),
+          fees: "0",
+        })
+        .returning();
+      return entryView(toEntryRow(created!), toAssetRow(asset!, terms));
+    });
+    // An application older than the oldest entry needs CDI further back.
+    this.market.refreshSoon();
+    return result;
+  }
+
+  /**
+   * What redeeming would yield on `date`: PU on the curve, units, gross,
+   * tax withheld, net. The same function backs the save, so the preview is
+   * exactly what gets recorded.
+   */
+  private async planRedemption(userId: string, assetId: string, input: RedemptionInput, executor: Executor) {
+    if (input.date > this.today()) throw new BadRequestException("A data não pode estar no futuro.");
+    const data = await this.load(userId, executor);
+    const asset = data.assets.find((item) => item.id === assetId);
+    if (!asset?.fixedIncome) throw new NotFoundException("Aplicação não encontrada.");
+    const info = asset.fixedIncome;
+    if (input.date < info.start) throw new BadRequestException("A data é anterior à aplicação.");
+
+    const curves = await this.curves([asset], input.date);
+    const curve = curves.get(asset.id);
+    const pu = curve ? puOn(curve, input.date) : null;
+    if (pu === null) {
+      throw new ConflictException(
+        info.indexer === "ipca"
+          ? "Sem IPCA sincronizado para calcular o valor. Ligue as cotações (MARKET_DATA=on) e tente de novo."
+          : "Sem CDI sincronizado para calcular o valor. Ligue as cotações (MARKET_DATA=on) e tente de novo.",
+      );
+    }
+
+    // What was held on that date, and what it cost.
+    const holding = replay(data.entries.filter((entry) => entry.assetId === asset.id && entry.date <= input.date)).get(asset.id);
+    if (!holding || holding.quantity === 0n) throw new ConflictException("Não há saldo nesta aplicação na data informada.");
+
+    const available = amount(holding.quantity, pu);
+    const asked = input.amount === undefined ? null : parseFixed(input.amount, MONEY);
+    if (asked !== null && asked > available) {
+      throw new ConflictException(
+        `O valor pedido é maior que o saldo bruto na data (${BRL.format(Number(formatFixed(available, MONEY)))}).`,
+      );
+    }
+    // Whatever is within a cent of the balance redeems everything: no dust left behind.
+    const quantity =
+      asked === null || available - asked <= 1n
+        ? holding.quantity
+        : divRound(asked * 10n ** BigInt(QTY + PRICE - MONEY), pu);
+    const gross = amount(quantity, pu);
+    const cost = rescale(
+      quantity === holding.quantity ? holding.costExact : divRound(holding.costExact * quantity, holding.quantity),
+      EXACT,
+      MONEY,
+    );
+    const tax = incomeTax(info.product, gross - cost, daysBetween(info.start, input.date));
+    return { asset, pu, quantity, gross, cost, tax, available, total: quantity === holding.quantity };
+  }
+
+  async previewRedemption(userId: string, assetId: string, input: RedemptionInput) {
+    const plan = await this.planRedemption(userId, assetId, input, this.db);
+    return {
+      unitPrice: formatFixed(plan.pu, PRICE),
+      quantity: formatTrimmed(plan.quantity, QTY),
+      available: formatFixed(plan.available, MONEY),
+      gross: formatFixed(plan.gross, MONEY),
+      cost: formatFixed(plan.cost, MONEY),
+      incomeTax: formatFixed(plan.tax, MONEY),
+      net: formatFixed(plan.gross - plan.tax, MONEY),
+      total: plan.total,
+    };
+  }
+
+  /** Records the redemption as a sale at the curve's PU, with the tax as its cost. */
+  async redeem(userId: string, assetId: string, input: RedemptionInput) {
+    return this.db.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const plan = await this.planRedemption(userId, assetId, input, tx);
+      const [created] = await tx
+        .insert(entries)
+        .values({
+          userId,
+          assetId,
+          type: "sell",
+          date: input.date,
+          quantity: formatFixed(plan.quantity, QTY),
+          price: formatFixed(plan.pu, PRICE),
+          fees: formatFixed(plan.tax, MONEY),
+        })
+        .returning();
+      const data = await this.load(userId, tx);
+      this.assertConsistent(data.assets, data.entries);
+      return entryView(toEntryRow(created!), plan.asset);
     });
   }
 

@@ -218,6 +218,57 @@ export type Position = {
    * provavelmente está errada a partir dessa data.
    */
   pendingSplit?: { date: string; from: number; to: number } | null;
+  /** Renda fixa bancária: o contrato de onde sai a curva do preço. */
+  fixedIncome?: FixedIncomeTerms | null;
+};
+
+export const FIXED_INCOME_PRODUCTS = ["cdb", "lci", "lca", "lc"] as const;
+export type FixedIncomeProduct = (typeof FIXED_INCOME_PRODUCTS)[number];
+
+export const FIXED_INCOME_INDEXERS = ["cdi", "pre", "ipca"] as const;
+export type FixedIncomeIndexer = (typeof FIXED_INCOME_INDEXERS)[number];
+
+export type FixedIncomeTerms = {
+  product: FixedIncomeProduct;
+  issuer: string;
+  indexer: FixedIncomeIndexer;
+  /** % do CDI, % a.a. prefixado, ou spread sobre o IPCA. */
+  rate: number;
+  /** Data da aplicação, `AAAA-MM-DD`. */
+  start: string;
+  maturity: string | null;
+  /** LCI e LCA: isentas de IR para pessoa física. */
+  taxExempt: boolean;
+  /** IR estimado num resgate total hoje. */
+  incomeTax: Decimal;
+};
+
+/** Uma aplicação nova em CDB, LCI, LCA ou LC. */
+export type NewApplication = {
+  product: FixedIncomeProduct;
+  issuer: string;
+  indexer: FixedIncomeIndexer;
+  rate: Decimal;
+  date: string;
+  maturity: string | null;
+  amount: Decimal;
+};
+
+/** Resgate: valor bruto, ou tudo quando `amount` não vem. */
+export type RedemptionRequest = { date: string; amount?: Decimal };
+
+export type RedemptionPreview = {
+  /** PU na curva, na data. */
+  unitPrice: Decimal;
+  quantity: Decimal;
+  /** Saldo bruto na data. */
+  available: Decimal;
+  gross: Decimal;
+  cost: Decimal;
+  incomeTax: Decimal;
+  net: Decimal;
+  /** O resgate leva a aplicação inteira. */
+  total: boolean;
 };
 
 /**
@@ -245,6 +296,7 @@ export type WalletClassGroup = {
 
 /** Ativo que pode receber lançamento — o que existe para escolher no formulário. */
 export type AssetOption = {
+  id: string;
   symbol: string;
   name: string;
   assetClass: AssetClass;
@@ -253,6 +305,8 @@ export type AssetOption = {
   avatar: string;
   /** Quanto se tem hoje — o formulário avisa antes de uma venda maior. */
   quantity: Decimal;
+  /** Renda fixa bancária: resgata-se por valor, não por quantidade e preço. */
+  fixedIncome: { product: FixedIncomeProduct; maturity: string | null } | null;
 };
 
 export const ENTRY_TYPES = ["buy", "sell", "split"] as const;

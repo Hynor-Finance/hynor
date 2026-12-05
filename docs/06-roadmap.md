@@ -334,9 +334,35 @@ investimento:
 Tudo isso entra na mesma carteira, na mesma alocação e no mesmo TWR — não é uma
 tela à parte.
 
+**Feito: renda fixa bancária.** Cada aplicação é um ativo próprio da classe Renda
+Fixa, com o contrato em `fixed_income_terms` e uma compra de `valor / 1000`
+unidades a R$ 1.000. O preço de cada dia é o PU da curva
+(`api/src/portfolio/fixed-income.ts`), entregue ao `PriceBook` como se fosse
+cotação — carteira, gráfico, TWR e TIR não ganharam um segundo caminho. O resgate
+grava uma venda ao PU da data, com o IR regressivo como custo; a prévia que a tela
+mostra sai da mesma função que grava.
+
+- **O calendário é a própria série do CDI.** Ela tem um ponto por dia útil,
+  feriados incluídos; fora dela (hoje, antes da publicação, ou sem cotações),
+  valem os dias de semana. O CDI de D rende de D para o dia útil seguinte: uma
+  aplicação de segunda vale a taxa de segunda na terça.
+- **Depois do último CDI publicado, a última taxa se repete.** O BCB publica no dia
+  seguinte; sem isso o PU de hoje ficaria um dia atrás do da corretora.
+- **IPCA (`bcb:433`) é mensal e distribuído pelos dias corridos do mês**, com o
+  último mês publicado no lugar da projeção. A ANBIMA usa dias úteis e IPCA
+  projetado: a diferença aparece nos centavos.
+- **IOF dos primeiros 30 dias não é calculado.** É raro, e a nota da corretora diz o
+  valor exato.
+- Sem CDI sincronizado, um título pós-fixado fica no valor aplicado em vez de
+  aparecer com rentabilidade zero, e o resgate pede para ligar as cotações. O
+  prefixado é sempre avaliado.
+
+Falta: previdência e fundos, caixa e reserva, metas.
+
 ### Próximas
 
-5. **Investimentos fora da bolsa e metas** — ver acima.
+5. **Investimentos fora da bolsa e metas** — renda fixa bancária feita; faltam
+   previdência e fundos, caixa e reserva, metas.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

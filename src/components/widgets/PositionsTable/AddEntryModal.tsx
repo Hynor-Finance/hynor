@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "@/components/auth/form";
 import { TickerCombobox, useDebounced } from "@/components/widgets/PositionsTable/TickerCombobox";
+import { ApplicationFields, RedemptionFields, useApplicationForm, useRedemptionForm } from "@/components/widgets/PositionsTable/FixedIncomeFields";
 import { useAddWalletEntry, useAssetCatalog, usePriceOn } from "@/hooks/queries";
 import { ASSET_CLASS_LABEL } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
@@ -84,7 +85,7 @@ const ASSET_TYPES: { value: AssetClass; label: string; placeholder: string }[] =
   { value: "reits-us", label: "REITs", placeholder: "Ticker ou nome: O, Realty Income…" },
   { value: "crypto", label: "Cripto", placeholder: "Sigla ou nome: BTC, Ethereum…" },
   { value: "treasury", label: "Tesouro", placeholder: "Título: Tesouro Selic 2029…" },
-  { value: "fixed", label: "Renda fixa", placeholder: "Nome: CDB Banco X 2027…" },
+  { value: "fixed", label: "Renda fixa", placeholder: "Aplicação na carteira: CDB, LCI…" },
   { value: "funds", label: "Fundos", placeholder: "Nome do fundo…" },
   { value: "other", label: "Outros", placeholder: "Código ou nome do ativo…" },
 ];
@@ -101,6 +102,8 @@ const TYPES = [
 export type EntryPreset = {
   assetClass: AssetClass;
   symbol: string;
+  /** Tipo inicial; sem ele, compra. */
+  type?: EntryType;
 };
 
 /**
@@ -141,7 +144,7 @@ export function AddEntryModal({
   const catalog = useAssetCatalog();
   const mutation = useAddWalletEntry();
 
-  const [type, setType] = useState<EntryType>("buy");
+  const [type, setType] = useState<EntryType>(preset?.type ?? "buy");
   const [symbolText, setSymbolText] = useState(preset?.symbol ?? "");
   const [newClass, setNewClass] = useState<AssetClass>(preset?.assetClass ?? "stocks");
   const [name, setName] = useState("");
@@ -184,6 +187,16 @@ export function AddEntryModal({
   const from = Number(ratioFrom);
   const to = Number(ratioTo);
 
+  /*
+    Renda fixa bancária não se negocia por quantidade e preço: aplica-se um
+    valor com uma taxa, e resgata-se um valor pela curva. Os dois modos trocam
+    os campos e o envio; o resto do formulário (tipo, data) é o mesmo.
+  */
+  const applying = type === "buy" && newClass === "fixed";
+  const redeeming = type === "sell" && Boolean(known?.fixedIncome);
+  const application = useApplicationForm(date);
+  const redemption = useRedemptionForm(redeeming ? known!.id : null, date);
+
   const tooMuch = type === "sell" && known && quantityValue ? exceeds(quantityValue, known.quantity) : false;
 
   /**
@@ -203,8 +216,14 @@ export function AddEntryModal({
       ? Boolean(known) && validRatio
       : Boolean(quantityValue && /[1-9]/.test(quantityValue) && priceValue && /[1-9]/.test(priceValue)));
 
+  const canSubmit = applying ? application.valid : redeeming ? redemption.valid : valid;
+  const pending = mutation.isPending || application.mutation.isPending || redemption.mutation.isPending;
+  const failure = applying ? application.mutation.error : redeeming ? redemption.mutation.error : mutation.error;
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (applying) return application.submit(onClose);
+    if (redeeming) return redemption.submit(onClose);
     if (!valid) return;
 
     const base = { symbol, assetClass, date, name: isNew && name.trim() ? name.trim() : undefined };
@@ -306,7 +325,7 @@ export function AddEntryModal({
             </div>
           </fieldset>
 
-          <div>
+          <div hidden={applying}>
             <label className={LABEL} htmlFor={`${titleId}-symbol`}>
               {UNQUOTED.has(newClass) ? "Ativo" : `Ativo · ${ASSET_CLASS_LABEL[newClass]}`}
             </label>
@@ -346,9 +365,10 @@ export function AddEntryModal({
             </p>
           </div>
 
-          <div>
+          {/* Na aplicação, a data desce para o lado do emissor, abaixo do produto. */}
+          <div className={cn(applying && "sm:order-1")}>
             <label className={LABEL} htmlFor={`${titleId}-date`}>
-              {type === "split" ? "Data do desdobramento" : "Data da transação"}
+              {type === "split" ? "Data do desdobramento" : applying ? "Data da aplicação" : redeeming ? "Data do resgate" : "Data da transação"}
             </label>
             <input
               id={`${titleId}-date`}
@@ -360,7 +380,7 @@ export function AddEntryModal({
             />
           </div>
 
-          {isNew && type === "buy" && (
+          {isNew && type === "buy" && !applying && (
             <>
               <div className="sm:col-span-2">
                 <label className={cn(LABEL, "flex items-baseline justify-between gap-2")} htmlFor={`${titleId}-name`}>
@@ -379,7 +399,11 @@ export function AddEntryModal({
             </>
           )}
 
-          {type === "split" ? (
+          {applying ? (
+            <ApplicationFields form={application} idPrefix={titleId} labelClass={LABEL} fieldClass={FIELD} />
+          ) : redeeming ? (
+            <RedemptionFields form={redemption} idPrefix={titleId} labelClass={LABEL} />
+          ) : type === "split" ? (
             <fieldset className="sm:col-span-2">
               <legend className={LABEL}>Proporção</legend>
               <div className="flex items-center gap-3">
@@ -472,7 +496,7 @@ export function AddEntryModal({
           )}
         </div>
 
-        {type !== "split" && (
+        {type !== "split" && !applying && !redeeming && (
           <p className="border-border bg-surface-sunken rounded-card mt-6 flex items-center justify-between gap-4 border px-4 py-3">
             <span className="text-14 font-medium">{type === "buy" ? "Valor pago" : "Valor recebido"}</span>
             <span data-sensitive className="text-16 font-semibold tabular-nums">
@@ -481,9 +505,9 @@ export function AddEntryModal({
           </p>
         )}
 
-        {mutation.isError && (
+        {failure && (
           <p role="alert" className="text-13 text-down mt-4">
-            {errorMessage(mutation.error)}
+            {errorMessage(failure)}
           </p>
         )}
 
@@ -502,11 +526,11 @@ export function AddEntryModal({
           */}
           <button
             type="submit"
-            disabled={!valid || mutation.isPending}
+            disabled={!canSubmit || pending}
             className="text-14 bg-text text-bg flex h-11 items-center gap-2 rounded-full px-5 font-medium press hover:opacity-90 disabled:opacity-40"
           >
             <Plus size={16} strokeWidth={2.5} aria-hidden />
-            {mutation.isPending ? "Registrando…" : "Adicionar lançamento"}
+            {pending ? "Registrando…" : applying ? "Registrar aplicação" : redeeming ? "Registrar resgate" : "Adicionar lançamento"}
           </button>
         </div>
       </form>

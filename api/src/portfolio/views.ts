@@ -11,6 +11,7 @@
 import { CLASS_AVATAR, CLASS_LABEL, ASSET_CLASSES, type AssetClass } from "./asset-classes.ts";
 import { amount, formatFixed, formatTrimmed, MONEY, percent, PRICE, QTY } from "./decimal.ts";
 import { averagePrice, replay, valueOf, valueSeries, type Holding, type LedgerEntry } from "./ledger.ts";
+import { daysBetween, incomeTax, TAX_EXEMPT, type Terms } from "./fixed-income.ts";
 import { addDays as addCalendarDays, markPrice, type Mark, type PriceBook } from "./performance.ts";
 
 export type AssetRow = {
@@ -20,7 +21,28 @@ export type AssetRow = {
   assetClass: AssetClass;
   /** Market series behind it, if any (`market_series.key`). */
   quoteSeries?: string | null;
+  /** Bank fixed income: the contract its price curve comes from. */
+  fixedIncome?: FixedIncomeInfo | null;
 };
+
+export type FixedIncomeInfo = Terms & { issuer: string };
+
+/** The contract as the screen shows it, and the tax a redemption today would withhold. */
+function fixedIncomeView(info: FixedIncomeInfo | null | undefined, gain: bigint, today: string) {
+  if (!info) return null;
+  const tax = incomeTax(info.product, gain, daysBetween(info.start, today));
+  return {
+    product: info.product,
+    issuer: info.issuer,
+    indexer: info.indexer,
+    rate: info.rate,
+    start: info.start,
+    maturity: info.maturity,
+    taxExempt: TAX_EXEMPT.has(info.product),
+    /** Estimated income tax on a full redemption today. Scale 2. */
+    incomeTax: money(tax),
+  };
+}
 
 /** Splits the source reports, by series key. */
 export type SplitEvents = Map<string, { date: string; from: number; to: number }[]>;
@@ -135,6 +157,7 @@ export function buildWallet(assets: AssetRow[], entries: EntryRow[], market?: Ma
     priceDate: mark.date,
     priceSource: mark.source,
     pendingSplit: pendingSplit(asset, entries, market),
+    fixedIncome: fixedIncomeView(asset.fixedIncome, value - holding.cost, market?.today ?? mark.date),
   }));
 
   const groups = ASSET_CLASSES.flatMap((assetClass) => {
@@ -202,6 +225,7 @@ export function buildCatalog(assets: AssetRow[], entries: EntryRow[], market?: M
   return [...assets]
     .sort((a, b) => a.symbol.localeCompare(b.symbol))
     .map((asset) => ({
+      id: asset.id,
       symbol: asset.symbol,
       name: asset.name,
       assetClass: asset.assetClass,
@@ -216,6 +240,8 @@ export function buildCatalog(assets: AssetRow[], entries: EntryRow[], market?: M
       avatar: CLASS_AVATAR[asset.assetClass],
       /** What is held now — the entry form uses it to warn before an oversell. */
       quantity: quantity(holdings.get(asset.id)?.quantity ?? 0n),
+      /** Bank fixed income is redeemed by value, not traded by quantity and price. */
+      fixedIncome: asset.fixedIncome ? { product: asset.fixedIncome.product, maturity: asset.fixedIncome.maturity } : null,
     }));
 }
 

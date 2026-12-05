@@ -16,6 +16,9 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  addApplication,
+  previewRedemption,
+  redeemApplication,
   addWalletEntry,
   commitImport,
   deleteWalletEntry,
@@ -71,8 +74,11 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  NewApplication,
   NewWalletEntry,
   Profile,
+  RedemptionPreview,
+  RedemptionRequest,
   RecommendedPortfolio,
   Wallet,
   WalletEntry,
@@ -225,6 +231,37 @@ function useInvalidateLedger() {
 export function useAddWalletEntry(): UseMutationResult<WalletEntry, Error, NewWalletEntry> {
   const invalidate = useInvalidateLedger();
   return useMutation({ mutationFn: addWalletEntry, onSuccess: invalidate });
+}
+
+export function useAddApplication(): UseMutationResult<WalletEntry, Error, NewApplication> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: addApplication, onSuccess: invalidate });
+}
+
+/**
+ * Quanto um resgate renderia: PU na curva, IR e líquido, calculados pela API
+ * — a mesma conta que grava, então a prévia é exatamente o que entra.
+ */
+export function useRedemptionPreview(
+  assetId: string | null,
+  request: RedemptionRequest,
+  enabled: boolean,
+): UseQueryResult<RedemptionPreview> {
+  return useQuery({
+    queryKey: queryKeys.redemption(assetId ?? "", request.date, request.amount ?? "all"),
+    queryFn: () => previewRedemption(assetId!, request),
+    enabled: enabled && assetId !== null && /^\d{4}-\d{2}-\d{2}$/.test(request.date),
+    retry: false,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useRedeemApplication(): UseMutationResult<WalletEntry, Error, { assetId: string } & RedemptionRequest> {
+  const invalidate = useInvalidateLedger();
+  return useMutation({
+    mutationFn: ({ assetId, ...request }) => redeemApplication(assetId, request),
+    onSuccess: invalidate,
+  });
 }
 
 export function useDeleteWalletEntry(): UseMutationResult<{ status: "deleted" }, Error, string> {

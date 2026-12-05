@@ -20,7 +20,10 @@ const shortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T00:00:00
 
 /** Cripto precisa de casas; ação e cota, não. */
 function quantityOf(position: Position) {
-  return formatQuantity(position.quantity, position.assetClass === "crypto" ? 8 : 0);
+  // Cripto e renda fixa (unidades de R$ 1.000, fracionadas a cada resgate) têm casas decimais.
+  if (position.assetClass === "crypto") return formatQuantity(position.quantity, 8);
+  if (position.fixedIncome) return formatQuantity(position.quantity, 2);
+  return formatQuantity(position.quantity, 0);
 }
 
 /**
@@ -189,7 +192,7 @@ export function AssetsTable({
               <td className="py-3 pr-1 pl-4 text-right">
                 <AssetOptionsMenu
                   label={position.symbol}
-                  items={assetMenuItems(position.symbol, () => onAddEntry(position), router.push)}
+                  items={assetMenuItems(position.symbol, () => onAddEntry(position), router.push, Boolean(position.fixedIncome))}
                 />
               </td>
             </tr>

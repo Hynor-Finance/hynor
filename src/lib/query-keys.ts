@@ -28,6 +28,7 @@ export const queryKeys = {
   wallet: ["wallet"] as const,
   assetCatalog: ["wallet", "catalog"] as const,
   imports: ["wallet", "imports"] as const,
+  redemption: (assetId: string, date: string, amount: string) => ["wallet", "redemption", assetId, date, amount] as const,
 
   history: ["history"] as const,
 

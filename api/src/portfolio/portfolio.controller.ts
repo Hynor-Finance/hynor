@@ -6,6 +6,7 @@ import type { AuthContext } from "../auth/auth.service.ts";
 import { Auth } from "../auth/session.guard.ts";
 import { parseBody } from "../common/http.ts";
 import { ASSET_CLASSES } from "./asset-classes.ts";
+import { INDEXERS, PRODUCTS } from "./fixed-income.ts";
 import { PERIODS, type Period } from "./performance.ts";
 import { PortfolioService } from "./portfolio.service.ts";
 
@@ -63,6 +64,22 @@ const ImportBody = z.object({
   classes: z.record(z.string(), z.enum(ASSET_CLASSES)).default({}),
 });
 
+const ApplicationBody = z.object({
+  product: z.enum(PRODUCTS, "Produto inválido."),
+  issuer: z.string().trim().min(1, "Informe o emissor.").max(80, "Nome do emissor longo demais."),
+  indexer: z.enum(INDEXERS, "Indexador inválido."),
+  rate: decimal(5, 4, "Taxa").refine((value) => Number(value) <= 1000, "Taxa fora do razoável."),
+  date: isoDate,
+  maturity: isoDate.nullish(),
+  amount: positive(decimal(13, 2, "Valor"), "O valor"),
+});
+
+const RedemptionBody = z.object({
+  date: isoDate,
+  /** Gross amount. Absent = everything. */
+  amount: positive(decimal(13, 2, "Valor"), "O valor").optional(),
+});
+
 const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
 
 const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
@@ -101,6 +118,22 @@ export class PortfolioController {
   async deleteEntry(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string) {
     await this.portfolio.deleteEntry(user.id, id);
     return { status: "deleted" as const };
+  }
+
+  @Post("wallet/fixed-income")
+  addApplication(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.addApplication(user.id, parseBody(ApplicationBody, body));
+  }
+
+  @Post("wallet/fixed-income/:id/redemption/preview")
+  @HttpCode(200)
+  previewRedemption(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.portfolio.previewRedemption(user.id, id, parseBody(RedemptionBody, body));
+  }
+
+  @Post("wallet/fixed-income/:id/redemption")
+  redeem(@Auth() { user }: AuthContext, @Param("id", new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.portfolio.redeem(user.id, id, parseBody(RedemptionBody, body));
   }
 
   @Get("history")

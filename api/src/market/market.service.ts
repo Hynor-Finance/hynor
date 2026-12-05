@@ -76,6 +76,7 @@ const BENCHMARKS: { key: string; provider: Provider; remoteId: string }[] = [
   { key: SERIES.ibovespa, provider: "yahoo", remoteId: "^BVSP" },
   { key: SERIES.cdi, provider: "bcb", remoteId: "12" },
   { key: SERIES.usdbrl, provider: "bcb", remoteId: "1" },
+  { key: SERIES.ipca, provider: "bcb", remoteId: "433" },
 ];
 
 /**
@@ -264,6 +265,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     for (const benchmark of BENCHMARKS) await this.ensureSeries(benchmark.key, benchmark.provider, benchmark.remoteId);
     const firsts = new Map<string, string>(firstByKey.map((row) => [row.key!, row.first!]));
     for (const benchmark of BENCHMARKS) firsts.set(benchmark.key, overall.first);
+    // Monthly, dated the 1st: the first entry's month needs its own point.
+    firsts.set(SERIES.ipca, addDays(`${overall.first.slice(0, 7)}-01`, -1));
 
     const rows = await this.db.select().from(marketSeries).where(inArray(marketSeries.key, [...firsts.keys()]));
     const today = this.today();
@@ -493,6 +496,16 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     const start = addDays(from, -10);
     const [cdi, ibovespa] = await Promise.all([this.points(SERIES.cdi, start), this.points(SERIES.ibovespa, start)]);
     return { cdi, ibovespa };
+  }
+
+  /** CDI and IPCA from `from` on: the curves of bank fixed income. */
+  async curveInputs(from: string): Promise<{ cdi: SeriesPoints; ipca: SeriesPoints }> {
+    // IPCA is monthly: the month of `from` needs its own 1st.
+    const [cdi, ipca] = await Promise.all([
+      this.points(SERIES.cdi, addDays(from, -10)),
+      this.points(SERIES.ipca, addDays(`${from.slice(0, 7)}-01`, -40)),
+    ]);
+    return { cdi, ipca };
   }
 
   async splits(keys: string[]): Promise<Map<string, Split[]>> {

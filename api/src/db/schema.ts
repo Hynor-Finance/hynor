@@ -25,6 +25,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { ASSET_CLASSES } from "../portfolio/csv.ts";
+import { INDEXERS, PRODUCTS } from "../portfolio/fixed-income.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -180,8 +181,32 @@ export const entries = pgTable(
   ],
 );
 
+/**
+ * Contract of a bank fixed-income application (CDB, LCI, LCA, LC). The asset
+ * has no quote; its price is the curve these terms describe
+ * (`portfolio/fixed-income.ts`), recomputed on every read like the ledger.
+ */
+export const fixedIncomeTerms = pgTable(
+  "fixed_income_terms",
+  {
+    assetId: uuid("asset_id")
+      .primaryKey()
+      .references(() => assets.id, { onDelete: "cascade" }),
+    product: text("product", { enum: PRODUCTS }).notNull(),
+    issuer: text("issuer").notNull(),
+    indexer: text("indexer", { enum: INDEXERS }).notNull(),
+    /** % of CDI, % a.a. prefixed, or spread over IPCA — see `Terms.rate`. */
+    rate: numeric("rate", { precision: 9, scale: 4 }).notNull(),
+    /** Application date: PU is R$ 1.000 here. */
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    maturity: date("maturity", { mode: "string" }),
+  },
+  (table) => [check("fixed_income_rate", sql`${table.rate} >= 0`)],
+);
+
 export type Asset = typeof assets.$inferSelect;
 export type Entry = typeof entries.$inferSelect;
+export type FixedIncomeTerms = typeof fixedIncomeTerms.$inferSelect;
 
 // --------------------------------------------------------------------- market
 

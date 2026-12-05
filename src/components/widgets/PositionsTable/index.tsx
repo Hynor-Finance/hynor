@@ -229,6 +229,8 @@ export function PositionsTable({ className }: { className?: string }) {
                               setPreset({
                                 assetClass: position.assetClass,
                                 symbol: position.symbol,
+                                // Aplicação com taxa: o menu oferece o resgate.
+                                type: position.fixedIncome ? "sell" : undefined,
                               })
                             }
                           />
