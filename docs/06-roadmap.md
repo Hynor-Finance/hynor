@@ -311,7 +311,7 @@ classe, recibos de subscrição, resposta embrulhada em string, dividendo desfei
 do desdobramento) e da conta (data-com, retenção, PTAX, janela de 12 meses);
 carteira de teste com ITSA4, MXRF11, TAEE11, AAPL34 e AAPL contra as fontes reais.
 
-### Etapa 5 — Investimentos fora da bolsa e metas
+### Etapa 5 — Investimentos fora da bolsa e metas ✅
 
 O Hynor é sobre investimentos, não sobre patrimônio. Imóveis, veículos e dívidas
 ficam fora: não têm cotação, viveriam de valor digitado à mão e envelheceriam, e
