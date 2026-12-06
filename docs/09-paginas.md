@@ -12,7 +12,8 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Imposto de renda, Relatórios |
 | `/educacao` | Educação | Glossário, Modelos de distribuição |
-| `/perfil` | Perfil | Sua conta, Preferências, Últimas atividades |
+| `/perfil` | Perfil | Sua conta, Segurança, Backup dos dados, Preferências, Últimas atividades |
+| `/comecar` | Primeiros passos | Os três passos depois da instalação (fora da dock) |
 
 **Reaproveitar é a regra.** `PortfolioPerformance` aparece em três rotas,
 `MarketSentiment` no painel, `TradingActivity` em duas, `DividendsChart` em duas. Não são

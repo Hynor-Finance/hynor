@@ -33,6 +33,11 @@ Abra `http://localhost:3000`. A primeira tela é **Configurar**: cria a conta
 principal. Ela só existe enquanto não há conta nenhuma — a API recusa um segundo
 setup, mesmo com duas abas disputando (trava consultiva no Postgres).
 
+**Uma segunda instalação na mesma máquina** (para testar uma versão, por exemplo) vai
+em outra pasta, com outro nome de projeto e outra porta: `WEB_PORT=3200` no `.env`
+dela e `docker compose -p hynor-teste up -d`. O nome do projeto separa containers e
+volume; nunca aponte duas instalações para o mesmo volume.
+
 > **Crie a conta antes de expor a porta.** Até o setup, quem chegar primeiro vira
 > dono. Por isso o Compose publica só em `127.0.0.1`.
 
@@ -44,9 +49,22 @@ docker compose up -d --build
 ```
 
 As migrations do banco (`api/drizzle/`) rodam sozinhas a cada boot da API, de forma
-idempotente. Não há passo manual.
+idempotente. Não há passo manual. Antes de atualizar, baixe um backup pelo Perfil
+(ou o `pg_dump` abaixo): uma migration não tem volta.
 
 ## Backup
+
+### Pelo painel
+
+**Perfil → Backup dos dados → Baixar backup** gera `hynor-backup-AAAA-MM-DD.json`
+com os ativos, os lançamentos, os contratos de renda fixa, as metas e o layout do
+Início. É o caminho para levar a carteira para outra instalação ou outra conta.
+
+**Restaurar de um arquivo** mostra o que há no arquivo, pede a senha de novo e
+**substitui** a carteira da conta. A conta em si (senha, 2FA, sessões), o histórico
+de importações e as cotações não vão no arquivo.
+
+### O banco inteiro
 
 Os dados estão no volume `pgdata`. Backup:
 

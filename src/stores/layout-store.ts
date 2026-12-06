@@ -13,9 +13,8 @@ type LayoutState = {
   /** Ids na ordem, nunca coordenadas. Vazio = ainda nao personalizado. */
   order: string[];
   /**
-   * **Unica funcao de escrita do layout.** Na fase 2 a sincronizacao com a
-   * coluna `layout` em JSONB acontece aqui dentro — nenhum componente precisa
-   * saber que a ordem passou a viajar pela rede.
+   * **Unica funcao de escrita do layout.** A `LayoutSync` observa o store e
+   * grava na conta: nenhum componente precisa saber que a ordem viaja pela rede.
    */
   setOrder: (order: string[]) => void;
   /**

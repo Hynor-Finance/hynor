@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Shell } from "@/components/layout/Shell";
+import { BackupCard } from "@/components/widgets/BackupCard";
 import { PreferencesCard } from "@/components/widgets/PreferencesCard";
 import { ProfileCard } from "@/components/widgets/ProfileCard";
 import { RecentActivity } from "@/components/widgets/RecentActivity";
@@ -8,7 +9,7 @@ import { SecurityCard } from "@/components/widgets/SecurityCard";
 
 export const metadata: Metadata = {
   title: "Perfil · Hynor",
-  description: "Sua conta, corretoras conectadas e preferências do dispositivo.",
+  description: "Sua conta, segurança, backup e preferências do dispositivo.",
 };
 
 /**
@@ -25,6 +26,9 @@ export default function ProfilePage() {
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
           <ProfileCard />
           <SecurityCard />
+          <div id="backup" className="scroll-mt-24">
+            <BackupCard />
+          </div>
         </div>
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
           <PreferencesCard />

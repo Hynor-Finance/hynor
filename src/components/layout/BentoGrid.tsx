@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ResizeHandle, type HandlePlacement } from "@/components/layout/ResizeHandle";
 import { SortableSlot } from "@/components/layout/SortableSlot";
+import { DividendsSummary } from "@/components/widgets/DividendsSummary";
 import { MarketHighlights } from "@/components/widgets/MarketHighlights";
 import { MarketSentiment } from "@/components/widgets/MarketSentiment";
 import { PortfolioCard } from "@/components/widgets/PortfolioCard";
@@ -91,11 +92,8 @@ export const CATALOG: WidgetEntry[] = [
     minHeight: 220,
     minSpan: 3,
   },
-  {
-    id: "protection",
-    title: "Proteja seu patrimônio",
-    note: "Etapa 8 adiada · conteúdo a definir",
-  },
+  // No lugar do antigo "Proteja seu patrimônio", que era só um enfeite.
+  { id: "dividends", title: "Proventos", render: DividendsSummary, minHeight: 200 },
   { id: "trading-activity", title: "Atividade de negociação", render: TradingActivity, minHeight: 200 },
   { id: "quick-actions", title: "Ações rápidas", render: QuickActions, minHeight: 190 },
   {

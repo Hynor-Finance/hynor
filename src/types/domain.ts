@@ -699,10 +699,27 @@ export type InvestorGoals = {
 };
 
 /** O que está gravado na API. `targets` nulo: nunca salvo, vale o padrão do painel. */
+/** Layout do painel inicial, gravado por conta. */
+export type DashboardLayout = {
+  order: string[];
+  hidden: string[];
+  spans: Partial<Record<"left" | "center" | "right", number>>;
+  heights: Record<string, number>;
+};
+
 export type InvestorPlan = {
   targets: TargetSliceInput[] | null;
   goals: InvestorGoals;
+  layout: DashboardLayout | null;
 };
+
+/**
+ * Backup da conta. O painel só baixa e devolve o arquivo: quem lê e valida é
+ * a API. Por isso o conteúdo fica opaco aqui.
+ */
+export type BackupFile = { format: "hynor-backup"; version: number; exportedAt: string; assets: unknown[]; entries: unknown[] };
+
+export type RestoreResult = { assets: number; entries: number };
 
 /** Cada meta contra a carteira. Meta não definida vem nula. */
 export type GoalProgress = {

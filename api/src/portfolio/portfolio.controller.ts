@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
 
 import type { AuthContext } from "../auth/auth.service.ts";
 import { Auth } from "../auth/session.guard.ts";
+import { verifyPassword } from "../auth/password.ts";
 import { parseBody } from "../common/http.ts";
+import { BackupSchema, LayoutSchema } from "./backup.ts";
 import { ASSET_CLASSES } from "./asset-classes.ts";
 
 /** Cash accounts open through their own route, with the terms that price them. */
@@ -136,6 +138,11 @@ const TreasuryTaxBody = z.object({
   price: positive(decimal(12, 6, "Preço"), "O preço"),
 });
 
+const RestoreBody = z.object({
+  password: z.string().min(1, "Informe a senha.").max(500),
+  backup: BackupSchema,
+});
+
 const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
 
 const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
@@ -216,6 +223,32 @@ export class PortfolioController {
     const wanted = /^\d{4}$/.test(year) ? Number(year) : current;
     if (wanted < 2000 || wanted > current) throw new BadRequestException("Ano inválido.");
     return this.portfolio.incomeTax(user.id, wanted);
+  }
+
+  /** Dashboard layout of this account, so it follows the person between devices. */
+  @Put("plan/layout")
+  saveLayout(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.saveLayout(user.id, parseBody(LayoutSchema, body));
+  }
+
+  /** The account's portfolio as one JSON file. */
+  @Get("wallet/backup")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  backup(@Auth() { user }: AuthContext) {
+    return this.portfolio.exportBackup(user.id);
+  }
+
+  /**
+   * Replaces the portfolio with a backup's. Destructive: asks for the
+   * password again, so an open session left behind cannot do it.
+   */
+  @Post("wallet/backup/restore")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async restore(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    const { password, backup } = parseBody(RestoreBody, body);
+    if (!(await verifyPassword(password, user.passwordHash))) throw new ForbiddenException("Senha incorreta.");
+    return this.portfolio.restoreBackup(user.id, backup);
   }
 
   @Get("plan")

@@ -28,13 +28,13 @@ describe("resolveOrder", () => {
 
   it("acrescenta widget novo ao final, sem mexer no que ja estava", () => {
     const persisted = ["quick-actions", "portfolio"];
-    const withNewcomer = [...CATALOG, "protection"];
+    const withNewcomer = [...CATALOG, "dividends"];
     assert.deepEqual(resolveOrder(persisted, withNewcomer), [
       "quick-actions",
       "portfolio",
       "sentiment",
       "performance",
-      "protection",
+      "dividends",
     ]);
   });
 

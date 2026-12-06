@@ -112,7 +112,7 @@ Fase 2 — back-end e self-hosting:
 - [x] **Etapa 6** — Tesouro Direto real: preço diário, cupons e IR na venda
 - [x] **Etapa 7** — Imposto de renda: apuração mensal, DARF e declaração anual
 - [x] **Etapa 8** — Conteúdo real ou nenhum: sem mock, glossário e modelos versionados
-- [ ] **Etapa 9** — Pronto para distribuir
+- [x] **Etapa 9** — Pronto para distribuir
 
 ## Regras invioláveis
 

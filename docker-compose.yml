@@ -57,5 +57,8 @@ services:
         condition: service_healthy
 
 volumes:
+  # Sem nome fixo: com o projeto "hynor" o volume já se chama `hynor_pgdata`, e
+  # uma segunda instalação na mesma máquina (`docker compose -p outro up`) ganha
+  # um banco próprio. Com nome fixo, as duas abririam o mesmo diretório de
+  # dados ao mesmo tempo — e o Postgres não sobrevive a isso.
   pgdata:
-    name: hynor_pgdata

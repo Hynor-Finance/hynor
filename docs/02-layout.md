@@ -163,7 +163,7 @@ Três faixas verticais, reproduzindo o mockup:
 
 | Coluna | Largura | Widgets |
 | --- | --- | --- |
-| Esquerda | 3 de 10 | Sentimento do mercado, Proteja seu patrimônio, Ações rápidas |
+| Esquerda | 3 de 10 | Sentimento do mercado, Proventos, Ações rápidas |
 | Central | 4 de 10 | Performance da carteira, Atividade de negociação, Destaques do mercado |
 | Direita | 3 de 10 | Meu portfólio, Últimas atividades |
 

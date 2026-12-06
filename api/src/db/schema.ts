@@ -225,6 +225,13 @@ export const investorPlans = pgTable(
     wealthDate: date("wealth_date", { mode: "string" }),
     /** Contribution planned for every month, BRL. */
     monthlyContribution: numeric("monthly_contribution", { precision: 18, scale: 2 }),
+    /** Dashboard layout: widget order, hidden widgets, column widths and heights. Validated on the way in. */
+    layout: jsonb("layout").$type<{
+      order: string[];
+      hidden: string[];
+      spans: Partial<Record<"left" | "center" | "right", number>>;
+      heights: Record<string, number>;
+    }>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

@@ -29,7 +29,10 @@ import type {
   PerformanceSeries,
   Portfolio,
   TradingActivity,
+  BackupFile,
+  DashboardLayout,
   DividendsReport,
+  RestoreResult,
   IncomeTaxReport,
   HistorySummary,
   ImportBatch,
@@ -111,6 +114,18 @@ export function fetchIncomeTax(year: number): Promise<IncomeTaxReport> {
 
 export function fetchPlan(): Promise<InvestorPlan> {
   return request<InvestorPlan>("/plan");
+}
+
+export function saveLayout(layout: DashboardLayout): Promise<InvestorPlan> {
+  return put<InvestorPlan>("/plan/layout", layout);
+}
+
+export function fetchBackup(): Promise<BackupFile> {
+  return request<BackupFile>("/wallet/backup");
+}
+
+export function restoreBackup(password: string, backup: unknown): Promise<RestoreResult> {
+  return send<RestoreResult>("/wallet/backup/restore", { password, backup });
 }
 
 export function saveTargets(targets: TargetSliceInput[]): Promise<InvestorPlan> {

@@ -103,7 +103,8 @@ ativo **inverte completamente**: fundo branco, texto preto.
 ## 3. Proteja seu patrimônio
 
 > Removido na fase 2, etapa 8: o card prometia uma proteção que não existia. A segurança
-> real (2FA, sessões) fica em `/perfil`. A especificação abaixo é histórica.
+> real (2FA, sessões) fica em `/perfil`. Na etapa 9 a posição passou a ser do resumo de
+> Proventos (`DividendsSummary`, id `dividends`). A especificação abaixo é histórica.
 
 Rompe o padrão cromático. Fundo `--gradient-protection`, sem borda.
 

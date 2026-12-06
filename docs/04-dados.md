@@ -237,6 +237,7 @@ fica de fora.
 
 ## Layout persistido
 
-Coluna `layout` em **JSONB** na tabela de usuário, sincronizada com o
-`layout-store` do front. O formato é o mesmo array de ids usado no `localStorage`,
-o que permite migrar sem transformação.
+Coluna `layout` em **JSONB** em `investor_plans`, sincronizada com o
+`layout-store` do front pela `LayoutSync` (`PUT /api/plan/layout`). O formato é o
+mesmo do `localStorage` (`order`, `hidden`, `spans`, `heights`): o layout de quem
+já usava o painel sobe sem transformação no primeiro acesso.

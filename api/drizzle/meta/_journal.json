@@ -50,6 +50,13 @@
       "when": 1796505927984,
       "tag": "0006_treasury_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796518272342,
+      "tag": "0007_dashboard_layout",
+      "breakpoints": true
     }
   ]
 }

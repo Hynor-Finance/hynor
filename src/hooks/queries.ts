@@ -19,7 +19,9 @@ import {
   addApplication,
   depositCash,
   fetchGoalProgress,
+  fetchBackup,
   fetchPlan,
+  restoreBackup,
   fetchIncomeTax,
   fetchTreasuryTax,
   saveGoals,
@@ -54,6 +56,8 @@ import {
 } from "@/lib/api/resources";
 import { queryKeys } from "@/lib/query-keys";
 import type {
+  BackupFile,
+  RestoreResult,
   IncomeTaxReport,
   ActivityEntry,
   AssetOption,
@@ -437,4 +441,17 @@ export function useRecentActivity(limit = 4): UseQueryResult<ActivityEntry[]> {
     queryKey: queryKeys.activity.recent(limit),
     queryFn: () => fetchRecentActivity(limit),
   });
+}
+
+/** Baixa o backup da conta. Mutação, não consulta: é uma ação, e não deve ficar em cache. */
+export function useDownloadBackup(): UseMutationResult<BackupFile, Error, void> {
+  return useMutation({ mutationFn: () => fetchBackup() });
+}
+
+/**
+ * Restaura um backup. Troca a carteira inteira: tudo o que o cache tem fica
+ * velho, e quem chama recarrega a página para os stores lerem o que veio.
+ */
+export function useRestoreBackup(): UseMutationResult<RestoreResult, Error, { password: string; backup: unknown }> {
+  return useMutation({ mutationFn: ({ password, backup }) => restoreBackup(password, backup) });
 }

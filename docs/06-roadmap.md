@@ -503,14 +503,34 @@ dos lançamentos, com as regras da IN RFB 1.585/2015 e da Lei 14.754/2023:
   "Carteiras recomendadas": mesma comparação e o mesmo "usar como minha meta", com o
   aviso de que são ponto de partida e não recomendação.
 
-### Etapa 9 — Pronto para distribuir
+### Etapa 9 — Pronto para distribuir ✅
 
-Layout do painel salvo por usuário na API, backup e restauração pelo painel,
-primeira instalação guiada e um roteiro de atualização testado do zero.
+- [x] **Layout do Início na conta.** Coluna `layout` (JSONB) em `investor_plans`,
+  migration 0007, `PUT /api/plan/layout`. `LayoutSync` faz a ponte com o
+  `layout-store`, como a `PlanSync` faz com as metas: ao entrar, o da API vence;
+  sem nada gravado, o do aparelho sobe; cada mudança grava depois de 800 ms.
+- [x] **Backup e restauração pelo painel** (card no Perfil). `GET
+  /api/wallet/backup` devolve um JSON (`hynor-backup`, versão 1) com ativos,
+  contratos de renda fixa, lançamentos em colunas, metas e layout — cotações não,
+  voltam sozinhas. `POST /api/wallet/backup/restore` pede a senha de novo, valida o
+  arquivo inteiro (ativo repetido, lançamento incompleto, venda maior que a
+  posição) e troca a carteira numa transação só. Exportar, restaurar e exportar de
+  novo dá o mesmo arquivo.
+- [x] **Primeiros passos** (`/comecar`), para onde o Configurar leva: proteger a
+  conta, trazer a carteira, definir metas. Cada passo lê o estado real da conta.
+  Também na paleta de comandos.
+- [x] **Proventos no Início** no lugar do enfeite "Proteja seu patrimônio", a
+  última posição do bento que ainda era placeholder.
+- [x] **Instalação e atualização do zero**: clone do GitHub, `docker compose up`,
+  conta e lançamentos na versão anterior, atualização com `git pull` e
+  `docker compose up -d --build`, dados intactos e migration aplicada.
+- Correção junto: o Configurar mandava para `/entrar` logo depois de criar a conta
+  (o status virava "configurado" antes do redirecionamento); agora só quem chega
+  com a instalação já configurada é mandado embora.
 
 ### Próximas
 
-Etapas 6 a 9, nessa ordem, decididas pelo usuário em 05/12/2026.
+Etapas 6 a 9 concluídas em 05/12/2026, na ordem decidida pelo usuário.
 
 Fora do escopo, por decisão do usuário em 05/12/2026: bens fora do mercado
 financeiro (imóveis, veículos) e dívidas.

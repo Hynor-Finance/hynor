@@ -8,6 +8,7 @@ import {
   FileText,
   GraduationCap,
   HandCoins,
+  ListChecks,
   LayoutGrid,
   PieChart,
   Search,
@@ -38,6 +39,7 @@ const COMMANDS: Command[] = [
   { id: "proventos", label: "Proventos", hint: "Dividendos, JCP e agenda", icon: HandCoins, keywords: "dividendos jcp rendimentos agenda", run: { href: "/proventos" } },
   { id: "relatorios", label: "Relatórios", hint: "Imposto de renda e arquivos", icon: FileText, keywords: "baixar exportar csv imposto renda darf declaracao", run: { href: "/relatorios" } },
   { id: "educacao", label: "Educação", hint: "Glossário e modelos de distribuição", icon: GraduationCap, keywords: "aprender glossario termos modelos perfil", run: { href: "/educacao" } },
+  { id: "comecar", label: "Primeiros passos", hint: "2FA, carteira e metas", icon: ListChecks, keywords: "comecar inicio instalacao onboarding", run: { href: "/comecar" } },
   { id: "perfil", label: "Perfil", hint: "Conta, segurança e preferências", icon: CircleUser, keywords: "conta senha 2fa seguranca preferencias", run: { href: "/perfil" } },
   { id: "privacidade", label: "Alternar modo privacidade", hint: "⌘⇧H", icon: EyeOff, keywords: "esconder valores borrar", run: { action: "privacy" } },
 ];

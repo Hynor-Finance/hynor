@@ -28,8 +28,9 @@ export function SetupForm() {
   const [confirmation, setConfirmation] = useState("");
 
   useEffect(() => {
-    if (status.data && !status.data.needsSetup) router.replace("/entrar");
-  }, [status.data, router]);
+    // Depois do próprio setup o status também passa a "configurado": aí quem manda é o `onSuccess`.
+    if (status.data && !status.data.needsSetup && setup.isIdle) router.replace("/entrar");
+  }, [status.data, router, setup.isIdle]);
 
   const mismatch = confirmation.length > 0 && confirmation !== password;
   const valid = name.trim() && email && password.length >= MIN_PASSWORD && password === confirmation;
@@ -37,7 +38,7 @@ export function SetupForm() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!valid) return;
-    setup.mutate({ name: name.trim(), email, password }, { onSuccess: () => router.replace("/") });
+    setup.mutate({ name: name.trim(), email, password }, { onSuccess: () => router.replace("/comecar") });
   }
 
   return (

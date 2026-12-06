@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, notExists, sql } from "drizzle-orm";
 
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
@@ -14,6 +14,7 @@ import {
   type Entry,
   type FixedIncomeTerms,
 } from "../db/schema.ts";
+import { buildBackup, type Backup, type DashboardLayout } from "./backup.ts";
 import { buildGoalProgress } from "./goals.ts";
 import type { AssetClass } from "./asset-classes.ts";
 import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from "./csv.ts";
@@ -851,7 +852,110 @@ export class PortfolioService {
         wealth: row?.wealthTarget && row.wealthDate ? { amount: row.wealthTarget, date: row.wealthDate } : null,
         monthlyContribution: row?.monthlyContribution ?? null,
       },
+      layout: row?.layout ?? null,
     };
+  }
+
+  async saveLayout(userId: string, layout: DashboardLayout) {
+    await this.db
+      .insert(investorPlans)
+      .values({ userId, layout })
+      .onConflictDoUpdate({ target: investorPlans.userId, set: { layout, updatedAt: new Date() } });
+    return this.investorPlan(userId);
+  }
+
+  // ----------------------------------------------------------------- backup
+
+  /** Everything the account entered, as one file. Market data is public and stays out. */
+  async exportBackup(userId: string): Promise<Backup> {
+    const assetRows = await this.db.select().from(assets).where(eq(assets.userId, userId));
+    const terms = assetRows.length
+      ? await this.db.select().from(fixedIncomeTerms).where(inArray(fixedIncomeTerms.assetId, assetRows.map((asset) => asset.id)))
+      : [];
+    const entryRows = await this.db.select().from(entries).where(eq(entries.userId, userId)).orderBy(entries.seq);
+    const [plan] = await this.db.select().from(investorPlans).where(eq(investorPlans.userId, userId));
+    return buildBackup(
+      {
+        assets: assetRows,
+        terms,
+        entries: entryRows,
+        plan: plan
+          ? {
+              targets: plan.targets ?? null,
+              passiveIncome: plan.passiveIncome,
+              wealthTarget: plan.wealthTarget,
+              wealthDate: plan.wealthDate,
+              monthlyContribution: plan.monthlyContribution,
+              layout: plan.layout ?? null,
+            }
+          : null,
+      },
+      new Date(),
+    );
+  }
+
+  /**
+   * Replaces the account's portfolio with the backup's, in one transaction:
+   * either all of it is in, or nothing changed. The history is replayed
+   * first, so a file with a sale larger than the position is refused before
+   * anything is deleted.
+   */
+  async restoreBackup(userId: string, backup: Backup) {
+    const ids = backup.assets.map((_, index) => `restore-${index}`);
+    const assetRows: AssetRow[] = backup.assets.map((asset, index) => ({ id: ids[index]!, symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass }));
+    const entryRows: EntryRow[] = backup.entries.map(([asset, type, date, quantity, price, fees, splitFrom, splitTo], index) => ({
+      id: `restore-entry-${index}`,
+      seq: index,
+      assetId: ids[asset]!,
+      type,
+      date,
+      quantity: parseFixed(quantity, QTY),
+      price: parseFixed(price, PRICE),
+      fees: parseFixed(fees, MONEY),
+      splitFrom: splitFrom ?? undefined,
+      splitTo: splitTo ?? undefined,
+      createdAt: new Date(),
+    }));
+    this.assertConsistent(assetRows, entryRows);
+
+    await this.db.transaction(async (tx) => {
+      await tx.delete(entries).where(eq(entries.userId, userId));
+      await tx.delete(imports).where(eq(imports.userId, userId));
+      await tx.delete(assets).where(eq(assets.userId, userId));
+
+      const inserted = backup.assets.length
+        ? await tx
+            .insert(assets)
+            .values(backup.assets.map((asset) => ({ userId, symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass })))
+            .returning({ id: assets.id, symbol: assets.symbol })
+        : [];
+      const idOf = new Map(inserted.map((row) => [row.symbol, row.id]));
+      const terms = backup.assets.flatMap((asset) =>
+        asset.fixedIncome ? [{ assetId: idOf.get(asset.symbol)!, ...asset.fixedIncome }] : [],
+      );
+      if (terms.length) await tx.insert(fixedIncomeTerms).values(terms);
+
+      // In file order: `seq` keeps the tie-break of same-day entries.
+      for (let start = 0; start < backup.entries.length; start += 1000) {
+        await tx.insert(entries).values(
+          backup.entries.slice(start, start + 1000).map(([asset, type, date, quantity, price, fees, splitFrom, splitTo]) => ({
+            userId,
+            assetId: idOf.get(backup.assets[asset]!.symbol)!,
+            type,
+            date,
+            quantity,
+            price,
+            fees,
+            splitFrom,
+            splitTo,
+          })),
+        );
+      }
+
+      await tx.delete(investorPlans).where(eq(investorPlans.userId, userId));
+      if (backup.plan) await tx.insert(investorPlans).values({ userId, ...backup.plan });
+    });
+    return { assets: backup.assets.length, entries: backup.entries.length };
   }
 
   async saveTargets(userId: string, targets: TargetsInput) {

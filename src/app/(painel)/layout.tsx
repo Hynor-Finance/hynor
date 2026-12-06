@@ -1,4 +1,5 @@
 import { Dock } from "@/components/layout/Dock";
+import { LayoutSync } from "@/components/layout/LayoutSync";
 import { PlanSync } from "@/components/layout/PlanSync";
 import { SessionWatch } from "@/components/layout/SessionWatch";
 
@@ -16,6 +17,7 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
     <>
       <SessionWatch />
       <PlanSync />
+      <LayoutSync />
       {children}
       <Dock />
     </>
