@@ -3,10 +3,18 @@
 import { RotateCcw } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
 import { useLayoutStore } from "@/stores/layout-store";
 import { usePrivacyStore } from "@/stores/privacy-store";
 import { useTargetAllocationStore } from "@/stores/target-allocation-store";
+import { useThemeStore, type ThemeMode } from "@/stores/theme-store";
+
+const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: "dark", label: "Escuro" },
+  { value: "light", label: "Claro" },
+  { value: "system", label: "Sistema" },
+];
 
 /**
  * Interruptor.
@@ -86,6 +94,8 @@ export function PreferencesCard({ className }: { className?: string }) {
   const togglePrivacy = usePrivacyStore((state) => state.toggle);
   const resetLayout = useLayoutStore((state) => state.reset);
   const resetTargets = useTargetAllocationStore((state) => state.reset);
+  const theme = useThemeStore((state) => state.mode);
+  const setTheme = useThemeStore((state) => state.setMode);
 
   return (
     <Card className={cn("flex flex-col", className)}>
@@ -95,6 +105,10 @@ export function PreferencesCard({ className }: { className?: string }) {
       </p>
 
       <div className="mt-6 flex flex-col gap-6">
+        <Row title="Tema" description="Escuro petróleo, claro papel, ou o mesmo do sistema operacional.">
+          <SegmentedControl label="Tema" options={THEME_OPTIONS} value={theme} onChange={setTheme} className="shrink-0" />
+        </Row>
+
         <Row
           title="Modo privacidade"
           description="Borra valores e percentuais de patrimônio. Atalho ⌘⇧H."

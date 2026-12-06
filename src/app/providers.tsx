@@ -4,6 +4,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { useState } from "react";
 
 import { isApiError } from "@/lib/api/envelope";
+import { ThemeSync } from "@/components/layout/ThemeSync";
 import { useHydrateStores } from "@/stores/hydrate";
 
 /** Telas que existem justamente para quem não tem sessão. */
@@ -63,5 +64,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   /** Preferencias salvas no dispositivo: ordem do bento e modo privacidade. */
   useHydrateStores();
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeSync />
+      {children}
+    </QueryClientProvider>
+  );
 }

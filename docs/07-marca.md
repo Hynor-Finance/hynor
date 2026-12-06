@@ -40,7 +40,9 @@ verde-água no inferior direito. Não é um degradê único atravessando a marca
 
 1. Nunca redesenhe a palavra com fonte do sistema — use o vetor.
 2. Não distorça: símbolo 303:272, lockup 924:272. Altura definida + `w-auto`.
-3. Degradê só sobre fundo escuro; em fundo claro, `tone="current"`.
+3. O degradê lima → verde-água é para fundo escuro. No tema claro o `Logo` usa
+   `--logo-*`, um degradê mais fundo (verde → verde-água → `#00806f`), e a palavra
+   em petróleo. Peças fixas da marca (o `BrandPanel`) seguem escuras nos dois temas.
 4. Header: lockup a 32px de altura (desktop), símbolo a 36px (mobile).
 
 ## Telas de acesso

@@ -147,13 +147,13 @@ function ActiveMarker({
       <foreignObject x={left} y={top - 6} width={width} height={PILL_HEIGHT + 12} className="pointer-events-none overflow-visible">
         <div className="relative pt-1.5" style={{ height: PILL_HEIGHT + 12 }}>
           <div
-            className="text-13 shadow-tooltip flex items-center justify-center rounded-full bg-white font-medium whitespace-nowrap text-black tabular-nums"
+            className="text-13 shadow-tooltip flex items-center justify-center rounded-full bg-text font-medium whitespace-nowrap text-bg tabular-nums"
             style={{ height: PILL_HEIGHT }}
           >
             {label}
           </div>
           <div
-            className="absolute size-2 -translate-x-1/2 rotate-45 bg-white"
+            className="absolute size-2 -translate-x-1/2 rotate-45 bg-text"
             style={{ left: beak, top: above ? PILL_HEIGHT + 2 : 2 }}
           />
         </div>

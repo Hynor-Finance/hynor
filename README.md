@@ -1,10 +1,10 @@
 # Hynor — Dashboard
 
-Dashboard de gestão patrimonial. Interface dark-only, bento grid de widgets
+Dashboard de gestão patrimonial. Escuro petróleo por padrão, com tema claro opcional, bento grid de widgets
 arrastáveis, construída com fidelidade de pixel a um mockup de referência.
 
-O preto não é um tema alternativo do produto: é a identidade dele. Não existe modo
-claro. Toda a hierarquia visual nasce de variação tonal mínima entre `#0A0A0A`
+O escuro petróleo é a identidade do produto e o padrão; o tema claro, em papel da
+marca, é escolha em Perfil (`docs/11-temas.md`). Toda a hierarquia visual nasce de variação tonal mínima entre `#0A0A0A`
 (fundo), `#141414` (card) e `#1F1F1F` (borda), e o único ponto de calor cromático
 da tela é o card de proteção patrimonial.
 
@@ -82,6 +82,7 @@ projeto. Comece por [`docs/00-instructions.md`](./docs/00-instructions.md).
 | [`06-roadmap.md`](./docs/06-roadmap.md) | Ordem de implementação em etapas verificáveis |
 | [`07-marca.md`](./docs/07-marca.md) | Logo: assets, geometria, gradiente, regras de uso |
 | [`10-self-hosting.md`](./docs/10-self-hosting.md) | Instalação, backup, atualização, segurança |
+| [`11-temas.md`](./docs/11-temas.md) | Tema escuro e claro, mapa das interfaces |
 
 O mockup de referência está em `docs/reference/mockup.png`. **Quando o mockup e a
 documentação discordarem, o mockup vence** — e as divergências já encontradas estão

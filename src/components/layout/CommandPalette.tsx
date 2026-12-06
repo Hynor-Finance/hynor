@@ -14,12 +14,14 @@ import {
   Search,
   SlidersHorizontal,
   type LucideIcon,
+  SunMoon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { usePrivacyStore } from "@/stores/privacy-store";
+import { resolveTheme, useThemeStore } from "@/stores/theme-store";
 
 type Command = {
   id: string;
@@ -28,7 +30,7 @@ type Command = {
   icon: LucideIcon;
   /** Palavras extras que tambem encontram o item. */
   keywords?: string;
-  run: { href: string } | { action: "privacy" };
+  run: { href: string } | { action: "privacy" | "theme" };
 };
 
 const COMMANDS: Command[] = [
@@ -42,6 +44,7 @@ const COMMANDS: Command[] = [
   { id: "comecar", label: "Primeiros passos", hint: "2FA, carteira e metas", icon: ListChecks, keywords: "comecar inicio instalacao onboarding", run: { href: "/comecar" } },
   { id: "perfil", label: "Perfil", hint: "Conta, segurança e preferências", icon: CircleUser, keywords: "conta senha 2fa seguranca preferencias", run: { href: "/perfil" } },
   { id: "privacidade", label: "Alternar modo privacidade", hint: "⌘⇧H", icon: EyeOff, keywords: "esconder valores borrar", run: { action: "privacy" } },
+  { id: "tema", label: "Alternar tema claro/escuro", hint: "Perfil → Tema", icon: SunMoon, keywords: "tema claro escuro branco light dark aparencia", run: { action: "theme" } },
 ];
 
 /** Sem acento e minusculo: "educacao" encontra "Educação". */
@@ -58,6 +61,7 @@ function normalize(text: string): string {
 export function CommandPalette({ className }: { className: string }) {
   const router = useRouter();
   const togglePrivacy = usePrivacyStore((state) => state.toggle);
+  const setTheme = useThemeStore((state) => state.setMode);
   const ref = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -105,7 +109,10 @@ export function CommandPalette({ className }: { className: string }) {
     if (!command) return;
     close();
     if ("href" in command.run) router.push(command.run.href);
-    else togglePrivacy();
+    else if (command.run.action === "theme") {
+      // Alternar sai do "sistema": vira o oposto do que está na tela agora.
+      setTheme(resolveTheme(useThemeStore.getState().mode) === "dark" ? "light" : "dark");
+    } else togglePrivacy();
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -146,7 +153,7 @@ export function CommandPalette({ className }: { className: string }) {
           // Clique no fundo escurecido fecha: o alvo e o proprio <dialog>.
           if (event.target === event.currentTarget) close();
         }}
-        className="bg-surface-dock border-border text-text rounded-card drop-in mx-auto mt-[12vh] w-[min(560px,92vw)] border p-0 backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="bg-surface-dock border-border text-text rounded-card drop-in mx-auto mt-[12vh] w-[min(560px,92vw)] border p-0 backdrop:bg-overlay backdrop:backdrop-blur-sm"
       >
         <div className="border-border flex items-center gap-3 border-b px-5">
           <Search size={18} strokeWidth={1.75} aria-hidden className="text-text-muted shrink-0" />

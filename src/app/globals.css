@@ -42,12 +42,71 @@
     outline: none;
   }
 
-  /* O produto nao tem modo claro. Impede que o UA pinte controles nativos
-     com paleta clara caso o SO esteja em light. */
+  /* `color-scheme` acompanha o tema (o claro redefine em `html[data-theme]`),
+     para o UA pintar controles nativos com a paleta certa. */
   ::selection {
     background-color: var(--color-focus);
     color: var(--color-text);
   }
+}
+
+/* ------------------------------------------------------------------ tema claro */
+
+/**
+ * Tema claro: papel da marca no lugar do petróleo, com o petróleo virando a cor
+ * do texto. Fora de `@theme` de propósito — sobrescreve as mesmas variáveis,
+ * então todo utilitário (`bg-surface`, `text-up`…) troca junto, sem uma classe
+ * `light:` espalhada pelos componentes. Mapa completo em `docs/11-temas.md`.
+ *
+ * Alta e queda escurecem: o verde do degradê sobre papel fica em 1,9:1, abaixo
+ * de qualquer mínimo para texto. Cores de classe de ativo ficam: são
+ * superfície, nunca texto.
+ */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f3f1ec;
+  --color-surface: #fcfaf8;
+  --color-surface-sunken: #efece6;
+  --color-surface-dock: #ffffff;
+  --color-border: #e2ddd4;
+  --color-focus: #93b5ae;
+  --color-overlay: rgb(0 46 54 / 0.32);
+
+  --color-text: #072a30;
+  --color-text-muted: #52666a;
+  --color-text-faint: #8d9b9d;
+
+  --color-up: #0f7a4c;
+  --color-down: #c4241a;
+
+  --color-heat-0: #e9e5dd;
+  --color-heat-1: #d4efdc;
+  --color-heat-2: #a9e4bb;
+  --color-heat-3: #6fcf8d;
+  --color-heat-4: #34b36c;
+  --color-heat-5: #11966a;
+  --color-heat-6: #0a7356;
+
+  /* Sombra clara: a regra de opacidade acima de 50% é do escuro, onde sombra
+     fraca some. Sobre papel, 50% vira mancha. */
+  --shadow-dock: 0 8px 32px rgb(0 46 54 / 0.12);
+  --shadow-dock-fab: 0 6px 20px rgb(0 46 54 / 0.16);
+  --shadow-tooltip: 0 8px 24px rgb(0 46 54 / 0.14);
+  --shadow-object: 0 20px 40px rgb(0 46 54 / 0.18);
+
+  --logo-from: #4fd76a;
+  --logo-mid: #07bd90;
+  --logo-to: #00806f;
+  --logo-word: #002e36;
+  --gradient-brand: linear-gradient(150deg, #4fd76a 0%, #07bd90 55%, #00806f 100%);
+
+  --skeleton-from: #ebe7e0;
+  --skeleton-to: #f6f3ee;
+
+  --gauge-arc-from: #4fd76a;
+  --gauge-arc-to: #039a78;
+  --gauge-marker-fill: #fcfaf8;
 }
 
 /* ----------------------------------------------------------------- privacidade */

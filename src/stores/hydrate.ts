@@ -6,6 +6,7 @@ import { useLayoutStore } from "@/stores/layout-store";
 import { useNotificationsStore } from "@/stores/notifications-store";
 import { usePrivacyStore } from "@/stores/privacy-store";
 import { useTargetAllocationStore } from "@/stores/target-allocation-store";
+import { useThemeStore } from "@/stores/theme-store";
 
 /**
  * Reidrata os stores persistidos depois da montagem.
@@ -42,5 +43,6 @@ export function useHydrateStores() {
     void usePrivacyStore.persist.rehydrate();
     void useTargetAllocationStore.persist.rehydrate();
     void useNotificationsStore.persist.rehydrate();
+    void useThemeStore.persist.rehydrate();
   }, []);
 }

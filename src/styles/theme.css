@@ -25,6 +25,9 @@
   --color-brand-graphite: #282f33;
   --color-brand-paper: #fcfaf8;
 
+  /* Véu atrás de modais. */
+  --color-overlay: rgb(2 10 12 / 0.7);
+
   /* Superficies. Hierarquia por variacao tonal minima, nunca por sombra.
      Pretos puxados para o petróleo da marca — a mesma escala de antes, com
      matiz, sem perder o contraste. */
@@ -149,6 +152,13 @@
  */
 @theme static {
   --gradient-protection: linear-gradient(135deg, #e8492b 0%, #b33018 100%);
+
+  /* Paradas do degradê do símbolo e cor da palavra no `Logo`. O tema claro
+     troca por um degradê mais fundo: lima sobre papel some. */
+  --logo-from: #b6f23c;
+  --logo-mid: #4fd76a;
+  --logo-to: #07bd90;
+  --logo-word: #fcfaf8;
 
   /* Degradê do símbolo: lima no canto superior esquerdo, verde-água no
      inferior direito, por paralelogramo. */

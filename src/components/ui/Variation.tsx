@@ -31,7 +31,7 @@ const TREND_TEXT: Record<ReturnType<typeof trendOf>, string> = {
 const TREND_TINT: Record<ReturnType<typeof trendOf>, string> = {
   up: "bg-up/10",
   down: "bg-down/10",
-  flat: "bg-white/5",
+  flat: "bg-text/5",
 };
 
 /** Palavra da direção, lida por leitor de tela no lugar do glifo de seta. */

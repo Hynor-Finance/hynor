@@ -1,6 +1,6 @@
 # Hynor — Dashboard
 
-Dashboard de gestão patrimonial. Interface dark-only, bento grid de widgets arrastáveis,
+Dashboard de gestão patrimonial. Escuro petróleo por padrão, tema claro opcional (`docs/11-temas.md`), bento grid de widgets arrastáveis,
 fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`.
 
 ## Documentos
@@ -18,13 +18,15 @@ fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`
 | `docs/08-carteira.md` | Rotas `/carteira` e `/carteira/distribuicao`: casca, tabela de ativos, metas |
 | `docs/09-paginas.md` | As sete rotas do produto e a receita para acrescentar outra |
 | `docs/10-self-hosting.md` | Instalação com Docker, backup, atualização, modelo de segurança |
+| `docs/11-temas.md` | Tema escuro e claro: mecanismo, mapa das interfaces, tokens dos dois |
 
 ## Regras invioláveis
 
 Estas valem em **todo** commit. Não há exceção sem o usuário pedir explicitamente.
 
 1. **Nenhum valor hardcoded de cor, raio ou fonte no JSX.** Tudo vem dos tokens em
-   `src/styles/theme.css`. Um `#141414` solto em componente é bug.
+   `src/styles/theme.css`. Um `#141414` solto em componente é bug — e `bg-white`,
+   `text-black` ou `bg-black/70` quebram o tema claro (`docs/11-temas.md`).
 2. **100% dos números usam `tabular-nums`.** Sem isso valores monetários em lista
    dançam horizontalmente a cada atualização de cotação. É a regra mais importante
    do sistema visual.

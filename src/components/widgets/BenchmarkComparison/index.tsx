@@ -73,7 +73,7 @@ function ComparisonTooltip({ active, payload }: TooltipProps) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   return (
-    <div className="text-13 shadow-tooltip rounded-2xl bg-white px-3 py-2 text-black">
+    <div className="text-13 shadow-tooltip rounded-2xl bg-text px-3 py-2 text-bg">
       <p className="mb-1 font-medium">{formatAxisDate(`${point.date}T12:00:00Z`)}</p>
       {SERIES.map((series) =>
         point[series.key] === null ? null : (

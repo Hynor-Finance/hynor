@@ -64,9 +64,9 @@ export function Logo({ variant = "lockup", tone = "brand", className, title = "H
         <defs>
           {/* Por objeto: cada paralelogramo do mesmo lima ao mesmo verde-água. */}
           <linearGradient id={gradientId} x1="0.1" y1="0" x2="0.6" y2="1">
-            <stop offset="0" stopColor="var(--color-brand-lime)" />
-            <stop offset="0.5" stopColor="var(--color-brand-green)" />
-            <stop offset="1" stopColor="var(--color-brand-teal)" />
+            <stop offset="0" stopColor="var(--logo-from)" />
+            <stop offset="0.5" stopColor="var(--logo-mid)" />
+            <stop offset="1" stopColor="var(--logo-to)" />
           </linearGradient>
         </defs>
       )}
@@ -77,7 +77,7 @@ export function Logo({ variant = "lockup", tone = "brand", className, title = "H
         <path
           d={WORDMARK_PATH}
           transform={`translate(${WORDMARK_OFFSET.x} ${WORDMARK_OFFSET.y})`}
-          fill={brand ? "var(--color-brand-paper)" : "currentColor"}
+          fill={brand ? "var(--logo-word)" : "currentColor"}
           fillRule="evenodd"
         />
       )}

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 
+import { THEME_BOOT_SCRIPT } from "@/stores/theme-store";
+
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -17,15 +19,19 @@ export const metadata: Metadata = {
   description: "Dashboard de gestao patrimonial.",
 };
 
-// O escuro petróleo da Hynor nao e um tema alternativo: e a identidade do produto.
+// O escuro petróleo é o padrão e a identidade; o claro é escolha em Perfil.
 export const viewport: Viewport = {
   themeColor: "#061214",
-  colorScheme: "dark",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off">
+    // `suppressHydrationWarning`: o script abaixo escreve `data-theme` antes do React chegar.
+    <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh">
         <Providers>
           {children}

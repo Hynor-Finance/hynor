@@ -50,7 +50,7 @@ export function HeatmapModal({
        * margem de todo elemento — sem isto o modal encosta no canto superior
        * esquerdo da janela.
        */
-      className="bg-surface border-border text-text rounded-card m-auto max-h-[80dvh] w-[min(560px,90vw)] border p-0 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className="bg-surface border-border text-text rounded-card m-auto max-h-[80dvh] w-[min(560px,90vw)] border p-0 backdrop:bg-overlay backdrop:backdrop-blur-sm"
     >
       <div className="border-border bg-surface sticky top-0 flex items-center justify-between gap-4 border-b px-6 py-4">
         <div>

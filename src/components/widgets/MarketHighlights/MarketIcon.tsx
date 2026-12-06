@@ -65,9 +65,9 @@ export function MarketIcon({ id, className }: { id: MarketHighlightId; className
       <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <defs>
           <linearGradient id={gradient} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="var(--color-brand-lime)" />
-            <stop offset="0.5" stopColor="var(--color-brand-green)" />
-            <stop offset="1" stopColor="var(--color-brand-teal)" />
+            <stop offset="0" stopColor="var(--logo-from)" />
+            <stop offset="0.5" stopColor="var(--logo-mid)" />
+            <stop offset="1" stopColor="var(--logo-to)" />
           </linearGradient>
         </defs>
         <g stroke={`url(#${gradient})`} strokeWidth={1.6}>

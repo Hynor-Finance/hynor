@@ -22,9 +22,17 @@ const PROMISES = [
  */
 export function BrandPanel({ className }: { className?: string }) {
   return (
+    // Peça da marca: escura nos dois temas, com o degradê original do símbolo.
     <aside
+      style={
+        {
+          "--logo-from": "var(--color-brand-lime)",
+          "--logo-mid": "var(--color-brand-green)",
+          "--logo-to": "var(--color-brand-teal)",
+        } as React.CSSProperties
+      }
       className={cn(
-        "bg-brand-petrol rounded-panel relative flex-col justify-end overflow-hidden px-[8%] pt-[42vh] pb-[7%]",
+        "bg-brand-petrol text-brand-paper rounded-panel relative flex-col justify-end overflow-hidden px-[8%] pt-[42vh] pb-[7%]",
         className,
       )}
     >
@@ -44,7 +52,7 @@ export function BrandPanel({ className }: { className?: string }) {
       <div className="relative">
         <p className="text-16 font-medium">Hynor</p>
         <h2 className="text-34 mt-5 font-semibold">Bem-vindo ao Hynor</h2>
-        <p className="text-14 text-text/75 mt-3 max-w-[52ch]">
+        <p className="text-14 text-brand-paper/75 mt-3 max-w-[52ch]">
           Ações, FIIs, Tesouro, renda fixa, cripto e exterior num painel só, com rentabilidade, proventos e imposto de
           renda calculados a partir dos seus lançamentos.
         </p>
@@ -66,7 +74,7 @@ export function BrandPanel({ className }: { className?: string }) {
         />
 
         <h3 className="text-26 relative font-semibold">Seus dados ficam com você</h3>
-        <p className="text-16 text-text/80 relative mt-5">
+        <p className="text-16 text-brand-paper/80 relative mt-5">
           Nada de nuvem de terceiros nem anúncios. Só os tickers saem da instalação, para buscar cotações.
         </p>
 
@@ -76,7 +84,7 @@ export function BrandPanel({ className }: { className?: string }) {
               key={label}
               title={label}
               className={cn(
-                "border-brand-graphite bg-surface text-brand-green grid size-11 place-items-center rounded-full border-2",
+                "border-brand-graphite bg-brand-petrol text-brand-green grid size-11 place-items-center rounded-full border-2",
                 index > 0 && "-ml-3",
               )}
             >

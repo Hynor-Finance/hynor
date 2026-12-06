@@ -349,7 +349,7 @@ export function AddEntryModal({
       onClose={onClose}
       aria-labelledby={titleId}
       // `m-auto`: o reset do Tailwind zera a margem que centraliza o dialog.
-      className="bg-surface border-border text-text rounded-card m-auto w-[min(620px,92vw)] border p-0 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className="bg-surface border-border text-text rounded-card m-auto w-[min(620px,92vw)] border p-0 backdrop:bg-overlay backdrop:backdrop-blur-sm"
     >
       <div className="border-border flex items-center justify-between gap-4 border-b px-6 py-4">
         <h2 id={titleId} className="text-16 font-medium">

@@ -2,8 +2,9 @@
 
 ## Premissa
 
-O escuro petróleo não é um tema alternativo da Hynor: é a identidade do produto.
-Não existe modo claro. Não existe toggle de tema. Toda a hierarquia visual nasce de
+O escuro petróleo é a identidade do produto e o tema padrão. Desde 05/12/2026 há
+um tema claro opcional, a pedido do usuário, feito só por troca de variáveis
+(`docs/11-temas.md`). Toda a hierarquia visual nasce de
 variação tonal mínima entre `#0A0A0A` (fundo), `#141414` (card) e `#1F1F1F` (borda),
 e o único calor cromático da tela é o card de proteção patrimonial.
 

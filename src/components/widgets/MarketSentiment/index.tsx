@@ -51,7 +51,7 @@ function ReadingsDialog({ open, onClose, sentiment }: { open: boolean; onClose: 
       ref={ref}
       onClose={onClose}
       aria-labelledby="sentiment-readings-title"
-      className="bg-surface border-border text-text rounded-card m-auto w-[min(520px,92vw)] border p-0 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className="bg-surface border-border text-text rounded-card m-auto w-[min(520px,92vw)] border p-0 backdrop:bg-overlay backdrop:backdrop-blur-sm"
     >
       <div className="border-border flex items-start justify-between gap-4 border-b px-6 py-4">
         <div>
