@@ -52,6 +52,19 @@ As migrations do banco (`api/drizzle/`) rodam sozinhas a cada boot da API, de fo
 idempotente. Não há passo manual. Antes de atualizar, baixe um backup pelo Perfil
 (ou o `pg_dump` abaixo): uma migration não tem volta.
 
+## Esqueci a senha
+
+Não há "esqueci minha senha" por e-mail: a instalação não manda e-mail, e quem
+tem acesso ao servidor já é o dono dos dados. A troca é feita por lá:
+
+```bash
+docker compose exec api node dist/cli/reset-password.js
+```
+
+Pede a senha nova duas vezes, sem mostrá-la, e encerra todas as sessões da conta.
+Com mais de uma conta, passe o e-mail. Perdeu também o celular e os códigos de
+recuperação? Acrescente `--sem-2fa` e ative o 2FA de novo no Perfil.
+
 ## Backup
 
 ### Pelo painel
