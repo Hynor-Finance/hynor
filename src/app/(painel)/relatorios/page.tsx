@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  */
 export default function ReportsPage() {
   return (
-    <Shell title="Relatórios" subtitle="O que a carteira rendeu, mês a mês, e o que dá para baixar.">
+    <Shell title="Relatórios">
       <div className="gap-gutter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10">
         <DividendsChart className="min-h-[280px] sm:col-span-2 lg:col-span-6 lg:min-h-[328px]" />
         <PortfolioPerformance className="min-h-[200px] sm:col-span-2 lg:col-span-4 lg:min-h-[328px]" />

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
  */
 export default function DividendsPage() {
   return (
-    <Shell title="Proventos" subtitle="O que a carteira paga, quando paga e de onde vem.">
+    <Shell title="Proventos">
       <DividendsBoard />
     </Shell>
   );

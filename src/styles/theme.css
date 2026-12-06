@@ -25,6 +25,10 @@
   --color-brand-graphite: #282f33;
   --color-brand-paper: #fcfaf8;
 
+  /* Círculos fechados do menu do topo: superfície meio translúcida. */
+  --color-nav-idle: rgb(19 37 42 / 0.6);
+  --color-nav-idle-edge: #1d3338;
+
   /* Véu atrás de modais. */
   --color-overlay: rgb(2 10 12 / 0.7);
 
@@ -81,7 +85,17 @@
 
   /* ------------------------------------------------------------ tipografia */
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Em teste: Satoshi (Fontshare, carregada em `app/layout.tsx`), com a
+     Inter de reserva enquanto ela não chega. */
+  --font-sans: "Satoshi", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Pesos meio degrau acima do padrão: a Satoshi é variável (300–900) e, no
+     peso cheio, fica fina demais ao lado dos números protagonistas. */
+  --font-weight-light: 350;
+  --font-weight-normal: 450;
+  --font-weight-medium: 550;
+  --font-weight-semibold: 650;
+  --font-weight-bold: 750;
 
   /* Escala nomeada pelo tamanho em px, espelhando a tabela da especificacao.
      Tudo acima de 20px ja carrega o tracking negativo — a regra vive no
@@ -134,12 +148,17 @@
   --shadow-dock-fab: 0 6px 20px rgb(0 0 0 / 0.55);
   --shadow-tooltip: 0 8px 24px rgb(0 0 0 / 0.65);
   --shadow-object: 0 20px 40px rgb(0 0 0 / 0.7);
+  /* Pílula aberta do menu do topo. */
+  --shadow-nav: 0 4px 14px rgb(0 0 0 / 0.4);
 
   /* ----------------------------------------------------------- espacamento */
 
   --spacing-card: 24px;
   --spacing-gutter: 16px;
   --container-shell: 1440px;
+  /* Coluna central do header, a partir de xl, onde o menu do topo se
+     centraliza: rótulo mais largo aberto mais os seis círculos. */
+  --nav-reserve: 440px;
 
   /* -------------------------------------------------------------- movimento */
 
@@ -185,4 +204,11 @@
   --duration-bento: 420ms;
 
   --blur-privacy: 7px;
+
+  /* Superfície dos cards. No escuro é o card de sempre, opaco e sem brilho;
+     o claro troca por vidro (ver `glass-card` em globals.css). */
+  --glass-bg: var(--color-surface);
+  --glass-border: var(--color-border);
+  --glass-edge: transparent;
+  --glass-shadow: none;
 }

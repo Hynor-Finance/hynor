@@ -1,5 +1,4 @@
 import { CommandPalette } from "@/components/layout/CommandPalette";
-import { Greeting } from "@/components/layout/Greeting";
 import { Logo } from "@/components/layout/Logo";
 import { Notifications } from "@/components/layout/Notifications";
 import { PrivacyToggle } from "@/components/layout/PrivacyToggle";
@@ -20,9 +19,8 @@ export const ICON_BUTTON =
 
 type HeaderProps = {
   className?: string;
-  /** Padrão: a saudação do painel. Outras rotas passam o nome da seção. */
-  title?: React.ReactNode;
-  subtitle?: string;
+  /** Nome da seção, só para leitor de tela: o topo não mostra título. */
+  title?: string;
   /**
    * Botão pill à esquerda dos ícones circulares. Padrão: nenhum.
    *
@@ -32,18 +30,26 @@ type HeaderProps = {
   action?: React.ReactNode;
 };
 
-const DEFAULT_TITLE = <Greeting />;
-
 export function Header({
   className,
-  title = DEFAULT_TITLE,
-  subtitle = "Aqui está o resumo do seu mercado hoje.",
+  title = "Início",
   action,
 }: HeaderProps) {
   return (
     // Abaixo de 640px a saudacao quebra para uma segunda linha de largura
     // total (`order-last`), deixando logo e acoes dividirem a primeira.
-    <header className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", className)}>
+    //
+    // A partir de xl vira grade de três colunas, com a do meio vazia e da
+    // largura do menu: o menu mora no layout (para animar entre rotas) e se
+    // centraliza sobre ela. Colunas laterais iguais mantêm o meio no centro.
+    <header
+      className={cn(
+        "flex flex-wrap items-center gap-x-6 gap-y-4 xl:grid xl:grid-cols-[1fr_var(--nav-reserve)_1fr]",
+        className,
+      )}
+    >
+      {/* `contents` abaixo de xl: logo e título continuam filhos diretos do flex. */}
+      <div className="contents xl:flex xl:min-w-0 xl:items-center xl:gap-x-6">
       {/*
         A marca fica no canto da janela, mas o titulo alinha com o container do
         conteudo. A largura minima deste bloco e a distancia que falta para
@@ -56,7 +62,7 @@ export function Header({
         `50%` e nao `50vw` de proposito: `vw` inclui a barra de rolagem e o
         container nao, o que desalinharia por meia largura de barra no Windows.
       */}
-      <div className="flex shrink-0 items-center lg:min-w-[max(0px,calc(50%-(var(--container-shell)/2)))]">
+      <div className="flex shrink-0 items-center lg:min-w-[max(0px,calc(50%-(var(--container-shell)/2)))] xl:min-w-[max(0px,calc(100%+var(--nav-reserve)/2+1.5rem-(var(--container-shell)/2)))]">
         <Logo className="hidden h-8 w-auto shrink-0 sm:block" />
         {/* So um dos dois fica no fluxo: `display:none` tambem o remove da
             arvore de acessibilidade, entao nao ha rotulo duplicado. */}
@@ -70,11 +76,15 @@ export function Header({
         em qualquer largura de janela, e nao so acima de 1440.
       */}
       <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto lg:ps-16">
-        <h1 className="text-18 font-semibold">{title}</h1>
-        <p className="text-13 text-text-muted mt-1 truncate">{subtitle}</p>
+        {/* Sem título visível em nenhuma rota (a pedido): o h1 fica para
+            leitor de tela, e a coluna continua ocupando o espaço. */}
+        <h1 className="sr-only">{title}</h1>
+      </div>
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3">
+      <div aria-hidden className="hidden xl:block" />
+
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3 xl:justify-self-end">
         {action}
 
         <Notifications className={ICON_BUTTON} />

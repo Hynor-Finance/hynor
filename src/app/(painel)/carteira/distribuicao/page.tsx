@@ -23,7 +23,6 @@ export default function TargetAllocationPage() {
   return (
     <Shell
       title="Distribuição e metas"
-      subtitle="A meta de cada classe de ativo, e o que você quer receber, ter e aportar."
       action={
         <Link href="/carteira" className={HEADER_ACTION}>
           <span className="max-lg:sr-only">Voltar à carteira</span>

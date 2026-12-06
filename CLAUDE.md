@@ -33,6 +33,8 @@ Estas valem em **todo** commit. Não há exceção sem o usuário pedir explicit
 3. **Cards não têm sombra.** Hierarquia é feita por variação tonal e borda de 1px.
    Sombra só onde há flutuação real: dock, tooltips, botão central da navegação,
    cadeado 3D. Nesses casos, opacidade acima de 50%.
+   Exceção pedida pelo usuário: no tema claro o card é vidro (`glass-card`), com
+   sombra leve e quina acesa; tudo vem de `--glass-*`.
 4. **`#5E5E5E` nunca carrega informação essencial.** Contraste abaixo do mínimo.
    Só eixos de gráfico, abreviações de mês no heatmap e timestamps relativos —
    sempre redundantes com outro elemento visível.

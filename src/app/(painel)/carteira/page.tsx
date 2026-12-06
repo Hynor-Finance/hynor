@@ -33,7 +33,6 @@ export default function WalletPage() {
   return (
     <Shell
       title="Carteira"
-      subtitle="Suas posições, quanto custaram e quanto renderam."
       action={
         /*
           No lugar de "Adicionar widget", que só existe no painel. Leva à

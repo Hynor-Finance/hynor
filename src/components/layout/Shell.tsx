@@ -1,10 +1,8 @@
 import { Header } from "@/components/layout/Header";
 
 type ShellProps = {
-  /** Linha de 24px do topo. Padrão: a saudação do painel. */
-  title?: React.ReactNode;
-  /** Linha de contexto, 13px, logo abaixo do título. */
-  subtitle?: string;
+  /** Nome da seção, só para leitor de tela: o topo não mostra título. */
+  title?: string;
   /** Pill de ação do header, específica de cada rota. */
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -29,13 +27,14 @@ type ShellProps = {
  * a 1440px — a largura de referencia — a logo alinha exatamente com a borda do
  * primeiro card, e acima disso ela caminha para o canto junto com a janela.
  */
-export function Shell({ title, subtitle, action, children }: ShellProps) {
+export function Shell({ title, action, children }: ShellProps) {
   return (
     <div>
-      <Header className="px-6 py-7" title={title} subtitle={subtitle} action={action} />
+      <Header className="px-6 py-7" title={title} action={action} />
 
-      {/* pb generoso: a dock flutua sobre o conteudo. */}
-      <main className="max-w-shell mx-auto px-6 pb-36">{children}</main>
+      {/* Abaixo de xl o menu vira barra fixa no rodape e flutua sobre o
+          conteudo; a partir de xl ele sobe para o header. */}
+      <main className="max-w-shell mx-auto px-6 pb-28 xl:pb-12">{children}</main>
     </div>
   );
 }

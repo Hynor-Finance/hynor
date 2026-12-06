@@ -27,7 +27,6 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historic
   return (
     <Shell
       title="Histórico"
-      subtitle="Cada compra, venda e desdobramento, na ordem em que aconteceram."
       /* As ações da rota são as que a tela pede: registrar mais, um a um ou de uma vez. */
       action={
         <div className="flex items-center gap-2">

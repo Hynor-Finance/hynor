@@ -12,159 +12,137 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 
-type DockItem = {
+type NavItem = {
   label: string;
   href: string;
   icon: LucideIcon;
-  /** Escondido abaixo de 640px — migra para o menu de perfil. */
+  /** Escondido abaixo de 640px quando não está ativo — não cabe na barra. */
   compactHidden?: boolean;
 };
 
-/**
- * Os sete itens, na ordem do desenho. O Inicio fica no meio: nao ha icone de
- * casa: os quatro quadrados da posicao central sao a rota `/`.
- */
-const ITEMS: DockItem[] = [
-  { label: "Educação", href: "/educacao", icon: GraduationCap },
+const ITEMS: NavItem[] = [
+  { label: "Início", href: "/", icon: LayoutGrid },
   { label: "Carteira", href: "/carteira", icon: PieChart },
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
-  { label: "Início", href: "/", icon: LayoutGrid },
   { label: "Proventos", href: "/proventos", icon: HandCoins },
   { label: "Relatórios", href: "/relatorios", icon: Zap, compactHidden: true },
+  { label: "Educação", href: "/educacao", icon: GraduationCap },
   { label: "Perfil", href: "/perfil", icon: CircleUser },
 ];
 
 /**
- * Qual item a rota atual acende.
- *
- * `startsWith` para as rotas internas — `/carteira/distribuicao` mantem
- * Carteira acesa, porque e onde o usuario esta. `/` so casa exato, senao
- * acenderia em tudo.
+ * `startsWith` para as rotas internas — `/carteira/distribuicao` mantém
+ * Carteira acesa. `/` só casa exato, senão acenderia em tudo.
  */
-function activeIndex(pathname: string): number {
-  const index = ITEMS.findIndex(
-    (item) => item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+function hrefFor(pathname: string): string | null {
+  const item = ITEMS.find(
+    (entry) => entry.href !== "/" && (pathname === entry.href || pathname.startsWith(`${entry.href}/`)),
   );
-
-  if (index >= 0) return index;
-  return pathname === "/" ? ITEMS.findIndex((item) => item.href === "/") : -1;
+  if (item) return item.href;
+  return pathname === "/" ? "/" : null;
 }
 
-function DockLink({ item, active }: { item: DockItem; active: boolean }) {
+const EASE = "duration-[var(--duration-nav)] ease-[var(--ease-out-expressive)] motion-reduce:transition-none";
+
+function NavLink({ item, active, onSelect }: { item: NavItem; active: boolean; onSelect: () => void }) {
   const Icon = item.icon;
 
   return (
-    <Link
-      href={item.href}
-      aria-label={item.label}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        // Slot largo: no mockup o pitch entre icones e ~126px, nao o tamanho
-        // do glifo. Abaixo de lg encolhe para caber em tela de telefone.
-        //
-        // `relative` e `z-10` porque o circulo indicador passa por baixo: o
-        // glifo tem de continuar legivel quando ele chega.
-        "relative z-10 grid h-14 w-16 place-items-center rounded-full transition-colors lg:w-[126px]",
-        item.compactHidden && "max-sm:hidden",
-        active ? "text-text" : "text-text-muted hover:text-text",
-      )}
-    >
-      <Icon size={24} strokeWidth={1.75} aria-hidden />
-    </Link>
+    <li className={cn(item.compactHidden && !active && "max-sm:hidden")}>
+      <Link
+        href={item.href}
+        onClick={onSelect}
+        aria-label={item.label}
+        aria-current={active ? "page" : undefined}
+        title={active ? undefined : item.label}
+        className={cn(
+          "press flex h-11 items-center rounded-full border",
+          "transition-[background-color,border-color,box-shadow,padding,color]",
+          EASE,
+          active
+            ? "bg-surface-dock border-border text-text shadow-nav px-4"
+            : "bg-nav-idle border-nav-idle-edge text-text-muted hover:text-text px-3",
+        )}
+      >
+        <Icon size={18} strokeWidth={active ? 2.25 : 1.75} aria-hidden className="shrink-0" />
+
+        {/*
+          O rótulo abre e fecha pela coluna do grid (0fr ↔ 1fr): é o jeito de
+          animar até a largura natural do texto sem medi-lo. O clicado abre
+          enquanto o anterior fecha, na mesma duração.
+        */}
+        <span
+          aria-hidden
+          className={cn(
+            "grid transition-[grid-template-columns,opacity,margin]",
+            EASE,
+            active ? "ms-2 grid-cols-[1fr] opacity-100" : "ms-0 grid-cols-[0fr] opacity-0",
+          )}
+        >
+          <span className="text-14 overflow-hidden font-medium whitespace-nowrap">{item.label}</span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
 /**
- * Navegacao principal. O produto abandona a sidebar: tudo vive nesta dock
- * flutuante, ancorada 24px acima do rodape e centralizada.
+ * Navegação principal: pílulas no topo, a rota ativa aberta com ícone e nome,
+ * as demais só o ícone em círculo.
  *
- * **O circulo viaja.** Ele era o botao central fixo; agora e o indicador de
- * rota, e desliza ate o item aceso. Em `/` para no meio, exatamente onde o
- * mockup o desenha — o estado padrao continua idêntico, e a viagem so aparece
- * quando se navega.
+ * Mora no layout do painel, e não no header de cada página, para sobreviver à
+ * troca de rota: é isso que deixa o item anterior fechar enquanto o novo abre.
+ * A partir de xl fica sobre a coluna central do header; abaixo disso não cabe
+ * ao lado da saudação e das ações, e vira uma barra fixa no rodapé.
  *
- * A bolinha de 4px que marcava o item ativo saiu: com o circulo chegando ate
- * ele, eram dois indicadores dizendo a mesma coisa.
+ * O clique acende o item na hora (`pending`), sem esperar a rota carregar —
+ * senão a animação começaria com atraso e o clique pareceria perdido.
  */
 export function Dock() {
   const pathname = usePathname();
-  const index = activeIndex(pathname);
+  const [pending, setPending] = useState<string | null>(null);
+  const [seenPath, setSeenPath] = useState(pathname);
 
-  const active = index >= 0 ? ITEMS[index] : null;
+  // Rota chegou: o estado otimista já não é necessário.
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setPending(null);
+  }
 
-  /**
-   * Posicao do circulo, em indice de slot — e nao em pixels medidos.
-   *
-   * Medir com `ref` obrigaria a guardar o resultado em estado dentro de um
-   * efeito, o que dispara render em cascata a cada navegacao. Aqui o indice
-   * viaja como variavel CSS e o `calc` faz a conta com a largura do slot de
-   * cada breakpoint: `indice x slot + (slot − circulo) / 2`.
-   *
-   * Abaixo de 640px dois itens somem, entao o indice visual e outro: e o que
-   * `--dock-i-compact` carrega.
-   */
-  const compactIndex =
-    index < 0 ? 0 : ITEMS.slice(0, index).filter((item) => !item.compactHidden).length;
+  const activeHref = pending ?? hrefFor(pathname);
 
   return (
     <>
-      {/*
-        Faixa borrada atras da dock, do rodape ate o nivel do topo dela: 24px
-        de folga + 80px de altura = 104px.
-
-        A dock ja tem `backdrop-blur` propria, mas so no proprio recorte
-        arredondado — o conteudo que passa por baixo dela ao rolar continuava
-        nitido nos lados e na folga do rodape, e o card cruzava a dock com a
-        borda inteira legivel. O `mask` desfaz o corte reto no topo: sem ele
-        fica uma linha horizontal atravessando a tela onde o borrado comeca.
-
-        `pointer-events-none` porque isto cobre 104px de largura total: sem
-        isso, engoliria o clique em qualquer coisa embaixo.
-      */}
+      {/* Abaixo de xl a barra flutua sobre o conteúdo: faixa borrada atrás,
+          para o card que passa por baixo não cruzar a barra nítido. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-26 backdrop-blur-xs [mask-image:linear-gradient(to_top,black_25%,transparent_100%)]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-22 backdrop-blur-xs [mask-image:linear-gradient(to_top,black_25%,transparent_100%)] xl:hidden"
       />
 
       <nav
         aria-label="Navegação principal"
-        className="shadow-dock fixed bottom-6 left-1/2 z-50 flex h-20 -translate-x-1/2 items-center rounded-full bg-[color-mix(in_srgb,var(--color-surface-dock)_95%,transparent)] px-4 backdrop-blur-xl lg:px-10"
+        className={cn(
+          "fixed bottom-4 left-1/2 z-50 -translate-x-1/2",
+          "shadow-dock border-border rounded-full border bg-[color-mix(in_srgb,var(--color-surface-dock)_85%,transparent)] p-1.5 backdrop-blur-xl",
+          // Topo, no fluxo da página (rola junto com o header), sem barra.
+          "xl:absolute xl:top-7 xl:bottom-auto xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none xl:backdrop-blur-none",
+        )}
       >
-        <div className="relative flex items-center">
-          {/*
-            Circulo de 86px a partir de lg — maior que a altura da dock, o que
-            o faz transbordar por cima e produzir a leitura de elemento
-            elevado. Sombra propria, nao herdada da dock.
-
-            Escondido quando a rota ativa nao tem slot visivel: abaixo de 640px
-            Historico e Relatorios saem da dock, e apontar para um slot que nao
-            existe deixaria o circulo no item errado.
-          */}
-          {active && (
-            <span
-              aria-hidden
-              style={{
-                "--dock-i": String(index),
-                "--dock-i-compact": String(compactIndex),
-              } as React.CSSProperties}
-              className={cn(
-                "border-border bg-surface shadow-dock-fab absolute top-1/2 size-14 -translate-y-1/2 rounded-full border",
-                "left-[calc(var(--dock-i-compact)*4rem+0.25rem)]",
-                "sm:left-[calc(var(--dock-i)*4rem+0.25rem)]",
-                "lg:size-[86px] lg:left-[calc(var(--dock-i)*126px+20px)]",
-                "transition-[left] duration-[var(--duration-nav)] ease-[var(--ease-out-expressive)]",
-                active.compactHidden && "max-sm:hidden",
-              )}
+        <ul className="flex items-center gap-1.5">
+          {ITEMS.map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              active={item.href === activeHref}
+              onSelect={() => setPending(item.href)}
             />
-          )}
-
-          {ITEMS.map((item, position) => (
-            <DockLink key={item.href} item={item} active={position === index} />
           ))}
-        </div>
+        </ul>
       </nav>
     </>
   );

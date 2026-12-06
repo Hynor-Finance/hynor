@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  */
 export default function FirstStepsPage() {
   return (
-    <Shell title="Primeiros passos" subtitle="Três coisas e o painel está pronto para usar.">
+    <Shell title="Primeiros passos">
       <FirstSteps />
     </Shell>
   );

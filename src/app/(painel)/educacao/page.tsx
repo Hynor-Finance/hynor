@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  */
 export default function EducationPage() {
   return (
-    <Shell title="Educação" subtitle="Os termos do painel e referências para comparar sua carteira.">
+    <Shell title="Educação">
       <div className="gap-gutter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10">
         {/*
           Altura fechada no glossário, e não mínima: deixá-lo crescer com os

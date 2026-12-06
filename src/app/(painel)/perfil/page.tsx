@@ -21,7 +21,7 @@ export const metadata: Metadata = {
  */
 export default function ProfilePage() {
   return (
-    <Shell title="Perfil" subtitle="Sua conta e as preferências deste dispositivo.">
+    <Shell title="Perfil">
       <div className="gap-gutter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10">
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
           <ProfileCard />

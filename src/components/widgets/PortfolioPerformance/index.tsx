@@ -91,7 +91,8 @@ function PerformanceSkeleton() {
 
 /** Altura da pill do valor e folga entre ela e o ponto. */
 const PILL_HEIGHT = 28;
-const PILL_GAP = 12;
+// Folga entre o ponto e a pill: com 12px o bico encostava no ponto.
+const PILL_GAP = 22;
 const PILL_PAD_X = 12;
 /** Distância mínima da pill às bordas do gráfico. */
 const EDGE = 4;
@@ -107,7 +108,7 @@ function textWidth(text: string): number {
   measureCanvas ??= document.createElement("canvas");
   const context = measureCanvas.getContext("2d");
   if (!context) return text.length * 7.6;
-  context.font = `500 13px ${getComputedStyle(document.body).fontFamily}`;
+  context.font = `550 13px ${getComputedStyle(document.body).fontFamily}`;
   return context.measureText(text).width;
 }
 

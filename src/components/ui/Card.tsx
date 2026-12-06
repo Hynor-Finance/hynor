@@ -10,14 +10,15 @@ type CardProps = {
 /**
  * Superficie base do bento.
  *
- * Sem sombra, de proposito: sobre o fundo escuro ela desaparece e so adiciona peso.
- * A hierarquia vem da variacao tonal contra o fundo e da borda de 1px.
+ * No escuro, sem sombra: sobre o fundo escuro ela desaparece e so adiciona
+ * peso, e a hierarquia vem da variacao tonal e da borda de 1px. No claro o
+ * card vira vidro (`glass-card`), a pedido do usuario.
  */
 export function Card({ children, className, bare }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-card border border-border bg-surface",
+        "rounded-card glass-card",
         !bare && "p-card",
         className,
       )}
