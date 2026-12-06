@@ -159,6 +159,12 @@
   /* Coluna central do header, a partir de xl, onde o menu do topo se
      centraliza: rótulo mais largo aberto mais os seis círculos. */
   --nav-reserve: 440px;
+  /* Folga vertical do header e altura dele (linha de 44px dos botões). */
+  --header-py: 28px;
+  --header-h: calc(44px + 2 * var(--header-py));
+  /* Folga abaixo do conteúdo. Abaixo de xl o menu flutua no rodapé por cima
+     do conteúdo, e a folga cresce para ele não cobrir o último card. */
+  --main-pb: 7rem;
 
   /* -------------------------------------------------------------- movimento */
 

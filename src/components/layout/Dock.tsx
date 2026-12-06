@@ -130,7 +130,7 @@ export function Dock() {
           "fixed bottom-4 left-1/2 z-50 -translate-x-1/2",
           "shadow-dock border-border rounded-full border bg-[color-mix(in_srgb,var(--color-surface-dock)_85%,transparent)] p-1.5 backdrop-blur-xl",
           // Topo, no fluxo da página (rola junto com o header), sem barra.
-          "xl:absolute xl:top-7 xl:bottom-auto xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none xl:backdrop-blur-none",
+          "xl:absolute xl:top-[var(--header-py)] xl:bottom-auto xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none xl:backdrop-blur-none",
         )}
       >
         <ul className="flex items-center gap-1.5">

@@ -83,7 +83,7 @@ type WidgetEntry = {
  */
 export const CATALOG: WidgetEntry[] = [
   { id: "portfolio", title: "Meu portfólio", render: PortfolioCard, minHeight: 380, minSpan: 3 },
-  { id: "recent-activity", title: "Últimas atividades", render: RecentActivity, minHeight: 200 },
+  { id: "recent-activity", title: "Últimas atividades", render: RecentActivity, minHeight: 220 },
   { id: "sentiment", title: "Sentimento do mercado", render: MarketSentiment, minHeight: 240 },
   {
     id: "performance",
@@ -552,7 +552,17 @@ export function BentoGrid() {
             style={{ "--bento-columns": template } as React.CSSProperties}
             className={cn(
               "gap-gutter grid grid-cols-1 sm:grid-cols-2",
-              "lg:-m-[calc(var(--spacing-gutter)/2)] lg:min-h-[863px] lg:gap-0",
+              /*
+                Altura do painel acompanha a janela: o que sobra abaixo do
+                header e acima da folga do rodape, ate 863 (a altura do
+                mockup). Quem segura o minimo e o piso de cada card
+                (`--cell-min`): o painel so passa da tela quando os cards nao
+                cabem nela. Fixo em 863, a
+                110% de zoom ou num notebook de 768px o painel passava da tela
+                e o card de cima ocupava tudo.
+              */
+              "lg:-m-[calc(var(--spacing-gutter)/2)] lg:gap-0",
+              "lg:min-h-[clamp(420px,calc(100dvh-var(--header-h)-var(--main-pb)),863px)]",
               "lg:grid-cols-[var(--bento-columns)]",
               "transition-[grid-template-columns] duration-[var(--duration-bento)] ease-[var(--ease-out-expressive)]",
               // Durante o gesto o card segue o ponteiro, sem atraso.
@@ -584,13 +594,21 @@ export function BentoGrid() {
                         data-bento-cell={widget.id}
                         inert={isHidden}
                         aria-hidden={isHidden || undefined}
-                        style={{ flexGrow: isHidden ? 0 : heightOf({ widget, position, hidden: isHidden }) }}
+                        style={{
+                          flexGrow: isHidden ? 0 : heightOf({ widget, position, hidden: isHidden }),
+                          // Piso do card: com o painel mais baixo em tela pequena,
+                          // nenhum card encolhe abaixo do que o conteudo precisa.
+                          "--cell-min": `${widget.minHeight ?? MIN_HEIGHT}px`,
+                        } as React.CSSProperties}
                         className={cn(
                           "min-w-0 lg:basis-0",
                           "lg:transition-[flex-grow,padding,opacity,scale] lg:duration-[var(--duration-bento)] lg:ease-[var(--ease-out-expressive)]",
                           isHidden
                             ? "max-lg:hidden lg:min-h-0 lg:scale-95 lg:overflow-hidden lg:py-0 lg:opacity-0"
-                            : cn(position.mobile, "lg:min-h-0 lg:py-[calc(var(--spacing-gutter)/2)]"),
+                            : cn(
+                                position.mobile,
+                                "lg:min-h-[calc(var(--cell-min)+var(--spacing-gutter))] lg:py-[calc(var(--spacing-gutter)/2)]",
+                              ),
                         )}
                       >
                         <SortableSlot

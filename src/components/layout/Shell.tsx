@@ -30,11 +30,11 @@ type ShellProps = {
 export function Shell({ title, action, children }: ShellProps) {
   return (
     <div>
-      <Header className="px-6 py-7" title={title} action={action} />
+      <Header className="px-6 py-[var(--header-py)]" title={title} action={action} />
 
       {/* Abaixo de xl o menu vira barra fixa no rodape e flutua sobre o
           conteudo; a partir de xl ele sobe para o header. */}
-      <main className="max-w-shell mx-auto px-6 pb-28 xl:pb-12">{children}</main>
+      <main className="max-w-shell mx-auto px-6 pb-[var(--main-pb)]">{children}</main>
     </div>
   );
 }

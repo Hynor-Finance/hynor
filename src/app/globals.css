@@ -147,6 +147,44 @@ html[data-theme="light"] body {
   background-attachment: fixed;
 }
 
+/* -------------------------------------------------------------- telas menores */
+
+@media (min-width: 1280px) {
+  :root {
+    --main-pb: 3rem;
+  }
+}
+
+/**
+ * Densidade compacta: notebooks (1366×768, 1440×900), monitores de 1280 e
+ * qualquer tela com zoom de navegador acima de 100%. Todo tamanho de texto,
+ * folga e raio é token, então redefinir os tokens aqui encolhe o produto
+ * inteiro na mesma proporção, sem classe nova em componente.
+ *
+ * Textos de 11 e 12px ficam: abaixo disso a leitura cai, e é justamente nos
+ * rótulos pequenos que ela importa.
+ */
+@media (max-width: 1535px), (max-height: 860px) {
+  :root {
+    --text-13: 12.5px;
+    --text-14: 13px;
+    --text-16: 15px;
+    --text-18: 16px;
+    --text-22: 19px;
+    --text-24: 20px;
+    --text-26: 22px;
+    --text-34: 28px;
+    --text-48: 40px;
+
+    --spacing-card: 18px;
+    --spacing-gutter: 12px;
+    --radius-card: 20px;
+    --radius-tile: 16px;
+
+    --header-py: 16px;
+  }
+}
+
 /* ----------------------------------------------------------------- privacidade */
 
 /**

@@ -66,11 +66,24 @@ export function RecentActivity({ className }: { className?: string }) {
             description="Suas compras e vendas aparecem aqui assim que forem lançadas."
           />
         ) : (
-          <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-0">
-            {entries.map((entry) => {
+          /*
+            Folga mínima de 10px entre linhas: o logo leva a etiqueta do ticker
+            pendurada embaixo, e com as linhas encostadas ela cobria o logo
+            seguinte. Quando o card não comporta as quatro (painel baixo, em
+            tela pequena), a quarta sai em vez de espremer as outras: a lista
+            é container de altura, e a consulta esconde a linha.
+          */
+          <ul className="flex flex-1 flex-col gap-4 max-lg:justify-start lg:justify-between lg:gap-2.5 lg:[container-type:size]">
+            {entries.map((entry, index) => {
               const operation = OPERATION[entry.type];
               return (
-                <li key={entry.id} className="flex items-center gap-3">
+                <li
+                  key={entry.id}
+                  className={cn(
+                    "flex items-center gap-3",
+                    index === 3 && "lg:[@container(max-height:186px)]:hidden",
+                  )}
+                >
                   <AssetLogo assetClass={entry.assetClass} symbol={entry.symbol} size="lg" />
 
                   <div className="min-w-0 flex-1">

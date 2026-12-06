@@ -252,3 +252,16 @@ array persistido entra ao final; id ausente do catálogo é descartado na leitur
 
 O heatmap nunca comprime as células — sempre rolagem horizontal, com as células
 mantendo 14px. Comprimir destrói a legibilidade da escala de intensidade.
+
+## Telas menores
+
+O painel cabe na janela em vez de ter altura fixa: o bento ocupa o que sobra abaixo
+do header e acima da folga do rodapé, até 863px (a altura do mockup). O mínimo é o
+piso de cada card (`minHeight` no catálogo do `BentoGrid`): a página só rola quando os
+cards não cabem.
+
+Abaixo de 1536px de largura ou 860px de altura — notebooks, monitores de 1280 e
+qualquer tela com zoom de navegador acima de 100% — entra a **densidade compacta**
+(`globals.css`): os tokens de texto, padding de card, gutter, raio e a folga do header
+encolhem. Como tudo é token, o produto inteiro diminui na mesma proporção sem classe
+nova em componente. Textos de 11 e 12px ficam como estão.
