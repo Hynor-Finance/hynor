@@ -65,11 +65,13 @@
 html[data-theme="light"] {
   color-scheme: light;
 
-  --color-bg: #f3f1ec;
+  /* Fundo uma areia abaixo do papel: com os dois quase iguais, card e fundo
+     viravam uma superfície só e os menus pareciam colados nos cards. */
+  --color-bg: #e8e4dc;
   --color-surface: #fcfaf8;
   --color-surface-sunken: #efece6;
   --color-surface-dock: #ffffff;
-  --color-border: #e2ddd4;
+  --color-border: #d9d3c7;
   --color-focus: #93b5ae;
   --color-overlay: rgb(0 46 54 / 0.32);
 
@@ -90,10 +92,14 @@ html[data-theme="light"] {
 
   /* Sombra clara: a regra de opacidade acima de 50% é do escuro, onde sombra
      fraca some. Sobre papel, 50% vira mancha. */
-  --shadow-dock: 0 8px 32px rgb(0 46 54 / 0.12);
-  --shadow-dock-fab: 0 6px 20px rgb(0 46 54 / 0.16);
-  --shadow-tooltip: 0 8px 24px rgb(0 46 54 / 0.14);
-  --shadow-object: 0 20px 40px rgb(0 46 54 / 0.18);
+  /* O anel de 1px no começo separa painel branco de card papel, que sem ele
+     se fundem na borda; a sombra dupla (curta e longa) dá a altura. */
+  --shadow-dock:
+    0 0 0 1px rgb(0 46 54 / 0.08), 0 2px 6px rgb(0 46 54 / 0.08), 0 14px 36px rgb(0 46 54 / 0.18);
+  --shadow-dock-fab: 0 0 0 1px rgb(0 46 54 / 0.08), 0 6px 20px rgb(0 46 54 / 0.2);
+  --shadow-tooltip:
+    0 0 0 1px rgb(0 46 54 / 0.06), 0 2px 8px rgb(0 46 54 / 0.08), 0 14px 32px rgb(0 46 54 / 0.18);
+  --shadow-object: 0 20px 40px rgb(0 46 54 / 0.2);
 
   --logo-from: #4fd76a;
   --logo-mid: #07bd90;

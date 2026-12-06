@@ -70,11 +70,11 @@ nos dois temas. "Tokens" quer dizer que a peça já usava só tokens e trocou so
 
 | Token | Escuro | Claro | Claro sobre `surface` |
 | --- | --- | --- | --- |
-| `--color-bg` | `#061214` | `#f3f1ec` | — |
+| `--color-bg` | `#061214` | `#e8e4dc` | — |
 | `--color-surface` | `#0c1a1d` | `#fcfaf8` (papel da marca) | — |
 | `--color-surface-sunken` | `#091618` | `#efece6` | — |
 | `--color-surface-dock` | `#13252a` | `#ffffff` | — |
-| `--color-border` | `#172a2e` | `#e2ddd4` | — |
+| `--color-border` | `#172a2e` | `#d9d3c7` | — |
 | `--color-focus` | `#2c474d` | `#93b5ae` | — |
 | `--color-overlay` | preto a 70% | petróleo a 32% | — |
 | `--color-text` | `#fcfaf8` | `#072a30` | 14,6:1 |
@@ -85,7 +85,7 @@ nos dois temas. "Tokens" quer dizer que a peça já usava só tokens e trocou so
 | `--logo-from/mid/to` | lima → verde → verde-água | verde → verde-água → `#00806f` | — |
 | `--logo-word` | papel | petróleo | — |
 | Heatmap 0–6 | petróleo → lima | areia → `#0a7356` | — |
-| Sombras | 55–70% de preto | 12–18% de petróleo | — |
+| Sombras | 55–70% de preto | 18–20% de petróleo, com anel de 1px para separar painel branco de card | — |
 
 As cores de classe de ativo (`--color-asset-*`) são iguais nos dois temas. Elas
 pintam fatias, barras e pontos, e nunca são cor de texto.

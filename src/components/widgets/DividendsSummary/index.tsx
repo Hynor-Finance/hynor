@@ -71,7 +71,7 @@ export function DividendsSummary({ className }: { className?: string }) {
           </div>
           <p className="text-12 text-text-muted mt-1">Rendimento sobre o custo da carteira</p>
 
-          <dl className="mt-6 flex flex-1 flex-col justify-center gap-4">
+          <dl className="mt-4 flex min-h-0 flex-1 flex-col justify-center gap-3">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-13 text-text-muted">Média mensal</dt>
               <dd data-sensitive className="text-14">
@@ -103,9 +103,18 @@ export function DividendsSummary({ className }: { className?: string }) {
             </div>
           </dl>
 
-          <p className="text-12 text-text-muted mt-4">
+          {/* Uma linha só: com a nota em duas o conteúdo passava da altura do
+              slot e vazava por baixo do card. O texto completo fica no title. */}
+          <p
+            className="text-12 text-text-muted mt-3 truncate"
+            title={
+              query.data.available
+                ? "Valores líquidos do IR retido (15% no JCP). Fonte: B3; ações dos EUA pelo Yahoo, sem data de pagamento."
+                : undefined
+            }
+          >
             {query.data.available
-              ? "Valores líquidos do IR retido (15% no JCP). Fonte: B3; ações dos EUA pelo Yahoo, sem data de pagamento."
+              ? "Líquido de IR (15% no JCP). Fonte: B3 e Yahoo."
               : "Cotações desligadas nesta instalação (MARKET_DATA=off): sem fonte de proventos."}
           </p>
         </>
