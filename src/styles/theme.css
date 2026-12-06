@@ -119,6 +119,9 @@
   --radius-tile: 20px;
   --radius-avatar: 12px;
   --radius-cell: 3px;
+  /* Telas de acesso: campos e botao mais retos, painel da marca mais redondo. */
+  --radius-field: 14px;
+  --radius-panel: 40px;
 
   /* ---------------------------------------------------------------- sombra */
 

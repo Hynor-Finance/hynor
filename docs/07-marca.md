@@ -42,3 +42,13 @@ verde-água no inferior direito. Não é um degradê único atravessando a marca
 2. Não distorça: símbolo 303:272, lockup 924:272. Altura definida + `w-auto`.
 3. Degradê só sobre fundo escuro; em fundo claro, `tone="current"`.
 4. Header: lockup a 32px de altura (desktop), símbolo a 36px (mobile).
+
+## Telas de acesso
+
+`/entrar` e `/configurar` dividem a tela: formulário à esquerda (lockup a 36px,
+campos com ícone, cantos `--radius-field`) e, a partir de `lg`, o painel da marca
+(`src/components/auth/BrandPanel.tsx`) em `--color-brand-petrol`, cantos
+`--radius-panel`: símbolo grande em degradê com halo do próprio degradê, feixes
+diagonais lima e verde-água, e um cartão grafite com recorte no canto. O painel só
+afirma o que é verdade sobre a instalação — sem contador de usuários, depoimentos
+nem login social.

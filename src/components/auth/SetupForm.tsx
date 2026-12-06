@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Card } from "@/components/ui/Card";
 import { useAuthStatus, useSetupOwner } from "@/hooks/auth";
 
-import { Field, FormError, PRIMARY_BUTTON } from "./form";
+import { ACCESS_BUTTON, Field, FormError } from "./form";
 
 const MIN_PASSWORD = 12;
 
@@ -42,15 +41,16 @@ export function SetupForm() {
   }
 
   return (
-    <Card>
-      <h1 className="text-22 font-semibold">Bem-vindo à sua instalação</h1>
+    <div>
+      <h1 className="text-34 mt-12 font-semibold">Criar a conta</h1>
       <p className="text-14 text-text-muted mt-2">
         Crie a conta principal. Os dados ficam só neste servidor — ninguém mais tem acesso a eles.
       </p>
 
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
+      <form onSubmit={submit} className="mt-8 flex flex-col gap-6">
         <Field
           label="Seu nome"
+          icon={UserRound}
           autoComplete="name"
           required
           autoFocus
@@ -60,6 +60,8 @@ export function SetupForm() {
         />
         <Field
           label="E-mail"
+          icon={Mail}
+          placeholder="voce@exemplo.com"
           type="email"
           autoComplete="username"
           required
@@ -68,6 +70,7 @@ export function SetupForm() {
         />
         <Field
           label="Senha"
+          icon={LockKeyhole}
           type="password"
           autoComplete="new-password"
           required
@@ -78,6 +81,7 @@ export function SetupForm() {
         />
         <Field
           label="Confirme a senha"
+          icon={LockKeyhole}
           type="password"
           autoComplete="new-password"
           required
@@ -88,7 +92,7 @@ export function SetupForm() {
         />
         <FormError error={setup.error} />
 
-        <button type="submit" disabled={!valid || setup.isPending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={!valid || setup.isPending} className={`${ACCESS_BUTTON} mt-2`}>
           {setup.isPending ? "Criando…" : "Criar conta e entrar"}
           <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
         </button>
@@ -98,6 +102,6 @@ export function SetupForm() {
         <ShieldCheck size={16} strokeWidth={1.75} aria-hidden className="text-up mt-px shrink-0" />
         Depois de entrar, ative a verificação em duas etapas em Perfil.
       </p>
-    </Card>
+    </div>
   );
 }

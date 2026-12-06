@@ -1,14 +1,13 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Card } from "@/components/ui/Card";
 import { useAuthStatus, useLogin, useLoginWithCode } from "@/hooks/auth";
 import type { LoginOutcome } from "@/types/domain";
 
-import { CodeField, Field, FormError, GHOST_BUTTON, PRIMARY_BUTTON, safeNext } from "./form";
+import { ACCESS_BUTTON, CodeField, Field, FormError, GHOST_BUTTON, safeNext } from "./form";
 
 /**
  * Entrar: e-mail e senha, e — com 2FA ativa — o codigo do autenticador.
@@ -66,8 +65,8 @@ export function LoginForm() {
 
   if (step === "code") {
     return (
-      <Card>
-        <h1 className="text-22 font-semibold">Verificação em duas etapas</h1>
+      <div>
+        <h1 className="text-34 mt-12 font-semibold">Verificação em duas etapas</h1>
         <p className="text-14 text-text-muted mt-2">
           Abra o app autenticador e digite o código de 6 dígitos da Hynor.
         </p>
@@ -80,24 +79,29 @@ export function LoginForm() {
             <button type="button" onClick={restart} className={GHOST_BUTTON}>
               Voltar
             </button>
-            <button type="submit" disabled={code.trim().length < 6 || loginWithCode.isPending} className={PRIMARY_BUTTON}>
+            <button
+              type="submit"
+              disabled={code.trim().length < 6 || loginWithCode.isPending}
+              className={`${ACCESS_BUTTON} w-auto flex-1`}
+            >
               {loginWithCode.isPending ? "Verificando…" : "Entrar"}
               <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
             </button>
           </div>
         </form>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <Card>
-      <h1 className="text-22 font-semibold">Entrar</h1>
-      <p className="text-14 text-text-muted mt-2">Acesse o patrimônio desta instalação.</p>
+    <div>
+      <h1 className="text-34 mt-12 font-semibold">Entrar</h1>
 
-      <form onSubmit={submitCredentials} className="mt-6 flex flex-col gap-5">
+      <form onSubmit={submitCredentials} className="mt-8 flex flex-col gap-6">
         <Field
           label="E-mail"
+          icon={Mail}
+          placeholder="voce@exemplo.com"
           type="email"
           autoComplete="username"
           required
@@ -107,6 +111,7 @@ export function LoginForm() {
         />
         <Field
           label="Senha"
+          icon={LockKeyhole}
           type="password"
           autoComplete="current-password"
           required
@@ -115,11 +120,24 @@ export function LoginForm() {
         />
         <FormError error={login.error} />
 
-        <button type="submit" disabled={!email || !password || login.isPending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={!email || !password || login.isPending} className={`${ACCESS_BUTTON} mt-2`}>
           {login.isPending ? "Entrando…" : "Entrar"}
           <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
         </button>
       </form>
-    </Card>
+
+      {/* Sem e-mail para mandar link: a troca é feita no servidor (docs/10). */}
+      <details className="group mt-6">
+        <summary className="text-14 text-text-muted hover:text-text w-fit cursor-pointer list-none transition-colors">
+          Esqueceu a senha?
+        </summary>
+        <div className="text-13 text-text-muted mt-3">
+          <p>Troque pelo servidor onde o Hynor está instalado, na pasta da instalação:</p>
+          <code className="border-border bg-surface-sunken text-text text-12 mt-2 block rounded-field border px-3 py-2.5 break-words">
+            docker compose exec api node dist/cli/reset-password.js
+          </code>
+        </div>
+      </details>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import { useId } from "react";
 
 import { isApiError } from "@/lib/api/envelope";
@@ -19,24 +20,45 @@ export const PRIMARY_BUTTON =
 export const SECONDARY_BUTTON =
   "text-13 border-border bg-surface-sunken hover:border-focus flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium press";
 
+/** Campo das telas de acesso: mais alto, cantos de 14px, ícone à esquerda. */
+export const ACCESS_FIELD =
+  "text-14 border-border bg-surface placeholder:text-text-faint focus-visible:border-focus h-13 w-full rounded-field border pl-12 pr-4 outline-none transition-colors";
+
+export const ACCESS_BUTTON =
+  "text-14 bg-text text-bg flex h-13 w-full items-center justify-center gap-2 rounded-field px-5 font-semibold press hover:opacity-90 disabled:opacity-40";
+
 export const GHOST_BUTTON =
   "text-14 text-text-muted hover:text-text h-11 rounded-full px-5 font-medium press";
 
 type FieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
+  /** Com ícone, o campo ganha o estilo das telas de acesso. */
+  icon?: LucideIcon;
 };
 
-export function Field({ label, hint, className, ...input }: FieldProps) {
+export function Field({ label, hint, icon: Icon, className, ...input }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
 
   return (
     <div className={className}>
-      <label htmlFor={id} className="text-13 text-text-muted mb-2 block">
+      <label htmlFor={id} className={Icon ? "text-13 mb-2 block font-medium" : "text-13 text-text-muted mb-2 block"}>
         {label}
       </label>
-      <input id={id} aria-describedby={hint ? hintId : undefined} className={FIELD} {...input} />
+      {Icon ? (
+        <div className="relative">
+          <Icon
+            size={18}
+            strokeWidth={1.75}
+            aria-hidden
+            className="text-text-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
+          />
+          <input id={id} aria-describedby={hint ? hintId : undefined} className={ACCESS_FIELD} {...input} />
+        </div>
+      ) : (
+        <input id={id} aria-describedby={hint ? hintId : undefined} className={FIELD} {...input} />
+      )}
       {hint && (
         <p id={hintId} className="text-12 text-text-muted mt-2">
           {hint}
