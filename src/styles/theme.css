@@ -85,8 +85,8 @@
 
   /* ------------------------------------------------------------ tipografia */
 
-  /* Em teste: Satoshi (Fontshare, carregada em `app/layout.tsx`), com a
-     Inter de reserva enquanto ela não chega. */
+  /* Satoshi, servida pela instalação (`app/globals.css`), com a Inter de
+     reserva enquanto ela não chega ou se o build não conseguiu baixá-la. */
   --font-sans: "Satoshi", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* Pesos meio degrau acima do padrão: a Satoshi é variável (300–900) e, no

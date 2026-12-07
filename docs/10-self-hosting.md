@@ -141,6 +141,11 @@ externo põe `MARKET_DATA=off` no `.env`: cada ativo passa a valer o último pre
 lançado, a comparação com CDI/Ibovespa some, não há proventos automáticos e os
 ativos voltam ao ícone da classe.
 
+O navegador não fala com ninguém além da instalação: nem CDN de fonte, nem analytics.
+A fonte Satoshi é baixada da Fontshare **uma vez, no build** (`scripts/fetch-fonts.mjs`),
+porque a licença dela não permite guardá-la neste repositório; daí em diante o painel a
+serve sozinho. Sem internet no build, a interface usa a Inter, que vem junto.
+
 A CVM não recebe nem o CNPJ: a API baixa o informe diário **inteiro** de cada mês
 (todos os fundos do país, ~11 MB compactado) e filtra aqui dentro. Na primeira
 sincronização de um fundo antigo isso são dezenas de arquivos; depois, um por dia

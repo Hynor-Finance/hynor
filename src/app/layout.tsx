@@ -31,13 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-        {/* Teste de fonte: Satoshi pela CDN da Fontshare. Se ficar, passa a
-            arquivo local em next/font/local para não depender de terceiro. */}
-        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap"
-        />
+        {/* Satoshi da própria instalação: começa a baixar junto com o HTML. */}
+        <link rel="preload" href="/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body className="min-h-dvh">
         <Providers>

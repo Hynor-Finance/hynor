@@ -4,8 +4,8 @@ import type { NextConfig } from "next";
  * Security headers for the dashboard's own pages. The API sets its own (helmet)
  * and `/api` is left alone here, so a response never carries two policies.
  *
- * CSP: everything from this origin, plus the Satoshi font from Fontshare (its
- * license forbids shipping the file in this repository). Scripts keep
+ * CSP: everything from this origin, fonts included (Satoshi is fetched at
+ * build time and served from here, see `scripts/fetch-fonts.mjs`). Scripts keep
  * `'unsafe-inline'` because Next inlines the hydration payload and the theme
  * boot script; external script origins, plugins, framing, `<base>` and form
  * targets stay closed. Development needs `'unsafe-eval'` for React's tooling,
@@ -16,8 +16,8 @@ const isProduction = process.env.NODE_ENV === "production";
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://api.fontshare.com",
-  "font-src 'self' https://cdn.fontshare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
   "object-src 'none'",

@@ -9,3 +9,4 @@ docs
 *.tsbuildinfo
 .DS_Store
 .claude
+public/fonts/Satoshi-*

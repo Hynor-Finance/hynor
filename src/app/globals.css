@@ -1,6 +1,17 @@
 @import "tailwindcss";
 @import "../styles/theme.css";
 
+/* Satoshi servida pela própria instalação. O arquivo não fica no git (a
+   licença não permite): `scripts/fetch-fonts.mjs` baixa a cópia de cada
+   instalação no build. Sem ele, `--font-sans` cai na Inter. */
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/Satoshi-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---------------------------------------------------------------------- base */
 
 @layer base {
