@@ -1,6 +1,6 @@
 # Hynor — Dashboard
 
-Dashboard de gestão patrimonial. Escuro petróleo por padrão, tema claro opcional (`docs/11-temas.md`), bento grid de widgets arrastáveis,
+Dashboard de gestão patrimonial. Tema claro azul-acinzentado por padrão, escuro petróleo opcional (`docs/11-temas.md`), bento grid de widgets arrastáveis,
 fidelidade pixel-a-pixel ao mockup de referência em `docs/reference/mockup.png`.
 
 ## Documentos

@@ -19,16 +19,16 @@ export const metadata: Metadata = {
   description: "Dashboard de gestao patrimonial.",
 };
 
-// O escuro petróleo é o padrão e a identidade; o claro é escolha em Perfil.
+// O claro é o padrão; o escuro petróleo é escolha em Perfil.
 export const viewport: Viewport = {
-  themeColor: "#061214",
-  colorScheme: "dark light",
+  themeColor: "#e8edf6",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // `suppressHydrationWarning`: o script abaixo escreve `data-theme` antes do React chegar.
-    <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off" data-theme="dark" suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} antialiased`} data-privacy="off" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         {/* Teste de fonte: Satoshi pela CDN da Fontshare. Se ficar, passa a

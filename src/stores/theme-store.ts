@@ -14,8 +14,9 @@ type ThemeState = {
 };
 
 /**
- * Tema do painel, por dispositivo. Escuro é o padrão: o petróleo é a
- * identidade da Hynor; o claro e o "do sistema" são escolha de quem usa.
+ * Tema do painel, por dispositivo. Claro é o padrão (decisão de 2026-12-07);
+ * o escuro petróleo e o "do sistema" continuam como escolha de quem usa.
+ * Quem já tinha escolhido um tema guardou a escolha e continua nela.
  *
  * Como na privacidade, o efeito não mora aqui: `ThemeSync` escreve
  * `data-theme` no elemento raiz e `globals.css` troca as variáveis. Antes da
@@ -25,7 +26,7 @@ type ThemeState = {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      mode: "dark",
+      mode: "light",
       setMode: (mode) => set({ mode }),
     }),
     {
@@ -43,8 +44,8 @@ export function resolveTheme(mode: ThemeMode): ResolvedTheme {
 
 /**
  * Roda no `<head>`, antes de qualquer pintura. Lê o mesmo JSON que o `persist`
- * grava. Qualquer erro (armazenamento bloqueado, JSON velho) cai no escuro.
+ * grava. Qualquer erro (armazenamento bloqueado, JSON velho) cai no claro.
  */
 export const THEME_BOOT_SCRIPT = `(function(){try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)})||"{}");var m=(s.state&&s.state.mode)||"dark";if(m==="system")m=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=m}catch(e){}})()`;
+)})||"{}");var m=(s.state&&s.state.mode)||"light";if(m==="system")m=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=m}catch(e){}})()`;

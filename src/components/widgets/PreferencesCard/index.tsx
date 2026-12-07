@@ -11,8 +11,8 @@ import { useTargetAllocationStore } from "@/stores/target-allocation-store";
 import { useThemeStore, type ThemeMode } from "@/stores/theme-store";
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: "dark", label: "Escuro" },
   { value: "light", label: "Claro" },
+  { value: "dark", label: "Escuro" },
   { value: "system", label: "Sistema" },
 ];
 

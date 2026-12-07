@@ -1,8 +1,9 @@
 # 11 — Temas: escuro e claro
 
-O escuro petróleo continua sendo o padrão e a identidade da Hynor. O tema claro
+Desde 2026-12-07 o **claro é o padrão** da Hynor; o escuro petróleo continua
+disponível como escolha. O tema claro
 leva o papel da marca para o fundo e o petróleo para o texto. A escolha é por
-aparelho, em **Perfil → Preferências → Tema**: Escuro, Claro ou Sistema. A paleta
+aparelho, em **Perfil → Preferências → Tema**: Claro, Escuro ou Sistema. A paleta
 de comandos (⌘K, "tema") também alterna.
 
 ## Como funciona

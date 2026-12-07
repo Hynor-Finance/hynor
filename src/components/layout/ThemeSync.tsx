@@ -8,9 +8,9 @@ import { resolveTheme, useThemeStore } from "@/stores/theme-store";
  * Escreve o tema resolvido em `data-theme` no elemento raiz e, no modo
  * "sistema", acompanha a troca do sistema operacional sem recarregar.
  *
- * Só depois de o store reidratar: antes disso ele ainda diz "escuro" (o
+ * Só depois de o store reidratar: antes disso ele ainda diz "claro" (o
  * padrão), e escrever isso por cima do que o script do `<head>` já aplicou
- * faria o tema claro piscar escuro a cada carregamento.
+ * faria o tema escuro piscar claro a cada carregamento.
  */
 export function ThemeSync() {
   useEffect(() => {
