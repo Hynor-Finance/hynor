@@ -30,10 +30,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/inicio-dark.webp" />
-    <img src="docs/readme/inicio-light.webp" width="900" alt="Início do Hynor: performance da carteira, proventos, destaques do mercado e últimas atividades" />
-  </picture>
+  <img src="docs/readme/inicio-light.webp" width="900" alt="Início do Hynor: performance da carteira, proventos, destaques do mercado e últimas atividades" />
   <br />
   <sub>Carteira de demonstração. Nenhum dado real.</sub>
 </p>
@@ -105,22 +102,10 @@ faz os passos acima por você:
 </table>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/carteira-dark.webp" />
-    <img src="docs/readme/carteira-light.webp" width="49%" alt="Carteira" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/proventos-dark.webp" />
-    <img src="docs/readme/proventos-light.webp" width="49%" alt="Proventos" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/terminal-dark.webp" />
-    <img src="docs/readme/terminal-light.webp" width="49%" alt="Terminal de mercado" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/relatorios-dark.webp" />
-    <img src="docs/readme/relatorios-light.webp" width="49%" alt="Imposto de renda" />
-  </picture>
+  <img src="docs/readme/carteira-light.webp" width="49%" alt="Carteira" />
+  <img src="docs/readme/proventos-light.webp" width="49%" alt="Proventos" />
+  <img src="docs/readme/terminal-light.webp" width="49%" alt="Terminal de mercado" />
+  <img src="docs/readme/relatorios-light.webp" width="49%" alt="Imposto de renda" />
 </p>
 
 ## Dados de mercado
