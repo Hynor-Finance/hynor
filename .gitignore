@@ -194,3 +194,6 @@ posicoes*.csv
 
 # Satoshi: a licença não permite redistribuir; o build baixa (scripts/fetch-fonts.mjs).
 /public/fonts/Satoshi-*
+
+# "Icon?" above (macOS folder icons) also matches this folder on case-insensitive disks.
+!/public/icons/

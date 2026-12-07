@@ -41,6 +41,29 @@ volume; nunca aponte duas instalações para o mesmo volume.
 > **Crie a conta antes de expor a porta.** Até o setup, quem chegar primeiro vira
 > dono. Por isso o Compose publica só em `127.0.0.1`.
 
+## Ícone na área de trabalho
+
+Duas formas, que se completam:
+
+- **Instalar como app.** Com o painel aberto no Chrome ou no Edge, clique em **Instalar
+  Hynor** na barra de endereço. Ele ganha ícone e janela própria (`src/app/manifest.ts`).
+  Como os containers sobem com o Docker (`restart: unless-stopped`), basta o Docker
+  Desktop abrir junto com o computador.
+- **Atalho que liga a instalação.** Abre o Docker se estiver fechado, roda
+  `docker compose up -d`, espera o painel responder e abre o navegador em `APP_URL`:
+
+  ```bash
+  ./scripts/criar-atalho.sh                                   # macOS e Linux
+  powershell -ExecutionPolicy Bypass -File scripts\criar-atalho.ps1   # Windows
+  ```
+
+  No macOS cria `Hynor.app` na Área de Trabalho (um applet assinado localmente, montado
+  fora da pasta para não esbarrar nos atributos do iCloud); no Linux, uma entrada no menu
+  de aplicativos; no Windows, `Hynor.lnk`. O atalho guarda o caminho da instalação e o
+  nome do projeto Compose (para quem usou `-p`): mudou a pasta, rode de novo. Quando algo
+  falha, aparece um aviso, e o registro fica em `~/Library/Logs/Hynor.log` (macOS) ou
+  `~/.cache/hynor.log` (Linux).
+
 ## Atualizar
 
 ```bash
