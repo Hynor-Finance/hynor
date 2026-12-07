@@ -132,71 +132,77 @@ export function EconomicCalendar({ className }: { className?: string }) {
           description="Sem divulgações nos próximos 45 dias com este filtro."
         />
       ) : (
-        <div className="-mx-2 max-h-[440px] overflow-auto">
-          <table className="text-13 w-full min-w-[560px] tabular-nums">
-            <thead className="bg-surface sticky top-0 z-10">
-              <tr className="text-12 text-text-muted [&>th]:px-2 [&>th]:pb-2 [&>th]:font-medium">
-                <th className="w-14 text-left">Hora</th>
-                <th className="w-12 text-left">País</th>
-                <th className="text-left">Evento</th>
-                <th className="w-12 text-center">Imp.</th>
-                <th className="w-20 text-right">Anterior</th>
-                <th
-                  className="w-20 text-right"
-                  title="Mediana do boletim Focus do Banco Central"
-                >
-                  Projeção
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((day) => (
-                <Fragment key={day}>
-                  <tr>
-                    <th
-                      colSpan={6}
-                      scope="colgroup"
-                      className="text-12 text-text-muted bg-surface-sunken rounded-field px-2 py-1.5 text-left font-medium capitalize"
-                    >
-                      {dayLabel(day, today)}
-                    </th>
-                  </tr>
-                  {events
-                    .filter((event) => event.date === day)
-                    .map((event) => (
-                      <tr
-                        key={`${event.date}|${event.title}|${event.time}`}
-                        className="border-border border-b last:border-b-0 [&>td]:px-2 [&>td]:py-2.5"
+        // No desktop a tabela ocupa a altura que a linha do grid der (a coluna
+        // vizinha decide) e rola por dentro: sem branco embaixo, sem esticar a página.
+        <div className="relative -mx-2 max-h-[440px] min-h-[320px] overflow-auto xl:max-h-none xl:flex-1 xl:overflow-hidden">
+          <div className="xl:absolute xl:inset-0 xl:overflow-auto">
+            <table className="text-13 w-full min-w-[560px] tabular-nums">
+              <thead className="bg-surface sticky top-0 z-10">
+                <tr className="text-12 text-text-muted [&>th]:px-2 [&>th]:pb-2 [&>th]:font-medium">
+                  <th className="w-14 text-left">Hora</th>
+                  <th className="w-12 text-left">País</th>
+                  <th className="text-left">Evento</th>
+                  <th className="w-12 text-center">Imp.</th>
+                  <th className="w-20 text-right">Anterior</th>
+                  <th
+                    className="w-20 text-right"
+                    title="Mediana do boletim Focus do Banco Central"
+                  >
+                    Projeção
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((day) => (
+                  <Fragment key={day}>
+                    <tr>
+                      <th
+                        colSpan={6}
+                        scope="colgroup"
+                        className="text-12 text-text-muted bg-surface-sunken rounded-field px-2 py-1.5 text-left font-medium capitalize"
                       >
-                        <td className="text-text-muted">
-                          {event.time ?? "Noite"}
-                        </td>
-                        <td>
-                          <span className="border-border text-11 rounded-full border px-1.5 py-0.5 font-medium">
-                            {event.country === "BR" ? "BR" : "EUA"}
-                          </span>
-                        </td>
-                        <td className="min-w-0">
-                          <span className="text-14 block font-medium">
-                            {event.title}
-                          </span>
-                          <span className="text-12 text-text-muted block truncate">
-                            {event.detail}
-                          </span>
-                        </td>
-                        <td className="text-center">
-                          <Importance level={event.importance} />
-                        </td>
-                        <td className="text-right">{figure(event.previous)}</td>
-                        <td className="text-right font-medium">
-                          {figure(event.forecast)}
-                        </td>
-                      </tr>
-                    ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                        {dayLabel(day, today)}
+                      </th>
+                    </tr>
+                    {events
+                      .filter((event) => event.date === day)
+                      .map((event) => (
+                        <tr
+                          key={`${event.date}|${event.title}|${event.time}`}
+                          className="border-border border-b last:border-b-0 [&>td]:px-2 [&>td]:py-2.5"
+                        >
+                          <td className="text-text-muted">
+                            {event.time ?? "Noite"}
+                          </td>
+                          <td>
+                            <span className="border-border text-11 rounded-full border px-1.5 py-0.5 font-medium">
+                              {event.country === "BR" ? "BR" : "EUA"}
+                            </span>
+                          </td>
+                          <td className="min-w-0">
+                            <span className="text-14 block font-medium">
+                              {event.title}
+                            </span>
+                            <span className="text-12 text-text-muted block truncate">
+                              {event.detail}
+                            </span>
+                          </td>
+                          <td className="text-center">
+                            <Importance level={event.importance} />
+                          </td>
+                          <td className="text-right">
+                            {figure(event.previous)}
+                          </td>
+                          <td className="text-right font-medium">
+                            {figure(event.forecast)}
+                          </td>
+                        </tr>
+                      ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </Card>
