@@ -3,7 +3,7 @@
 import {
   CircleUser,
   Clock,
-  GraduationCap,
+  ChartCandlestick,
   LayoutGrid,
   HandCoins,
   PieChart,
@@ -30,7 +30,7 @@ const ITEMS: NavItem[] = [
   { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
   { label: "Proventos", href: "/proventos", icon: HandCoins },
   { label: "Relatórios", href: "/relatorios", icon: Zap, compactHidden: true },
-  { label: "Educação", href: "/educacao", icon: GraduationCap },
+  { label: "Terminal", href: "/terminal", icon: ChartCandlestick },
   { label: "Perfil", href: "/perfil", icon: CircleUser },
 ];
 

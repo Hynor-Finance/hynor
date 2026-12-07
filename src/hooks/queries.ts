@@ -95,6 +95,33 @@ import type {
   WalletEntry,
 } from "@/types/domain";
 
+import {
+  fetchTerminalAsset,
+  fetchTerminalCalendar,
+  fetchTerminalChart,
+  fetchTerminalMovers,
+  fetchTerminalRates,
+  fetchTerminalScreener,
+  fetchTerminalSectors,
+  fetchWatchlist,
+  saveWatchlist,
+} from "@/lib/api/resources";
+import type {
+  MoverList,
+  TerminalAsset,
+  TerminalChart,
+  TerminalClass,
+  TerminalMacroEvent,
+  TerminalMovers,
+  TerminalRange,
+  TerminalRate,
+  TerminalScreenerRow,
+  TerminalSector,
+  TerminalUniverse,
+  WatchItem,
+  Watchlist,
+} from "@/types/domain";
+
 /**
  * Leituras que mudam com a cotação. A API sincroniza as fontes a cada dois
  * minutos no pregão; sem um intervalo aqui o cliente só buscaria de novo ao
@@ -454,4 +481,58 @@ export function useDownloadBackup(): UseMutationResult<BackupFile, Error, void> 
  */
 export function useRestoreBackup(): UseMutationResult<RestoreResult, Error, { password: string; backup: unknown }> {
   return useMutation({ mutationFn: ({ password, backup }) => restoreBackup(password, backup) });
+}
+
+// ---------------------------------------------------------------------- terminal
+
+/** O terminal fica aberto: atualiza a cada minuto, como o resto do que depende de cotação. */
+export function useTerminalAsset(symbol: string, assetClass: TerminalClass): UseQueryResult<TerminalAsset | null> {
+  return useQuery({
+    queryKey: queryKeys.terminal.asset(symbol, assetClass),
+    queryFn: () => fetchTerminalAsset(symbol, assetClass),
+    ...LIVE,
+  });
+}
+
+export function useTerminalChart(symbol: string, assetClass: TerminalClass, range: TerminalRange): UseQueryResult<TerminalChart | null> {
+  return useQuery({
+    queryKey: queryKeys.terminal.chart(symbol, assetClass, range),
+    queryFn: () => fetchTerminalChart(symbol, assetClass, range),
+    // Ao trocar de período, o gráfico anterior fica até o novo chegar: sem piscar o esqueleto.
+    placeholderData: (previous) => previous,
+    ...LIVE,
+  });
+}
+
+export function useTerminalMovers(list: MoverList): UseQueryResult<TerminalMovers> {
+  return useQuery({ queryKey: queryKeys.terminal.movers(list), queryFn: () => fetchTerminalMovers(list), ...LIVE });
+}
+
+export function useTerminalSectors(index: MoverList): UseQueryResult<TerminalSector[]> {
+  return useQuery({ queryKey: queryKeys.terminal.sectors(index), queryFn: () => fetchTerminalSectors(index), ...LIVE });
+}
+
+export function useTerminalScreener(universe: TerminalUniverse): UseQueryResult<TerminalScreenerRow[]> {
+  return useQuery({ queryKey: queryKeys.terminal.screener(universe), queryFn: () => fetchTerminalScreener(universe), ...LIVE });
+}
+
+/** Selic, CDI, IPCA e PTAX mudam no máximo uma vez por dia. */
+export function useTerminalRates(): UseQueryResult<TerminalRate[]> {
+  return useQuery({ queryKey: queryKeys.terminal.rates, queryFn: fetchTerminalRates, staleTime: 30 * 60_000 });
+}
+
+export function useTerminalCalendar(): UseQueryResult<TerminalMacroEvent[]> {
+  return useQuery({ queryKey: queryKeys.terminal.calendar, queryFn: fetchTerminalCalendar, staleTime: 60 * 60_000 });
+}
+
+export function useWatchlist(): UseQueryResult<Watchlist> {
+  return useQuery({ queryKey: queryKeys.terminal.watchlist, queryFn: fetchWatchlist, ...LIVE });
+}
+
+export function useSaveWatchlist(): UseMutationResult<Watchlist, Error, WatchItem[]> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: saveWatchlist,
+    onSuccess: (data) => client.setQueryData(queryKeys.terminal.watchlist, data),
+  });
 }

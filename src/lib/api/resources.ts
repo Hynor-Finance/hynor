@@ -48,6 +48,19 @@ import type {
   RecommendedPortfolio,
   Wallet,
   WalletEntry,
+  MoverList,
+  TerminalAsset,
+  TerminalChart,
+  TerminalClass,
+  TerminalMacroEvent,
+  TerminalMovers,
+  TerminalRange,
+  TerminalRate,
+  TerminalScreenerRow,
+  TerminalSector,
+  TerminalUniverse,
+  WatchItem,
+  Watchlist,
 } from "@/types/domain";
 
 export function fetchMarketSentiment(): Promise<MarketSentiment | null> {
@@ -207,4 +220,44 @@ export function fetchMarketHighlights(): Promise<MarketHighlight[]> {
 
 export function fetchRecentActivity(limit: number): Promise<ActivityEntry[]> {
   return request<ActivityEntry[]>(`/activity/recent?limit=${limit}`);
+}
+
+// ---------------------------------------------------------------------- terminal
+
+const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
+
+export function fetchTerminalAsset(symbol: string, assetClass: TerminalClass): Promise<TerminalAsset | null> {
+  return request<TerminalAsset | null>(`/terminal/asset?${query({ symbol, assetClass })}`);
+}
+
+export function fetchTerminalChart(symbol: string, assetClass: TerminalClass, range: TerminalRange): Promise<TerminalChart | null> {
+  return request<TerminalChart | null>(`/terminal/chart?${query({ symbol, assetClass, range })}`);
+}
+
+export function fetchTerminalMovers(list: MoverList): Promise<TerminalMovers> {
+  return request<TerminalMovers>(`/terminal/movers?${query({ list })}`);
+}
+
+export function fetchTerminalSectors(index: MoverList): Promise<TerminalSector[]> {
+  return request<TerminalSector[]>(`/terminal/sectors?${query({ index })}`);
+}
+
+export function fetchTerminalScreener(universe: TerminalUniverse): Promise<TerminalScreenerRow[]> {
+  return request<TerminalScreenerRow[]>(`/terminal/screener?${query({ universe })}`);
+}
+
+export function fetchTerminalRates(): Promise<TerminalRate[]> {
+  return request<TerminalRate[]>("/terminal/rates");
+}
+
+export function fetchTerminalCalendar(): Promise<TerminalMacroEvent[]> {
+  return request<TerminalMacroEvent[]>("/terminal/calendar");
+}
+
+export function fetchWatchlist(): Promise<Watchlist> {
+  return request<Watchlist>("/terminal/watchlist");
+}
+
+export function saveWatchlist(items: WatchItem[]): Promise<Watchlist> {
+  return put<Watchlist>("/terminal/watchlist", { items });
 }

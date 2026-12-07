@@ -16,6 +16,8 @@ import { LogoService } from "./logos/logo.service.ts";
 import { MarketService } from "./market/market.service.ts";
 import { PortfolioController } from "./portfolio/portfolio.controller.ts";
 import { PortfolioService } from "./portfolio/portfolio.service.ts";
+import { TerminalService } from "./market/terminal.service.ts";
+import { TerminalController } from "./terminal/terminal.controller.ts";
 
 @Global()
 @Module({
@@ -31,7 +33,7 @@ class ConfigModule {}
     // Generous for normal use; the auth routes tighten it with @Throttle.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [AuthController, ProfileController, HealthController, PortfolioController, LogoController],
+  controllers: [AuthController, ProfileController, HealthController, PortfolioController, LogoController, TerminalController],
   providers: [
     AuthService,
     Cookies,
@@ -39,6 +41,7 @@ class ConfigModule {}
     MarketService,
     LogoService,
     PortfolioService,
+    TerminalService,
     // Order matters: rate limit first, so a flood never reaches the database.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },

@@ -887,6 +887,7 @@ export class PortfolioService {
               wealthDate: plan.wealthDate,
               monthlyContribution: plan.monthlyContribution,
               layout: plan.layout ?? null,
+              watchlist: plan.watchlist ?? null,
             }
           : null,
       },

@@ -107,7 +107,8 @@ const BENCHMARKS: { key: string; provider: Provider; remoteId: string }[] = [
 @Injectable()
 export class MarketService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger("Mercado");
-  private readonly client = new MarketClient();
+  /** Shared with the terminal: one client, so one spacing per source for the whole install. */
+  readonly client = new MarketClient();
   private timer: NodeJS.Timeout | undefined;
   private soon: NodeJS.Timeout | undefined;
   private running: Promise<void> | null = null;

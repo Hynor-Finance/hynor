@@ -1,6 +1,6 @@
 # 09 — As páginas do produto
 
-Sete rotas, uma por item da dock, mais a configuração da carteira. Todas usam a
+Sete rotas na dock, mais a configuração da carteira. Todas usam a
 mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 
 | Rota | Título | Widgets |
@@ -11,7 +11,8 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Imposto de renda, Relatórios |
-| `/educacao` | Educação | Glossário, Modelos de distribuição |
+| `/terminal` | Terminal | Busca e abas, Ativo + gráfico, Resumo, Lista de acompanhamento, Altas e baixas, Screener, Minha posição, Setores, Próximos eventos |
+| `/educacao` | Educação | Glossário, Modelos de distribuição (fora da dock, pelo ⌘K) |
 | `/perfil` | Perfil | Sua conta, Segurança, Backup dos dados, Preferências, Últimas atividades |
 | `/comecar` | Primeiros passos | Os três passos depois da instalação (fora da dock) |
 
@@ -86,6 +87,18 @@ linha sugeriria uma continuidade que dividendo não tem. O mês corrente vem em 
 cheio, os outros recuados, para o olho achar "onde estamos" sem legenda. O rendimento
 é medido **sobre o custo**, não sobre o valor de mercado: mede o que se pagou, não o
 que o mercado decidiu hoje.
+
+**Terminal.** Um ativo em profundidade e o mercado em volta. O ativo aberto vive na URL
+(`?ativo=PETR4&classe=stocks`); qualquer linha de lista, screener ou busca troca o ativo.
+Tudo vem de `/api/terminal/*` (`api/src/market/terminal.ts` puro e testado,
+`terminal.service.ts` com cache em memória), só de fontes gratuitas e sem chave:
+Yahoo Finance (cotações e gráficos da B3, EUA, índices e câmbio, com atraso), B3
+(composição e pesos dos índices, setores, proventos), Binance `data-api.binance.vision`
+(cripto em BRL, só dados de mercado), Banco Central SGS (Selic, CDI, IPCA 12m, PTAX) e
+IBGE (calendário de divulgações). P/L, P/VP e valor de mercado ficam de fora: não há
+fonte gratuita sem chave para eles. A lista de acompanhamento é por conta
+(`investor_plans.watchlist`, vai no backup); nunca editada, sugere os cinco maiores pesos
+do Ibovespa.
 
 **Educação.** Só o que é real, versionado em `src/content/`: o glossário dos termos que
 o painel usa e os modelos de distribuição. Guias sem texto e análises assinadas por

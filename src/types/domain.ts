@@ -804,3 +804,107 @@ export type IncomeTaxReport = {
   income: { exempt: IncomeLine[]; exclusive: IncomeLine[] };
   abroad: { gains: Decimal; dividends: Decimal; withheld: Decimal; lossCarried: Decimal; tax: Decimal };
 };
+
+// ---------------------------------------------------------------------- terminal
+
+/** Abas do terminal. */
+export type TerminalUniverse = "acoes" | "fiis" | "etfs" | "cripto" | "bdrs" | "indices";
+
+/** Listas de maiores altas e baixas: índices da B3, ETFs e cripto. */
+export type MoverList = "IBOV" | "IBRA" | "SMLL" | "IFIX" | "BDRX" | "ETFS" | "CRIPTO";
+
+/** Classes que o terminal abre. `index` é só do terminal: índices e moedas. */
+export type TerminalClass = "stocks" | "reit" | "etf" | "bdr" | "stocks-us" | "reits-us" | "crypto" | "index";
+
+export type TerminalRange = "1d" | "7d" | "1m" | "1y" | "max";
+
+export type TerminalQuote = {
+  symbol: string;
+  name: string;
+  price: Decimal;
+  /** Pontos percentuais contra o fechamento anterior (cripto: contra 24 h atrás). */
+  changePercent: number;
+  currency: string;
+  /** Volume financeiro do dia, quando a fonte informa. */
+  volume: Decimal | null;
+};
+
+export type TerminalDividend = {
+  value: Decimal;
+  exDate: string;
+  payDate: string | null;
+  kind: DividendKind;
+};
+
+export type TerminalAsset = {
+  symbol: string;
+  name: string;
+  assetClass: TerminalClass;
+  currency: string;
+  price: Decimal;
+  changePercent: number;
+  previousClose: Decimal | null;
+  open: Decimal | null;
+  high: Decimal | null;
+  low: Decimal | null;
+  /** Ações ou moedas negociadas na última sessão. */
+  volume: number | null;
+  /** Volume financeiro da última sessão. */
+  turnover: Decimal | null;
+  week52: { low: Decimal; high: Decimal } | null;
+  /** Data da última sessão, `AAAA-MM-DD`. */
+  date: string | null;
+  /** Setor na classificação da B3. */
+  sector: string | null;
+  /** Índices da B3 de que faz parte, com o peso em cada um (%). */
+  indexes: { index: string; weight: number }[];
+  dividends: {
+    yield12m: number | null;
+    last: TerminalDividend | null;
+    upcoming: TerminalDividend[];
+  } | null;
+};
+
+export type TerminalChart = {
+  range: TerminalRange;
+  currency: string;
+  /** Base da variação: fechamento anterior no 1D, primeiro ponto nos demais. */
+  baseline: number | null;
+  points: { at: number; value: number }[];
+};
+
+export type TerminalMovers = {
+  list: MoverList;
+  assetClass: TerminalClass;
+  gainers: TerminalQuote[];
+  losers: TerminalQuote[];
+};
+
+export type TerminalSector = { sector: string; changePercent: number; weight: number; count: number };
+
+export type TerminalScreenerRow = {
+  symbol: string;
+  name: string;
+  assetClass: TerminalClass;
+  price: Decimal;
+  changePercent: number;
+  /** `PTS` para índices em pontos. */
+  currency: string;
+  turnover: Decimal | null;
+  yield12m: number | null;
+  /** Peso no índice (%); `null` fora dos índices da B3. */
+  weight: number | null;
+};
+
+export type TerminalRate = { id: string; label: string; value: number; unit: string; date: string };
+
+export type TerminalMacroEvent = { date: string; label: string; detail: string };
+
+export type WatchItem = { symbol: string; assetClass: TerminalClass };
+
+export type Watchlist = {
+  items: WatchItem[];
+  /** `true` enquanto a pessoa nunca editou: a lista é a sugestão (cinco maiores do Ibovespa). */
+  suggested: boolean;
+  quotes: (TerminalQuote & { assetClass: TerminalClass })[];
+};

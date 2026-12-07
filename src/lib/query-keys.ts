@@ -66,6 +66,17 @@ export const queryKeys = {
     fund: (cnpj: string) => ["market", "fund", cnpj] as const,
   },
 
+  terminal: {
+    asset: (symbol: string, assetClass: string) => ["terminal", "asset", assetClass, symbol] as const,
+    chart: (symbol: string, assetClass: string, range: string) => ["terminal", "chart", assetClass, symbol, range] as const,
+    movers: (list: string) => ["terminal", "movers", list] as const,
+    sectors: (index: string) => ["terminal", "sectors", index] as const,
+    screener: (universe: string) => ["terminal", "screener", universe] as const,
+    rates: ["terminal", "rates"] as const,
+    calendar: ["terminal", "calendar"] as const,
+    watchlist: ["terminal", "watchlist"] as const,
+  },
+
   activity: {
     all: ["activity"] as const,
     recent: (limit: number) => ["activity", "recent", limit] as const,

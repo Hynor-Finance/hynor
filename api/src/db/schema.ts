@@ -232,6 +232,8 @@ export const investorPlans = pgTable(
       spans: Partial<Record<"left" | "center" | "right", number>>;
       heights: Record<string, number>;
     }>(),
+    /** Terminal watchlist, in the order shown. `null` = never edited (the terminal suggests one). */
+    watchlist: jsonb("watchlist").$type<{ symbol: string; assetClass: string }[]>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

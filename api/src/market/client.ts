@@ -35,7 +35,7 @@ const FILE_TIMEOUT_MS = 180_000;
  * Minimum spacing between calls, per source. CoinGecko's public API allows a
  * handful of calls a minute per IP; Yahoo and the Banco Central are lenient.
  */
-const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000, tesouro: 1_000 } as const;
+const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000, tesouro: 1_000, binance: 200, ibge: 1_000 } as const;
 type Provider = keyof typeof SPACING_MS;
 
 const toUnix = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
@@ -181,6 +181,56 @@ export class MarketClient {
     if (!response.ok) throw new SourceError(`Tesouro Transparente respondeu ${response.status}.`);
     // Latin-1 in older dumps; the names the parser matches are plain ASCII either way.
     return new TextDecoder("latin1").decode(await response.arrayBuffer());
+  }
+
+  // ------------------------------------------------------------ terminal
+
+  /** Raw Yahoo `chart` with any range and interval (`range=1y&interval=1d`). */
+  async yahooChart(remoteId: string, query: string): Promise<unknown> {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(remoteId)}?${query}`;
+    return this.get("yahoo", url);
+  }
+
+  /** Last price and previous close of up to 20 symbols in one call. */
+  async yahooSpark(remoteIds: string[]): Promise<unknown> {
+    if (remoteIds.length > 20) throw new Error("O spark do Yahoo aceita até 20 símbolos.");
+    const url =
+      `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${remoteIds.map(encodeURIComponent).join(",")}` +
+      "&range=1d&interval=1d";
+    return this.get("yahoo", url);
+  }
+
+  /**
+   * Today's composition of a B3 index, with weights and sectors. Same host
+   * and base64-JSON path format as the dividends; only the index code goes in.
+   */
+  async b3IndexPortfolio(index: string): Promise<unknown> {
+    const query = { language: "pt-br", pageNumber: 1, pageSize: 1000, index, segment: "2" };
+    const encoded = Buffer.from(JSON.stringify(query)).toString("base64");
+    return this.get("b3", `https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/${encoded}`);
+  }
+
+  /**
+   * Binance's market-data-only host: public prices, no key, no account. It
+   * serves nothing but market data, so no request here can touch a user.
+   */
+  async binanceTickers(pairs: string[]): Promise<unknown> {
+    const url = `https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(pairs))}`;
+    return this.get("binance", url);
+  }
+
+  async binanceKlines(pair: string, interval: string, limit: number): Promise<unknown> {
+    const url =
+      `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(pair)}` +
+      `&interval=${encodeURIComponent(interval)}&limit=${Math.min(1000, Math.max(1, Math.floor(limit)))}`;
+    return this.get("binance", url);
+  }
+
+  /** The IBGE release calendar between two dates (YYYY-MM-DD). */
+  async ibgeCalendar(from: string, to: string): Promise<unknown> {
+    const us = (date: string) => `${date.slice(5, 7)}-${date.slice(8, 10)}-${date.slice(0, 4)}`;
+    const url = `https://servicodados.ibge.gov.br/api/v3/calendario/?de=${us(from)}&ate=${us(to)}&qtd=300`;
+    return this.get("ibge", url);
   }
 
   /** SGS series, in windows of up to ten years — the API's limit for daily series. */

@@ -1,0 +1,1 @@
+ALTER TABLE "investor_plans" ADD COLUMN "watchlist" jsonb;
