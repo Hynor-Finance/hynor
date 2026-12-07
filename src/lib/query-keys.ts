@@ -73,6 +73,8 @@ export const queryKeys = {
     sectors: (index: string) => ["terminal", "sectors", index] as const,
     screener: (universe: string) => ["terminal", "screener", universe] as const,
     rates: ["terminal", "rates"] as const,
+    assets: (universe: string) => ["terminal", "assets", universe] as const,
+    performance: (symbol: string, assetClass: string) => ["terminal", "performance", assetClass, symbol] as const,
     calendar: ["terminal", "calendar"] as const,
     watchlist: ["terminal", "watchlist"] as const,
   },

@@ -537,6 +537,13 @@ export type DividendInfo = {
     payDate: string | null;
     kind: DividendEvent["kind"];
   } | null;
+  /** Distributions of the last 24 months already past the data-com, newest first. */
+  history: {
+    value: string;
+    exDate: string;
+    payDate: string | null;
+    kind: DividendEvent["kind"];
+  }[];
   /** Announced and not paid yet, soonest first. */
   upcoming: {
     value: string;
@@ -577,6 +584,13 @@ export function dividendInfo(
       price > 0 && trailing.length > 0 ? round((sum / price) * 100) : null,
     last: past.length ? pick(past.at(-1)!) : null,
     upcoming: upcoming.map(pick),
+    history: past
+      .filter(
+        (event) =>
+          event.exDate > `${Number(today.slice(0, 4)) - 2}${today.slice(4)}`,
+      )
+      .reverse()
+      .map(pick),
   };
 }
 
@@ -639,7 +653,15 @@ export function buildSectors(
 
 // -------------------------------------------------------------- IBGE calendar
 
-export type MacroEvent = { date: string; label: string; detail: string };
+export type MacroEvent = {
+  date: string;
+  /** Release time in Brasília, `HH:MM`. */
+  time: string | null;
+  label: string;
+  detail: string;
+  /** Month the figure refers to (the March IPCA comes out in April). */
+  reference: { year: number; month: number } | null;
+};
 
 /** IBGE products that move the market, by `produto_id`, with the name people use. */
 const IBGE_PRODUCTS: Record<number, { label: string; detail: string }> = {
@@ -673,7 +695,520 @@ export function parseIbgeCalendar(json: unknown): MacroEvent[] {
         : null);
     if (!product || seen.has(`${date}|${product.label}`)) continue;
     seen.add(`${date}|${product.label}`);
-    events.push({ date, ...product });
+    // The IBGE gives the time in UTC: the 9 a.m. IPCA comes as "12:00:00".
+    const utc = /\s(\d{2}):(\d{2})/.exec(raw);
+    const time = utc
+      ? `${String((Number(utc[1]) + 21) % 24).padStart(2, "0")}:${utc[2]}`
+      : null;
+    const year = Number(item.ano_referencia_inicio);
+    const month = Number(item.mes_referencia_inicio);
+    const reference =
+      year > 2000 && month >= 1 && month <= 12 ? { year, month } : null;
+    events.push({ date, time, ...product, reference });
   }
   return events.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// --------------------------------------------------------- economic calendar
+
+export type CalendarEntry = {
+  date: string;
+  /** Start time in Brasília, `HH:MM`; `null` when the source gives only the day. */
+  time: string | null;
+  summary: string;
+};
+
+/**
+ * iCalendar (.ics) → entries. Only what the Banco Central's feeds use:
+ * folded lines, `DTSTART;TZID=America/Sao_Paulo:YYYYMMDDTHHMMSS`, `SUMMARY`.
+ * Midnight means "all day" there.
+ */
+export function parseIcs(text: string): CalendarEntry[] {
+  if (!text.includes("BEGIN:VCALENDAR"))
+    throw new SourceError("Resposta sem calendário iCalendar.");
+  const lines = text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  const entries: CalendarEntry[] = [];
+  let current: {
+    date?: string;
+    time?: string | null;
+    summary?: string;
+  } | null = null;
+  for (const line of lines) {
+    if (line === "BEGIN:VEVENT") current = {};
+    else if (line === "END:VEVENT") {
+      if (current?.date && current.summary)
+        entries.push({
+          date: current.date,
+          time: current.time ?? null,
+          summary: current.summary,
+        });
+      current = null;
+    } else if (current && line.startsWith("DTSTART")) {
+      const match = /:(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/.exec(line);
+      if (match) {
+        current.date = `${match[1]}-${match[2]}-${match[3]}`;
+        current.time =
+          match[4] && `${match[4]}${match[5]}` !== "0000"
+            ? `${match[4]}:${match[5]}`
+            : null;
+      }
+    } else if (current && line.startsWith("SUMMARY")) {
+      current.summary = line
+        .slice(line.indexOf(":") + 1)
+        .replace(/\\([,;\\])/g, "$1")
+        .trim();
+    }
+  }
+  return entries.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Copom meetings last two days and the decision comes out on the second.
+ * Numbered within the year, as the Focus survey names them ("R8/2026").
+ */
+export function copomDecisions(
+  entries: CalendarEntry[],
+): { date: string; code: string }[] {
+  const days = [
+    ...new Set(
+      entries
+        .filter((entry) => /Reuni[ãa]o do Copom/i.test(entry.summary))
+        .map((entry) => entry.date),
+    ),
+  ].sort();
+  const decisions: string[] = [];
+  for (const [index, day] of days.entries()) {
+    const next = days[index + 1];
+    // A day followed by the next calendar day is the first half of a meeting.
+    if (
+      next &&
+      Date.parse(`${next}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`) ===
+        86_400_000
+    )
+      continue;
+    decisions.push(day);
+  }
+  const counter = new Map<string, number>();
+  return decisions.map((date) => {
+    const year = date.slice(0, 4);
+    const number = (counter.get(year) ?? 0) + 1;
+    counter.set(year, number);
+    return { date, code: `R${number}/${year}` };
+  });
+}
+
+const MONTHS_EN = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/**
+ * The Fed's FOMC calendar page → decision days (the meeting's last day).
+ * `projections` marks the meetings with the Summary of Economic Projections (`*`).
+ */
+export function parseFomcCalendar(
+  html: string,
+): { date: string; projections: boolean }[] {
+  const out: { date: string; projections: boolean }[] = [];
+  const panels = html.split(/<h4>\s*<a[^>]*>\s*(?=\d{4} FOMC Meetings)/);
+  for (const panel of panels.slice(1)) {
+    const year = Number(panel.slice(0, 4));
+    const pattern =
+      /fomc-meeting__month[^>]*>\s*<strong>([^<]+)<\/strong>[\s\S]*?fomc-meeting__date[^>]*>([^<]+)</g;
+    for (const match of panel.matchAll(pattern)) {
+      const months = match[1]!.trim().toLowerCase().split("/");
+      const raw = match[2]!.trim();
+      if (/notation|unscheduled|cancel/i.test(raw)) continue;
+      const day = Number(/(\d+)\D*$/.exec(raw.replace(/\*/g, ""))?.[1]);
+      const month = MONTHS_EN.indexOf(months.at(-1)!.trim()) + 1;
+      if (!day || !month) continue;
+      out.push({
+        date: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        projections: raw.includes("*"),
+      });
+    }
+  }
+  if (out.length === 0) throw new SourceError("Página do FOMC sem reuniões.");
+  return [...new Map(out.map((item) => [item.date, item])).values()].sort(
+    (a, b) => a.date.localeCompare(b.date),
+  );
+}
+
+/** A New York wall-clock time on a date, as `HH:MM` in Brasília (DST on either side). */
+export function newYorkToBrasilia(date: string, time: string): string {
+  const [hour, minute] = time.split(":").map(Number) as [number, number];
+  const guess = Date.UTC(
+    Number(date.slice(0, 4)),
+    Number(date.slice(5, 7)) - 1,
+    Number(date.slice(8, 10)),
+    hour,
+    minute,
+  );
+  const offset = (zone: string) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: zone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+        .formatToParts(new Date(guess))
+        .map((part) => [part.type, part.value]),
+    );
+    return (
+      Date.UTC(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day),
+        Number(parts.hour),
+        Number(parts.minute),
+      ) - guess
+    );
+  };
+  const instant = guess - offset("America/New_York");
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(instant));
+}
+
+export type EconomicEvent = {
+  date: string;
+  time: string | null;
+  country: "BR" | "US";
+  title: string;
+  detail: string;
+  /** 3 = moves the whole market (IPCA, Copom, FOMC, PIB). */
+  importance: 1 | 2 | 3;
+  /** Last published figure, in `unit`. */
+  previous: number | null;
+  /** Median of the Banco Central's Focus survey for this release. */
+  forecast: number | null;
+  unit: "%" | "% a.a." | null;
+};
+
+const IMPORTANCE: Record<string, 1 | 2 | 3> = {
+  IPCA: 3,
+  PIB: 3,
+  "IPCA-15": 2,
+  Desemprego: 2,
+  INPC: 1,
+  "Produção industrial": 1,
+  "Vendas no varejo": 1,
+  Serviços: 1,
+};
+
+/** What the service gathers, each part optional: a source down only thins the calendar. */
+export type CalendarSources = {
+  ibge: MacroEvent[];
+  copom: { date: string; code: string }[];
+  copomMinutes: CalendarEntry[];
+  ibcBr: CalendarEntry[];
+  fomc: { date: string; projections: boolean }[];
+  /** Last SGS value by series: ipca (433), inpc (188), unemployment (24369), selic (432). */
+  last: Partial<Record<"ipca" | "inpc" | "unemployment" | "selic", number>>;
+  /** Focus medians: monthly IPCA by "MM/YYYY", Selic by meeting "Rn/YYYY". */
+  focusIpca: Record<string, number>;
+  focusSelic: Record<string, number>;
+};
+
+/** Everything between `from` and `to` (inclusive), in time order; the biggest first at the same time. */
+export function buildEconomicCalendar(
+  sources: CalendarSources,
+  from: string,
+  to: string,
+): EconomicEvent[] {
+  const events: EconomicEvent[] = [];
+  const within = (date: string) => date >= from && date <= to;
+
+  // The last figure is the "previous" only of each indicator's next release.
+  const seen = new Set<string>();
+  for (const item of sources.ibge) {
+    if (!within(item.date)) continue;
+    const isNext = !seen.has(item.label);
+    seen.add(item.label);
+    const ref = item.reference
+      ? `${String(item.reference.month).padStart(2, "0")}/${item.reference.year}`
+      : null;
+    const previous = !isNext
+      ? undefined
+      : item.label === "IPCA"
+        ? sources.last.ipca
+        : item.label === "INPC"
+          ? sources.last.inpc
+          : item.label === "Desemprego"
+            ? sources.last.unemployment
+            : undefined;
+    events.push({
+      date: item.date,
+      time: item.time,
+      country: "BR",
+      title: item.label,
+      detail: ref ? `${item.detail} · ref. ${ref}` : item.detail,
+      importance: IMPORTANCE[item.label] ?? 1,
+      previous: previous ?? null,
+      forecast:
+        item.label === "IPCA" && ref ? (sources.focusIpca[ref] ?? null) : null,
+      unit: ["IPCA", "INPC", "Desemprego"].includes(item.label) ? "%" : null,
+    });
+  }
+  let nextCopom = true;
+  for (const meeting of sources.copom) {
+    if (!within(meeting.date)) continue;
+    const isNext = nextCopom;
+    nextCopom = false;
+    events.push({
+      date: meeting.date,
+      time: null,
+      country: "BR",
+      title: "Decisão do Copom",
+      detail: `Taxa Selic · ${meeting.code.slice(1).split("/")[0]}ª reunião do ano, anúncio à noite`,
+      importance: 3,
+      previous: isNext ? (sources.last.selic ?? null) : null,
+      forecast: sources.focusSelic[meeting.code] ?? null,
+      unit: "% a.a.",
+    });
+  }
+  for (const entry of sources.copomMinutes) {
+    if (!within(entry.date) || !/^Ata/i.test(entry.summary)) continue;
+    events.push({
+      date: entry.date,
+      time: entry.time,
+      country: "BR",
+      title: "Ata do Copom",
+      detail: "Banco Central",
+      importance: 2,
+      previous: null,
+      forecast: null,
+      unit: null,
+    });
+  }
+  for (const entry of sources.ibcBr) {
+    if (!within(entry.date)) continue;
+    events.push({
+      date: entry.date,
+      time: entry.time,
+      country: "BR",
+      title: "IBC-Br",
+      detail: "Prévia do PIB do Banco Central",
+      importance: 2,
+      previous: null,
+      forecast: null,
+      unit: null,
+    });
+  }
+  for (const meeting of sources.fomc) {
+    if (!within(meeting.date)) continue;
+    events.push({
+      date: meeting.date,
+      time: newYorkToBrasilia(meeting.date, "14:00"),
+      country: "US",
+      title: "Decisão do FOMC",
+      detail: meeting.projections
+        ? "Juros nos EUA · com projeções do Fed"
+        : "Juros nos EUA (Fed)",
+      importance: 3,
+      previous: null,
+      forecast: null,
+      unit: null,
+    });
+  }
+  return events.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      // No time = announced at the end of the day (Copom): last.
+      (a.time ?? "99").localeCompare(b.time ?? "99") ||
+      b.importance - a.importance,
+  );
+}
+
+// ----------------------------------------------------------- full asset list
+
+export type PriceHistory = Quote & {
+  /** Daily closes, oldest first. */
+  closes: { at: number; close: number }[];
+};
+
+/** Yahoo's spark with a long range → quotes plus their daily closes. */
+export function parseYahooSparkHistory(
+  json: unknown,
+  ourSymbol: (remoteId: string) => string,
+): PriceHistory[] {
+  const results = (json as { spark?: { result?: unknown } })?.spark?.result;
+  if (!Array.isArray(results))
+    throw new SourceError("Resposta do Yahoo sem cotações.");
+  const out: PriceHistory[] = [];
+  for (const item of results as {
+    symbol?: string;
+    response?: {
+      meta?: YahooMeta & {
+        regularMarketChangePercent?: number;
+        regularMarketVolume?: number;
+      };
+      timestamp?: number[];
+      indicators?: { quote?: { close?: (number | null)[] }[] };
+    }[];
+  }[]) {
+    const response = item.response?.[0];
+    const meta = response?.meta;
+    if (
+      !meta ||
+      typeof item.symbol !== "string" ||
+      typeof meta.regularMarketPrice !== "number"
+    )
+      continue;
+    const price = fromFloat(meta.regularMarketPrice, digitsOf(meta));
+    if (!price) continue;
+    const stamps = response?.timestamp ?? [];
+    const raw = response?.indicators?.quote?.[0]?.close ?? [];
+    const closes = stamps.flatMap((time, index) => {
+      const close = raw[index];
+      return typeof close === "number" && close > 0
+        ? [{ at: time * 1000, close }]
+        : [];
+    });
+    const before = closes.at(-2)?.close;
+    const change =
+      typeof meta.regularMarketChangePercent === "number"
+        ? round(meta.regularMarketChangePercent)
+        : before
+          ? round((meta.regularMarketPrice / before - 1) * 100)
+          : 0;
+    const volume =
+      typeof meta.regularMarketVolume === "number"
+        ? meta.regularMarketVolume * meta.regularMarketPrice
+        : null;
+    const symbol = ourSymbol(item.symbol);
+    out.push({
+      symbol,
+      name: yahooName(meta, symbol),
+      price,
+      changePercent: change,
+      currency: (meta.currency ?? "BRL").toUpperCase(),
+      volume: volume ? fromFloat(volume, 2) : null,
+      closes,
+    });
+  }
+  return out;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Percent from the last close at or before `at` to `price`; `null` without history that old. */
+export function returnSince(
+  closes: { at: number; close: number }[],
+  price: number,
+  at: number,
+): number | null {
+  if (closes.length === 0 || closes[0]!.at > at + 4 * DAY_MS) return null;
+  let base: number | null = null;
+  for (const point of closes) {
+    if (point.at > at) break;
+    base = point.close;
+  }
+  base ??= closes[0]!.close;
+  return base > 0 ? round((price / base - 1) * 100) : null;
+}
+
+/** Midnight UTC of January 1st of `now`'s year — the YTD base is the last close before it. */
+const yearStart = (now: number) =>
+  Date.UTC(new Date(now).getUTCFullYear(), 0, 1) - 1;
+
+export type AssetRow = {
+  symbol: string;
+  name: string;
+  assetClass: TerminalClass;
+  /** Macro sector ("Financeiro"); `null` outside the B3 indexes. */
+  sector: string | null;
+  /** The B3 sub-sector ("Interms Financs"), when there is one. */
+  segment: string | null;
+  /** B3 indexes it belongs to, with its weight in each (percent). */
+  indexes: { index: B3Index; weight: number }[];
+  price: string;
+  currency: string;
+  changePercent: number;
+  change1m: number | null;
+  changeYtd: number | null;
+  change12m: number | null;
+  /** Traded value of the session, in the asset's currency. */
+  turnover: string | null;
+  /** Closes of the last month, for the sparkline. */
+  spark: number[];
+};
+
+export function buildAssetRow(
+  history: PriceHistory,
+  extra: Pick<AssetRow, "assetClass" | "sector" | "segment" | "indexes"> & {
+    name?: string;
+  },
+  now: number,
+): AssetRow {
+  const price = Number(history.price);
+  const monthAgo = now - 30 * DAY_MS;
+  return {
+    symbol: history.symbol,
+    name: extra.name ?? history.name,
+    assetClass: extra.assetClass,
+    sector: extra.sector,
+    segment: extra.segment,
+    indexes: extra.indexes,
+    price: history.price,
+    currency: history.currency,
+    changePercent: history.changePercent,
+    change1m: returnSince(history.closes, price, monthAgo),
+    changeYtd: returnSince(history.closes, price, yearStart(now)),
+    change12m: returnSince(history.closes, price, now - 365 * DAY_MS),
+    turnover: history.volume,
+    spark: history.closes
+      .filter((point) => point.at >= monthAgo)
+      .map((point) => Number(point.close.toPrecision(6))),
+  };
+}
+
+export const RETURN_PERIODS = [
+  { id: "1m", label: "1 mês" },
+  { id: "3m", label: "3 meses" },
+  { id: "6m", label: "6 meses" },
+  { id: "ytd", label: "No ano" },
+  { id: "12m", label: "12 meses" },
+  { id: "5y", label: "5 anos" },
+] as const;
+
+/** Return of each period; `closes` is daily for the last year and weekly before. */
+export function periodReturns(
+  closes: { at: number; close: number }[],
+  price: number,
+  now: number,
+): {
+  id: (typeof RETURN_PERIODS)[number]["id"];
+  label: string;
+  value: number | null;
+}[] {
+  const since: Record<(typeof RETURN_PERIODS)[number]["id"], number> = {
+    "1m": now - 30 * DAY_MS,
+    "3m": now - 91 * DAY_MS,
+    "6m": now - 182 * DAY_MS,
+    ytd: yearStart(now),
+    "12m": now - 365 * DAY_MS,
+    "5y": now - 5 * 365 * DAY_MS,
+  };
+  return RETURN_PERIODS.map((period) => ({
+    ...period,
+    value: returnSince(closes, price, since[period.id]),
+  }));
 }

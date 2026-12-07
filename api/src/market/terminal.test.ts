@@ -3,7 +3,16 @@ import { test } from "node:test";
 
 import type { DividendEvent } from "./sources.ts";
 import {
+  buildAssetRow,
+  buildEconomicCalendar,
+  parseYahooSparkHistory,
+  periodReturns,
+  returnSince,
   buildMovers,
+  copomDecisions,
+  newYorkToBrasilia,
+  parseFomcCalendar,
+  parseIcs,
   buildSectors,
   dividendInfo,
   instrumentOf,
@@ -206,6 +215,10 @@ test("dividends: trailing yield over 12 months, last one, announced ones still t
   assert.equal(info.yield12m, 4.98);
   assert.equal(info.last?.exDate, "2026-12-01");
   assert.deepEqual(
+    info.history.map((item) => item.exDate),
+    ["2026-12-01", "2026-03-01", "2025-11-01"],
+  );
+  assert.deepEqual(
     info.upcoming.map((item) => item.exDate),
     ["2026-12-01", "2027-01-10"],
   );
@@ -300,4 +313,217 @@ test("IBGE calendar: only market-moving releases, ISO dates, soonest first, no d
       ["2027-03-02", "PIB"],
     ],
   );
+});
+
+test("IBGE calendar: time comes in UTC and is shown in Brasília, with the reference month", () => {
+  const [event] = parseIbgeCalendar({
+    items: [
+      {
+        data_divulgacao: "11/12/2026 12:00:00",
+        produto_id: 9256,
+        nome_produto: "IPCA",
+        ano_referencia_inicio: 2026,
+        mes_referencia_inicio: 11,
+      },
+    ],
+  });
+  assert.equal(event!.time, "09:00");
+  assert.deepEqual(event!.reference, { year: 2026, month: 11 });
+});
+
+test("iCalendar: folded lines, Brasília times, midnight as all day", () => {
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "DTSTART;TZID=America/Sao_Paulo:20261215T080000",
+    "SUMMARY:Ata da Reunião",
+    "  do Copom",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART;TZID=America/Sao_Paulo:20261209T000000",
+    "SUMMARY:Reunião do Copom",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  assert.deepEqual(parseIcs(ics), [
+    { date: "2026-12-09", time: null, summary: "Reunião do Copom" },
+    { date: "2026-12-15", time: "08:00", summary: "Ata da Reunião do Copom" },
+  ]);
+  assert.throws(() => parseIcs("<html>"));
+});
+
+test("Copom: two-day meetings, decision on the second, numbered within the year", () => {
+  const day = (date: string) => ({
+    date,
+    time: null,
+    summary: "Reunião do Copom",
+  });
+  assert.deepEqual(
+    copomDecisions([
+      day("2026-12-08"),
+      day("2026-12-09"),
+      day("2026-11-03"),
+      day("2026-11-04"),
+      day("2027-01-26"),
+      day("2027-01-27"),
+    ]),
+    [
+      { date: "2026-11-04", code: "R1/2026" },
+      { date: "2026-12-09", code: "R2/2026" },
+      { date: "2027-01-27", code: "R1/2027" },
+    ],
+  );
+});
+
+test("FOMC page: last day of each meeting, projections flagged, months across a turn", () => {
+  const html = `
+    <h4><a id="1">2026 FOMC Meetings</a></h4>
+    <div class="fomc-meeting__month col-xs-5"><strong>December</strong></div>
+    <div class="fomc-meeting__date col-xs-4">8-9*</div>
+    <div class="fomc-meeting__month col-xs-5"><strong>Apr/May</strong></div>
+    <div class="fomc-meeting__date col-xs-4">30-1</div>
+    <h4><a id="2">2027 FOMC Meetings</a></h4>
+    <div class="fomc-meeting__month col-xs-5"><strong>January</strong></div>
+    <div class="fomc-meeting__date col-xs-4">26-27</div>`;
+  assert.deepEqual(parseFomcCalendar(html.replace("Apr/May", "April/May")), [
+    { date: "2026-05-01", projections: false },
+    { date: "2026-12-09", projections: true },
+    { date: "2027-01-27", projections: false },
+  ]);
+});
+
+test("New York to Brasília: 2 p.m. is 4 p.m. in the northern winter, 3 p.m. in summer", () => {
+  assert.equal(newYorkToBrasilia("2026-12-09", "14:00"), "16:00");
+  assert.equal(newYorkToBrasilia("2026-07-29", "14:00"), "15:00");
+});
+
+test("economic calendar: previous only on the next release, Focus forecast by reference month and meeting", () => {
+  const ipca = (date: string, month: number) => ({
+    date,
+    time: "09:00",
+    label: "IPCA",
+    detail: "Inflação",
+    reference: { year: 2026, month },
+  });
+  const events = buildEconomicCalendar(
+    {
+      ibge: [ipca("2026-12-11", 11), ipca("2027-01-12", 12)],
+      copom: [{ date: "2026-12-09", code: "R8/2026" }],
+      copomMinutes: [],
+      ibcBr: [],
+      fomc: [{ date: "2026-12-09", projections: true }],
+      last: { ipca: 0.14, selic: 13.75 },
+      focusIpca: { "11/2026": 0.36, "12/2026": 0.68 },
+      focusSelic: { "R8/2026": 13.5 },
+    },
+    "2026-12-07",
+    "2027-01-21",
+  );
+  assert.deepEqual(
+    events.map((event) => [
+      event.date,
+      event.title,
+      event.previous,
+      event.forecast,
+    ]),
+    [
+      ["2026-12-09", "Decisão do FOMC", null, null],
+      ["2026-12-09", "Decisão do Copom", 13.75, 13.5],
+      ["2026-12-11", "IPCA", 0.14, 0.36],
+      ["2027-01-12", "IPCA", null, 0.68],
+    ],
+  );
+});
+
+const DAY = 86_400_000;
+
+test("spark history: closes kept in order, day change from Yahoo, traded value = volume × price", () => {
+  const start = Date.UTC(2026, 11, 3, 13) / 1000;
+  const [row] = parseYahooSparkHistory(
+    {
+      spark: {
+        result: [
+          {
+            symbol: "VALE3.SA",
+            response: [
+              {
+                meta: {
+                  regularMarketPrice: 58.4,
+                  regularMarketChangePercent: -0.445,
+                  regularMarketVolume: 1000,
+                  currency: "BRL",
+                  longName: "Vale S.A.",
+                },
+                timestamp: [start, start + 86_400, start + 2 * 86_400],
+                indicators: { quote: [{ close: [57, null, 58.4] }] },
+              },
+            ],
+          },
+        ],
+      },
+    },
+    (id) => id.replace(".SA", ""),
+  );
+  assert.equal(row!.symbol, "VALE3");
+  assert.equal(row!.changePercent, -0.45);
+  assert.equal(row!.volume, "58400.00000000");
+  assert.deepEqual(
+    row!.closes.map((point) => point.close),
+    [57, 58.4],
+  );
+});
+
+test("returns: from the last close at or before the date; none without history that old", () => {
+  const now = Date.UTC(2026, 11, 7);
+  const closes = [
+    { at: Date.UTC(2025, 11, 31), close: 100 },
+    { at: Date.UTC(2026, 10, 6), close: 110 },
+    { at: Date.UTC(2026, 11, 4), close: 120 },
+  ];
+  assert.equal(returnSince(closes, 121, now - 30 * DAY), 10);
+  assert.equal(returnSince(closes, 121, Date.UTC(2024, 0, 1)), null);
+  const periods = periodReturns(closes, 121, now);
+  assert.deepEqual(
+    periods.map((period) => [period.id, period.value]),
+    [
+      ["1m", 10],
+      ["3m", 21],
+      ["6m", 21],
+      ["ytd", 21],
+      ["12m", null],
+      ["5y", null],
+    ],
+  );
+});
+
+test("asset row: month, year and 12 months, sparkline of the last 30 days", () => {
+  const now = Date.UTC(2026, 11, 7);
+  const row = buildAssetRow(
+    {
+      symbol: "WEGE3",
+      name: "WEG",
+      price: "50.00000000",
+      changePercent: 1,
+      currency: "BRL",
+      volume: null,
+      closes: [
+        { at: Date.UTC(2025, 11, 5), close: 40 },
+        { at: Date.UTC(2025, 11, 31), close: 25 },
+        { at: Date.UTC(2026, 10, 6), close: 40 },
+        { at: Date.UTC(2026, 10, 20), close: 45 },
+        { at: Date.UTC(2026, 11, 4), close: 49.5 },
+      ],
+    },
+    {
+      assetClass: "stocks",
+      sector: "Bens industriais",
+      segment: "Máqs e Equips",
+      indexes: [],
+    },
+    now,
+  );
+  assert.equal(row.change1m, 25);
+  assert.equal(row.changeYtd, 100);
+  assert.equal(row.change12m, 25);
+  assert.deepEqual(row.spark, [45, 49.5]);
 });

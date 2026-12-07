@@ -1,21 +1,19 @@
 "use client";
 
-import { CalendarDays, Eye, X } from "lucide-react";
+import { ChevronRight, Eye, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/StatusState";
 import {
-  useDividends,
-  useTerminalAsset,
-  useTerminalCalendar,
   useTerminalMovers,
   useTerminalScreener,
   useTerminalSectors,
 } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
-import { formatPerShare, formatShare } from "@/lib/format";
+import { formatShare } from "@/lib/format";
 import type {
   MoverList,
   TerminalQuote,
@@ -26,7 +24,6 @@ import type {
 import {
   Change,
   formatCompactMoney,
-  formatDayMonth,
   formatQuote,
   LIST_LABEL,
   MiniTabs,
@@ -286,9 +283,18 @@ export function ScreenerCard({
 
   return (
     <Card className={cn("flex min-w-0 flex-col", className)}>
-      <h2 className="text-16 mb-3 font-medium">
-        Screener — {SCREENER_TITLE[universe]}
-      </h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="text-16 font-medium">
+          Screener — {SCREENER_TITLE[universe]}
+        </h2>
+        <Link
+          href={`/terminal/ativos?aba=${universe}`}
+          className="text-13 text-text-muted hover:text-text inline-flex shrink-0 items-center gap-1 transition-colors"
+        >
+          Ver todas
+          <ChevronRight className="size-3.5" aria-hidden />
+        </Link>
+      </div>
       {query.isPending ? (
         <RowsSkeleton rows={8} label="Carregando screener" />
       ) : query.isError ? (
@@ -447,114 +453,6 @@ export function SectorsCard({ className }: { className?: string }) {
             = peso do setor.
           </p>
         </>
-      )}
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------- eventos
-
-type CalendarItem = {
-  date: string;
-  title: string;
-  detail: string;
-  tag: string;
-};
-
-export function EventsCard({
-  selection,
-  className,
-}: {
-  selection: Selection;
-  className?: string;
-}) {
-  const calendar = useTerminalCalendar();
-  const dividends = useDividends();
-  const asset = useTerminalAsset(selection.symbol, selection.assetClass);
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date());
-
-  const items: CalendarItem[] = [];
-  const seen = new Set<string>();
-  for (const item of asset.data?.dividends?.upcoming ?? []) {
-    const date = item.payDate ?? item.exDate;
-    const key = `${selection.symbol}|${date}|${item.kind}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({
-      date,
-      title: `${selection.symbol} · ${item.kind === "jcp" ? "JCP" : item.kind === "rendimento" ? "Rendimento" : "Dividendo"}`,
-      detail: `${formatPerShare(item.value)} por cota · ${item.payDate ? "pagamento" : `data-com ${formatDayMonth(item.exDate)}`}`,
-      tag: "Provento",
-    });
-  }
-  for (const payment of dividends.data?.payments ?? []) {
-    if (payment.status !== "announced") continue;
-    const date = payment.payDate ?? payment.exDate;
-    if (date < today) continue;
-    const key = `${payment.symbol}|${date}|${payment.kind}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({
-      date,
-      title: `${payment.symbol} · na sua carteira`,
-      detail: `${formatPerShare(payment.perShare)} por cota`,
-      tag: "Provento",
-    });
-  }
-  for (const event of calendar.data ?? [])
-    items.push({
-      date: event.date,
-      title: event.label,
-      detail: event.detail,
-      tag: "IBGE",
-    });
-  items.sort((a, b) => a.date.localeCompare(b.date));
-
-  return (
-    <Card className={cn("flex flex-col", className)}>
-      <h2 className="text-16 mb-3 font-medium">Próximos eventos</h2>
-      {calendar.isPending && dividends.isPending ? (
-        <RowsSkeleton rows={4} label="Carregando eventos" />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={CalendarDays}
-          title="Nada nos próximos dias"
-          description="Proventos anunciados e divulgações do IBGE aparecem aqui."
-        />
-      ) : (
-        <ul className="flex-1 space-y-1">
-          {items.slice(0, 6).map((item) => {
-            const [day, month] = formatDayMonth(item.date).split(" ");
-            return (
-              <li
-                key={`${item.date}|${item.title}`}
-                className="flex items-center gap-3 py-1.5"
-              >
-                <span className="bg-surface-sunken rounded-field grid w-11 shrink-0 place-items-center py-1 leading-tight">
-                  <span className="text-14 font-medium tabular-nums">
-                    {day}
-                  </span>
-                  <span className="text-11 text-text-muted uppercase">
-                    {month}
-                  </span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="text-14 block truncate font-medium">
-                    {item.title}
-                  </span>
-                  <span className="text-12 text-text-muted block truncate tabular-nums">
-                    {item.detail}
-                  </span>
-                </span>
-                <span className="border-border text-text-muted text-11 shrink-0 rounded-full border px-2 py-0.5">
-                  {item.tag}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
       )}
     </Card>
   );

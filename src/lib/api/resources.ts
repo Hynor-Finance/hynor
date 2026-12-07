@@ -52,7 +52,7 @@ import type {
   TerminalAsset,
   TerminalChart,
   TerminalClass,
-  TerminalMacroEvent,
+  EconomicEvent,
   TerminalMovers,
   TerminalRange,
   TerminalRate,
@@ -61,6 +61,8 @@ import type {
   TerminalUniverse,
   WatchItem,
   Watchlist,
+  TerminalAssetRow,
+  TerminalPerformance,
 } from "@/types/domain";
 
 export function fetchMarketSentiment(): Promise<MarketSentiment | null> {
@@ -250,8 +252,8 @@ export function fetchTerminalRates(): Promise<TerminalRate[]> {
   return request<TerminalRate[]>("/terminal/rates");
 }
 
-export function fetchTerminalCalendar(): Promise<TerminalMacroEvent[]> {
-  return request<TerminalMacroEvent[]>("/terminal/calendar");
+export function fetchTerminalCalendar(): Promise<EconomicEvent[]> {
+  return request<EconomicEvent[]>("/terminal/calendar");
 }
 
 export function fetchWatchlist(): Promise<Watchlist> {
@@ -260,4 +262,12 @@ export function fetchWatchlist(): Promise<Watchlist> {
 
 export function saveWatchlist(items: WatchItem[]): Promise<Watchlist> {
   return put<Watchlist>("/terminal/watchlist", { items });
+}
+
+export function fetchTerminalAssets(universe: TerminalUniverse): Promise<TerminalAssetRow[]> {
+  return request<TerminalAssetRow[]>(`/terminal/assets?${query({ universe })}`);
+}
+
+export function fetchTerminalPerformance(symbol: string, assetClass: TerminalClass): Promise<TerminalPerformance | null> {
+  return request<TerminalPerformance | null>(`/terminal/performance?${query({ symbol, assetClass })}`);
 }

@@ -95,6 +95,17 @@ export class TerminalController {
     return this.terminal.screener(pick(UNIVERSES, universe ?? "acoes", "Aba"));
   }
 
+  @Get("assets")
+  assets(@Query("universe") universe: unknown) {
+    return this.terminal.assetList(pick(UNIVERSES, universe ?? "acoes", "Aba"));
+  }
+
+  @Get("performance")
+  performance(@Query() query: unknown) {
+    const { symbol, assetClass } = parseBody(AssetQuery, query);
+    return this.terminal.performance(symbol, assetClass);
+  }
+
   @Get("rates")
   rates() {
     return this.terminal.rates();

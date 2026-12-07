@@ -22,8 +22,21 @@ import {
   parseBinanceKlines,
   parseBinanceTickers,
   parseIbgeCalendar,
+  parseIcs,
+  parseFomcCalendar,
+  copomDecisions,
+  buildEconomicCalendar,
+  type CalendarEntry,
+  type CalendarSources,
+  type EconomicEvent,
   parseYahooCandles,
   parseYahooSpark,
+  parseYahooSparkHistory,
+  buildAssetRow,
+  macroSector,
+  periodReturns,
+  type AssetRow,
+  type PriceHistory,
   RATE_LIST,
   summarize,
   UNIVERSE_LISTS,
@@ -151,7 +164,8 @@ export class TerminalService {
   private readonly charts = new Ttl<CandleSeries>(2 * MINUTE);
   private readonly dividendCache = new Ttl<DividendEvent[]>(12 * 60 * MINUTE);
   private readonly rateCache = new Ttl<Rate[]>(60 * MINUTE);
-  private readonly calendarCache = new Ttl<MacroEvent[]>(6 * 60 * MINUTE);
+  private readonly assetLists = new Ttl<AssetRow[]>(3 * MINUTE);
+  private readonly calendarCache = new Ttl<EconomicEvent[]>(3 * 60 * MINUTE);
 
   constructor(
     @Inject(DB) private readonly db: Database,
@@ -525,18 +539,313 @@ export class TerminalService {
 
   // -------------------------------------------------------------- calendar
 
-  /** Market-moving IBGE releases of the next 45 days. */
-  calendar(): Promise<MacroEvent[]> {
+  /**
+   * Economic calendar of the next 45 days: IBGE releases, Copom decisions and
+   * minutes, IBC-Br (Banco Central iCalendar feeds), FOMC decisions (the Fed's
+   * page), with the last figure (SGS) and the Focus median where there is one.
+   * Each source is optional: one down thins the calendar instead of emptying it.
+   */
+  calendar(): Promise<EconomicEvent[]> {
     if (!this.enabled) return Promise.resolve([]);
     const today = this.today();
     const until = new Date(Date.parse(`${today}T12:00:00Z`) + 45 * 86_400_000)
       .toISOString()
       .slice(0, 10);
-    return this.calendarCache
-      .get(`${today}`, async () =>
+    return this.calendarCache.get(today, async () => {
+      const soft = <T>(label: string, fallback: T, load: () => Promise<T>) =>
+        load().catch((error: unknown) => {
+          this.logger.warn(
+            `Calendário (${label}): ${(error as Error).message}`,
+          );
+          return fallback;
+        });
+      const lastOf = async (code: number) => {
+        const from = new Date(
+          Date.parse(`${today}T12:00:00Z`) - 400 * 86_400_000,
+        )
+          .toISOString()
+          .slice(0, 10);
+        const points = await this.client.bcbSeries(code, from, today);
+        const last = points.filter((point) => point.date <= today).at(-1);
+        return last ? Number(last.value) : undefined;
+      };
+      const ibge = await soft("IBGE", [] as MacroEvent[], async () =>
         parseIbgeCalendar(await this.client.ibgeCalendar(today, until)),
-      )
-      .then((events) => events.filter((event) => event.date >= today));
+      );
+      const copom = await soft(
+        "Copom",
+        [] as { date: string; code: string }[],
+        async () =>
+          copomDecisions(
+            parseIcs(await this.client.bcbAgenda("Reuniões do Copom")),
+          ),
+      );
+      const copomMinutes = await soft(
+        "atas do Copom",
+        [] as CalendarEntry[],
+        async () =>
+          parseIcs(await this.client.bcbAgenda("Atas e Comunicados do Copom")),
+      );
+      const ibcBr = await soft("IBC-Br", [] as CalendarEntry[], async () =>
+        parseIcs(
+          await this.client.bcbAgenda("Índice de atividade econômica (IBC-Br)"),
+        ),
+      );
+      const fomc = await soft(
+        "FOMC",
+        [] as { date: string; projections: boolean }[],
+        async () => parseFomcCalendar(await this.client.fomcCalendar()),
+      );
+      const focus = await soft("Focus", { ipca: {}, selic: {} }, () =>
+        this.client.focusMedians(),
+      );
+      const last: CalendarSources["last"] = {
+        ipca: await soft("IPCA", undefined, () => lastOf(433)),
+        inpc: await soft("INPC", undefined, () => lastOf(188)),
+        unemployment: await soft("desemprego", undefined, () => lastOf(24369)),
+        selic: await soft("Selic", undefined, () => lastOf(432)),
+      };
+      return buildEconomicCalendar(
+        {
+          ibge,
+          copom,
+          copomMinutes,
+          ibcBr,
+          fomc,
+          last,
+          focusIpca: focus.ipca,
+          focusSelic: focus.selic,
+        },
+        today,
+        until,
+      );
+    });
+  }
+
+  // ------------------------------------------------------------ full lists
+
+  /**
+   * Every asset of a tab with day, 1 month, YTD and 12 month change and a
+   * sparkline: the B3 indexes' members (stocks = IBOV ∪ IBrA ∪ SMLL), the ETF
+   * list, the coins, the indexes. Yahoo answers 20 symbols per call with a
+   * year of closes, so ~200 stocks are a dozen calls, cached for 3 minutes.
+   */
+  assetList(universe: Universe): Promise<AssetRow[]> {
+    if (!this.enabled) return Promise.resolve([]);
+    return this.assetLists.get(universe, async () => {
+      const now = Date.now();
+      if (universe === "cripto") return this.cryptoRows(now);
+      if (universe === "indices") {
+        const histories = await this.histories(
+          INDEX_LIST.map((item) => item.remoteId),
+          (id) => id,
+        );
+        return INDEX_LIST.flatMap((item) => {
+          const history = histories.find(
+            (entry) => entry.symbol === item.remoteId,
+          );
+          if (!history) return [];
+          const row = buildAssetRow(
+            { ...history, symbol: item.symbol, volume: null },
+            {
+              assetClass: "index",
+              sector: null,
+              segment: null,
+              indexes: [],
+              name: item.name,
+            },
+            now,
+          );
+          return [
+            { ...row, currency: item.unit === "currency" ? "BRL" : "PTS" },
+          ];
+        });
+      }
+      if (universe === "etfs") {
+        const histories = await this.histories(
+          ETF_LIST.map((etf) => `${etf.symbol}.SA`),
+          (id) => id.replace(/\.SA$/, ""),
+        );
+        return ETF_LIST.flatMap((etf) => {
+          const history = histories.find(
+            (entry) => entry.symbol === etf.symbol,
+          );
+          return history
+            ? [
+                buildAssetRow(
+                  history,
+                  {
+                    assetClass: "etf",
+                    sector: null,
+                    segment: null,
+                    indexes: [],
+                    name: etf.name,
+                  },
+                  now,
+                ),
+              ]
+            : [];
+        });
+      }
+      const indexes: B3Index[] =
+        universe === "acoes"
+          ? ["IBOV", "IBRA", "SMLL"]
+          : universe === "fiis"
+            ? ["IFIX"]
+            : ["BDRX"];
+      const assetClass: TerminalClass =
+        universe === "acoes" ? "stocks" : universe === "fiis" ? "reit" : "bdr";
+      const members = new Map<
+        string,
+        {
+          sector: string | null;
+          segment: string | null;
+          indexes: AssetRow["indexes"];
+        }
+      >();
+      for (const index of indexes) {
+        for (const item of await this.composition(index)) {
+          const entry = members.get(item.symbol) ?? {
+            sector:
+              assetClass === "stocks" && item.sector
+                ? macroSector(item.sector)
+                : null,
+            segment:
+              assetClass === "stocks" && item.sector?.includes("/")
+                ? item.sector.split("/").at(-1)!.trim()
+                : null,
+            indexes: [],
+          };
+          entry.indexes.push({ index, weight: item.weight });
+          members.set(item.symbol, entry);
+        }
+      }
+      const histories = await this.histories(
+        [...members.keys()].map((symbol) => `${symbol}.SA`),
+        (id) => id.replace(/\.SA$/, ""),
+      );
+      return histories
+        .flatMap((history) => {
+          const member = members.get(history.symbol);
+          return member
+            ? [buildAssetRow(history, { assetClass, ...member }, now)]
+            : [];
+        })
+        .sort(
+          (a, b) => (b.indexes[0]?.weight ?? 0) - (a.indexes[0]?.weight ?? 0),
+        );
+    });
+  }
+
+  /** A year of daily closes for many Yahoo ids, 20 per call; a failed batch is skipped. */
+  private async histories(
+    remoteIds: string[],
+    ourSymbol: (id: string) => string,
+  ): Promise<PriceHistory[]> {
+    const out: PriceHistory[] = [];
+    for (let start = 0; start < remoteIds.length; start += 20) {
+      const chunk = remoteIds.slice(start, start + 20);
+      try {
+        out.push(
+          ...parseYahooSparkHistory(
+            await this.client.yahooSpark(chunk, "1y"),
+            ourSymbol,
+          ),
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Histórico (${chunk[0]}…): ${(error as Error).message}`,
+        );
+      }
+    }
+    return out;
+  }
+
+  private async cryptoRows(now: number): Promise<AssetRow[]> {
+    const tickers = parseBinanceTickers(
+      await this.client.binanceTickers(
+        CRYPTO_LIST.map((coin) => `${coin.symbol}BRL`),
+      ),
+    );
+    const rows: AssetRow[] = [];
+    for (const coin of CRYPTO_LIST) {
+      const ticker = tickers.find((quote) => quote.symbol === coin.symbol);
+      if (!ticker) continue;
+      const klines = await this.candles(coin.symbol, "crypto", "1y").catch(
+        () => null,
+      );
+      const closes = (klines?.candles ?? []).map((candle) => ({
+        at: candle.at,
+        close: candle.close,
+      }));
+      rows.push(
+        buildAssetRow(
+          { ...ticker, closes },
+          {
+            assetClass: "crypto",
+            sector: null,
+            segment: null,
+            indexes: [],
+            name: coin.name,
+          },
+          now,
+        ),
+      );
+    }
+    return rows.sort(
+      (a, b) => Number(b.turnover ?? 0) - Number(a.turnover ?? 0),
+    );
+  }
+
+  /**
+   * Returns over 1, 3, 6 months, the year, 12 months and 5 years, next to the
+   * asset's benchmark (Ibovespa for the B3, S&P 500 for the US).
+   */
+  async performance(symbol: string, assetClass: TerminalClass) {
+    if (!this.enabled) return null;
+    const closesOf = async (sym: string, cls: TerminalClass) => {
+      const [year, all] = await Promise.all([
+        this.candles(sym, cls, "1y"),
+        this.candles(sym, cls, "max").catch(() => null),
+      ]);
+      const daily = year.candles.map((candle) => ({
+        at: candle.at,
+        close: candle.close,
+      }));
+      const start = daily[0]?.at ?? Infinity;
+      // A weekly/monthly candle is dated by its first day but closes on its
+      // last: date each close just before the next candle starts.
+      const long = all?.candles ?? [];
+      const weekly = long
+        .slice(0, -1)
+        .map((candle, index) => ({ at: long[index + 1]!.at - 1, close: candle.close }))
+        .filter((point) => point.at < start);
+      return {
+        closes: [...weekly, ...daily],
+        price: year.price ?? daily.at(-1)?.close ?? 0,
+      };
+    };
+    const now = Date.now();
+    const own = await closesOf(symbol, assetClass);
+    const benchmark =
+      assetClass === "stocks-us" || assetClass === "reits-us"
+        ? { symbol: "S&P 500", name: "S&P 500" }
+        : assetClass === "crypto" || assetClass === "index"
+          ? null
+          : { symbol: "IBOV", name: "Ibovespa" };
+    const base = benchmark
+      ? await closesOf(benchmark.symbol, "index").catch(() => null)
+      : null;
+    return {
+      periods: periodReturns(own.closes, own.price, now),
+      benchmark:
+        benchmark && base
+          ? {
+              name: benchmark.name,
+              periods: periodReturns(base.closes, base.price, now),
+            }
+          : null,
+    };
   }
 
   // ------------------------------------------------------------- watchlist

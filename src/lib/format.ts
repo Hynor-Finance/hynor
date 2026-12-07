@@ -133,11 +133,36 @@ export function centsToDecimal(cents: bigint): Decimal {
 }
 
 /**
+ * Soma exata de decimais da API (até oito casas): `["0.16834338", "0.12491079"]`
+ * → `"0.29325417"`. Em inteiros de 10⁻⁸ — somar provento em float erra a última casa.
+ */
+export function sumDecimals(values: Decimal[]): Decimal {
+  const total = values.reduce((sum, value) => {
+    const negative = value.trim().startsWith("-");
+    const [whole = "0", fraction = ""] = value
+      .trim()
+      .replace(/^[-+]/, "")
+      .split(".");
+    const units =
+      BigInt(whole || "0") * 100_000_000n +
+      BigInt(fraction.padEnd(8, "0").slice(0, 8) || "0");
+    return sum + (negative ? -units : units);
+  }, 0n);
+  const negative = total < 0n;
+  const digits = (negative ? -total : total).toString().padStart(9, "0");
+  const fraction = digits.slice(-8).replace(/0+$/, "");
+  return `${negative ? "-" : ""}${digits.slice(0, -8)}${fraction ? `.${fraction}` : ""}`;
+}
+
+/**
  * Cotas que um valor compra a um preço: `"1000.00"` a `"45.685915"` →
  * `"21.88857452"`. Oito casas, arredondado — a precisão que a API guarda.
  * Em inteiros: nenhum float entre o valor digitado e a quantidade gravada.
  */
-export function divideToQuantity(amount: Decimal, price: Decimal): Decimal | null {
+export function divideToQuantity(
+  amount: Decimal,
+  price: Decimal,
+): Decimal | null {
   const units = (value: Decimal): [bigint, number] => {
     const [whole = "0", fraction = ""] = value.split(".");
     return [BigInt(whole + fraction || "0"), fraction.length];
@@ -245,7 +270,10 @@ export function formatPoints(value: number): string {
 }
 
 /** Quantidades de ativo. Cripto exige 8 casas; acoes normalmente nao tem casas. */
-export function formatQuantity(value: MoneyInput, maximumFractionDigits = 8): string {
+export function formatQuantity(
+  value: MoneyInput,
+  maximumFractionDigits = 8,
+): string {
   return withTypographicMinus(
     new Intl.NumberFormat(LOCALE, {
       minimumFractionDigits: 0,
@@ -275,7 +303,10 @@ export const TREND_ARROW: Record<Trend, string> = {
  * mas leitor de tela nao anuncia glifo de seta de forma confiavel — por isso a
  * direcao vai por extenso.
  */
-export function describeVariation(value: number, unit: "percent" | "currency" = "percent"): string {
+export function describeVariation(
+  value: number,
+  unit: "percent" | "currency" = "percent",
+): string {
   const direction = value > 0 ? "alta" : value < 0 ? "baixa" : "estável";
   const magnitude =
     unit === "percent"
@@ -305,7 +336,13 @@ function toDate(value: DateInput): Date {
   return date;
 }
 
-type CalendarParts = { year: number; month: number; day: number; hour: string; minute: string };
+type CalendarParts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: string;
+  minute: string;
+};
 
 /**
  * Quebra um instante nas partes do calendario **do fuso alvo**.
@@ -350,7 +387,10 @@ function dayDifference(a: CalendarParts, b: CalendarParts): number {
  * O instante chega em UTC e e convertido para o fuso do usuario **aqui**, na
  * camada de apresentacao — nunca no armazenamento.
  */
-export function formatRelativeDateTime(value: DateInput, options: DateFormatOptions = {}): string {
+export function formatRelativeDateTime(
+  value: DateInput,
+  options: DateFormatOptions = {},
+): string {
   const { now = new Date(), timeZone } = options;
   const target = calendarParts(toDate(value), timeZone);
   const today = calendarParts(now, timeZone);
@@ -364,24 +404,36 @@ export function formatRelativeDateTime(value: DateInput, options: DateFormatOpti
 }
 
 /** `"12 Abr"` — rotulos do eixo X do grafico de performance. */
-export function formatAxisDate(value: DateInput, options: DateFormatOptions = {}): string {
+export function formatAxisDate(
+  value: DateInput,
+  options: DateFormatOptions = {},
+): string {
   const parts = calendarParts(toDate(value), options.timeZone);
   return `${String(parts.day).padStart(2, "0")} ${MONTHS_ABBR[parts.month - 1]}`;
 }
 
 /** `"14:30"` — eixo X do gráfico de um dia, no fuso de quem olha. */
-export function formatAxisTime(value: DateInput, options: DateFormatOptions = {}): string {
+export function formatAxisTime(
+  value: DateInput,
+  options: DateFormatOptions = {},
+): string {
   const parts = calendarParts(toDate(value), options.timeZone);
   return `${parts.hour}:${parts.minute}`;
 }
 
 /** `"Mai"` — abreviacoes sob o heatmap. */
-export function formatMonthAbbr(value: DateInput, options: DateFormatOptions = {}): string {
+export function formatMonthAbbr(
+  value: DateInput,
+  options: DateFormatOptions = {},
+): string {
   return MONTHS_ABBR[calendarParts(toDate(value), options.timeZone).month - 1];
 }
 
 /** Data por extenso, para `aria-label` de celula do heatmap. */
-export function describeDate(value: DateInput, options: DateFormatOptions = {}): string {
+export function describeDate(
+  value: DateInput,
+  options: DateFormatOptions = {},
+): string {
   return new Intl.DateTimeFormat(LOCALE, {
     timeZone: options.timeZone,
     day: "numeric",

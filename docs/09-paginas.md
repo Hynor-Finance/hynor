@@ -11,7 +11,9 @@ mesma casca, o mesmo grid de dez colunas e a mesma camada de dados.
 | `/historico` | Histórico | Aporte líquido, Atividade de negociação, Lançamentos |
 | `/proventos` | Proventos | Resumo de 12 meses, Evolução clicável, Agenda, Por ativo |
 | `/relatorios` | Relatórios | Evolução de proventos, Performance, Imposto de renda, Relatórios |
-| `/terminal` | Terminal | Busca e abas, Ativo + gráfico, Resumo, Lista de acompanhamento, Altas e baixas, Screener, Minha posição, Setores, Próximos eventos |
+| `/terminal` | Terminal | Busca e abas, Ativo + gráfico, Resumo, Lista de acompanhamento, Altas e baixas, Screener, Calendário econômico, Minha posição, Setores |
+| `/terminal/ativos` | Ativos | Lista completa por aba (busca, setor, índice, ordenação, páginas), Mercado agora, Altas e baixas, Variação por setor |
+| `/terminal/ativo/[ticker]` | Ativo | Cabeçalho com Acompanhar e Lançar na carteira, Retorno 12 meses, Minha posição, Gráfico, Resumo, Rentabilidade × índice, Proventos |
 | `/educacao` | Educação | Glossário, Modelos de distribuição (fora da dock, pelo ⌘K) |
 | `/perfil` | Perfil | Sua conta, Segurança, Backup dos dados, Preferências, Últimas atividades |
 | `/comecar` | Primeiros passos | Os três passos depois da instalação (fora da dock) |
@@ -95,8 +97,17 @@ Tudo vem de `/api/terminal/*` (`api/src/market/terminal.ts` puro e testado,
 Yahoo Finance (cotações e gráficos da B3, EUA, índices e câmbio, com atraso), B3
 (composição e pesos dos índices, setores, proventos), Binance `data-api.binance.vision`
 (cripto em BRL, só dados de mercado), Banco Central SGS (Selic, CDI, IPCA 12m, PTAX) e
-IBGE (calendário de divulgações). P/L, P/VP e valor de mercado ficam de fora: não há
-fonte gratuita sem chave para eles. A lista de acompanhamento é por conta
+IBGE (calendário de divulgações). O calendário econômico junta IBGE, os calendários
+iCalendar públicos do Banco Central (reuniões e atas do Copom, IBC-Br) e a página de
+reuniões do FOMC no site do Fed; "anterior" vem do SGS e "projeção" é a mediana do
+boletim Focus (Olinda). CPI e payroll americanos ficam de fora: o BLS recusa acesso
+automatizado e o FRED exige chave. P/L, P/VP e valor de mercado ficam de fora: não há
+fonte gratuita sem chave para eles. O "Ver todas" do screener abre `/terminal/ativos?aba=…`: ações = membros do IBOV, IBrA e
+SMLL (o IBrA já contém os outros dois, ~150 ações); variações de 1 mês, no ano e 12 meses
+e a minilinha vêm de um ano de fechamentos do spark do Yahoo, 20 ativos por chamada, em
+cache de 3 minutos. Clicar num ativo abre `/terminal/ativo/PETR4?classe=stocks`.
+DY, P/L, P/VP e valor de mercado não entram na lista: DY exige uma consulta à B3 por
+empresa, e os outros não têm fonte gratuita. A lista de acompanhamento é por conta
 (`investor_plans.watchlist`, vai no backup); nunca editada, sugere os cinco maiores pesos
 do Ibovespa.
 

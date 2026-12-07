@@ -35,7 +35,7 @@ const FILE_TIMEOUT_MS = 180_000;
  * Minimum spacing between calls, per source. CoinGecko's public API allows a
  * handful of calls a minute per IP; Yahoo and the Banco Central are lenient.
  */
-const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000, tesouro: 1_000, binance: 200, ibge: 1_000 } as const;
+const SPACING_MS = { yahoo: 250, coingecko: 6_500, bcb: 300, b3: 500, cvm: 1_000, tesouro: 1_000, binance: 200, ibge: 1_000, fed: 1_000 } as const;
 type Provider = keyof typeof SPACING_MS;
 
 const toUnix = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
@@ -192,11 +192,11 @@ export class MarketClient {
   }
 
   /** Last price and previous close of up to 20 symbols in one call. */
-  async yahooSpark(remoteIds: string[]): Promise<unknown> {
+  async yahooSpark(remoteIds: string[], range: "1d" | "1y" = "1d"): Promise<unknown> {
     if (remoteIds.length > 20) throw new Error("O spark do Yahoo aceita até 20 símbolos.");
     const url =
       `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${remoteIds.map(encodeURIComponent).join(",")}` +
-      "&range=1d&interval=1d";
+      `&range=${range}&interval=1d`;
     return this.get("yahoo", url);
   }
 
@@ -224,6 +224,91 @@ export class MarketClient {
       `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(pair)}` +
       `&interval=${encodeURIComponent(interval)}&limit=${Math.min(1000, Math.max(1, Math.floor(limit)))}`;
     return this.get("binance", url);
+  }
+
+  /** Plain-text sources (iCalendar, HTML): same spacing and timeout, no JSON parsing. */
+  private async getText(provider: Provider, url: string): Promise<string> {
+    const wait =
+      (this.last.get(provider) ?? 0) + SPACING_MS[provider] - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.last.set(provider, Date.now());
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        headers: { "user-agent": USER_AGENT },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new SourceError(
+        `Sem resposta de ${provider}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    if (!response.ok)
+      throw new SourceError(`${provider} respondeu ${response.status}.`);
+    return response.text();
+  }
+
+  /** One of the Banco Central's public iCalendar feeds ("Reuniões do Copom"…). */
+  bcbAgenda(list: string): Promise<string> {
+    return this.getText(
+      "bcb",
+      `https://www.bcb.gov.br/api/exportarics/sitebcb/agendaics?lista=${encodeURIComponent(list)}`,
+    );
+  }
+
+  /** The Fed's FOMC meeting calendar page. */
+  fomcCalendar(): Promise<string> {
+    return this.getText(
+      "fed",
+      "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    );
+  }
+
+  /** Latest Focus medians: monthly IPCA by reference month, Selic by meeting. */
+  async focusMedians(): Promise<{
+    ipca: Record<string, number>;
+    selic: Record<string, number>;
+  }> {
+    const base =
+      "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata";
+    type Row = {
+      Data: string;
+      DataReferencia?: string;
+      Reuniao?: string;
+      Mediana: number;
+    };
+    const latest = (rows: Row[], key: "DataReferencia" | "Reuniao") => {
+      const out: Record<string, number> = {};
+      // Newest survey first: the first value seen for a key is the current one.
+      for (const row of rows) {
+        const id = row[key];
+        if (id && !(id in out) && Number.isFinite(row.Mediana))
+          out[id] = row.Mediana;
+      }
+      return out;
+    };
+    const query = (resource: string, filter: string, select: string) =>
+      `${base}/${resource}?$top=200&$format=json&$orderby=Data%20desc&$filter=${encodeURIComponent(filter)}&$select=${select}`;
+    const ipca = (await this.get(
+      "bcb",
+      query(
+        "ExpectativaMercadoMensais",
+        "Indicador eq 'IPCA' and baseCalculo eq 0",
+        "Data,DataReferencia,Mediana",
+      ),
+    )) as { value?: Row[] };
+    const selic = (await this.get(
+      "bcb",
+      query(
+        "ExpectativasMercadoSelic",
+        "baseCalculo eq 0",
+        "Data,Reuniao,Mediana",
+      ),
+    )) as { value?: Row[] };
+    return {
+      ipca: latest(ipca.value ?? [], "DataReferencia"),
+      selic: latest(selic.value ?? [], "Reuniao"),
+    };
   }
 
   /** The IBGE release calendar between two dates (YYYY-MM-DD). */

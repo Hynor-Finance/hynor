@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 
 import { useDebounced } from "@/components/widgets/PositionsTable/TickerCombobox";
 import { Card } from "@/components/ui/Card";
@@ -15,9 +15,10 @@ import {
 import { cn } from "@/lib/cn";
 import type { TerminalClass, TerminalUniverse } from "@/types/domain";
 
+import { EconomicCalendar } from "./EconomicCalendar";
+import { MarketStatus } from "./MarketStatus";
 import { AssetPanel, AssetSummaryCard, PositionCard } from "./AssetCards";
 import {
-  EventsCard,
   MoversCard,
   ScreenerCard,
   SectorsCard,
@@ -186,53 +187,6 @@ function AssetSearch({
 
 // ------------------------------------------------------------ status/taxas
 
-/** Pregão regular da B3: dias úteis, 10h às 17h de Brasília. Feriado não entra na conta. */
-const subscribeClock = (notify: () => void) => {
-  const timer = setInterval(notify, 15_000);
-  return () => clearInterval(timer);
-};
-/** Minuto atual; `null` no servidor, para o HTML não trazer a hora de quando foi gerado. */
-const minuteNow = () => Math.floor(Date.now() / 60_000);
-
-function useMarketClock() {
-  const minute = useSyncExternalStore(subscribeClock, minuteNow, () => null);
-  if (minute === null) return null;
-  const now = new Date(minute * 60_000);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Sao_Paulo",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .map((part) => [part.type, part.value]),
-  );
-  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  const weekday = parts.weekday !== "Sat" && parts.weekday !== "Sun";
-  return {
-    open: weekday && minutes >= 600 && minutes < 1020,
-    time: `${parts.hour}:${parts.minute}`,
-  };
-}
-
-function MarketStatus({ crypto }: { crypto: boolean }) {
-  const clock = useMarketClock();
-  if (!clock) return <span className="text-13 text-text-muted"> </span>;
-  const open = crypto || clock.open;
-  return (
-    <span className="text-13 text-text-muted inline-flex items-center gap-2 whitespace-nowrap tabular-nums">
-      <span
-        className={cn("size-2 rounded-full", open ? "bg-up" : "bg-text-faint")}
-        aria-hidden
-      />
-      {crypto ? "Cripto 24 h" : open ? "Mercado aberto" : "Mercado fechado"} ·{" "}
-      {clock.time}
-    </span>
-  );
-}
-
 function RatesStrip() {
   const rates = useTerminalRates();
   if (!rates.data?.length) return null;
@@ -369,19 +323,11 @@ export function TerminalBoard() {
         className="md:col-span-2 xl:col-span-6"
       />
 
-      <PositionCard selection={selection} className="xl:col-span-3" />
-      <SectorsCard className="xl:col-span-5" />
-      <EventsCard
-        selection={selection}
-        className="md:col-span-2 xl:col-span-4"
-      />
-
-      <p className="text-12 text-text-muted md:col-span-2 xl:col-span-12">
-        Cotações da B3 e dos EUA via Yahoo Finance, com atraso de até 15 minutos
-        · composição dos índices e proventos: B3 · cripto: Binance · taxas:
-        Banco Central (SGS) · calendário: IBGE. Informação, não recomendação de
-        investimento.
-      </p>
+      <EconomicCalendar className="md:col-span-2 xl:col-span-8" />
+      <div className="gap-gutter grid md:col-span-2 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1 xl:grid-rows-[auto_1fr]">
+        <PositionCard selection={selection} />
+        <SectorsCard className="h-full" />
+      </div>
     </div>
   );
 }

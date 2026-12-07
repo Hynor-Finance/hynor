@@ -1,6 +1,7 @@
 "use client";
 
-import { Briefcase, LineChart, Minus, Plus } from "lucide-react";
+import { Briefcase, ChevronRight, LineChart, Minus, Plus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import {
   Area,
@@ -28,6 +29,7 @@ import {
 import type { TerminalAsset, TerminalRange } from "@/types/domain";
 
 import {
+  assetHref,
   Change,
   formatCompactMoney,
   formatDayMonth,
@@ -395,12 +397,15 @@ export function AssetSummaryCard({
   watched,
   onToggleWatch,
   saving,
+  showPageLink = true,
   className,
 }: {
   selection: Selection;
   watched: boolean;
   onToggleWatch: () => void;
   saving: boolean;
+  /** No terminal, "Ver mais" leva à página do ativo; na própria página, não. */
+  showPageLink?: boolean;
   className?: string;
 }) {
   const query = useTerminalAsset(selection.symbol, selection.assetClass);
@@ -418,7 +423,18 @@ export function AssetSummaryCard({
 
   return (
     <Card className={cn("flex flex-col", className)}>
-      <h2 className="text-16 mb-2 font-medium">Resumo do ativo</h2>
+      <div className="mb-2 flex items-center justify-between gap-4">
+        <h2 className="text-16 font-medium">Resumo do ativo</h2>
+        {showPageLink ? (
+          <Link
+            href={assetHref(selection)}
+            className="text-13 text-text-muted hover:text-text inline-flex shrink-0 items-center gap-1 transition-colors"
+          >
+            Ver mais
+            <ChevronRight className="size-3.5" aria-hidden />
+          </Link>
+        ) : null}
+      </div>
       {query.isPending ? (
         <div
           role="status"
@@ -537,7 +553,7 @@ export function PositionCard({
           description={`Você não tem ${selection.symbol}. Lançamentos ficam em Carteira.`}
         />
       ) : (
-        <dl data-sensitive className="grid grid-cols-2 gap-x-4 gap-y-5">
+        <dl data-sensitive className="grid flex-1 grid-cols-2 content-center gap-x-4 gap-y-5">
           <Stat label="Quantidade" value={formatQuantity(position.quantity)} />
           <Stat
             label="Preço médio"

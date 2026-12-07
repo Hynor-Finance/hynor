@@ -862,6 +862,8 @@ export type TerminalAsset = {
     yield12m: number | null;
     last: TerminalDividend | null;
     upcoming: TerminalDividend[];
+    /** Proventos dos últimos 24 meses já com data-com, do mais recente ao mais antigo. */
+    history: TerminalDividend[];
   } | null;
 };
 
@@ -898,7 +900,23 @@ export type TerminalScreenerRow = {
 
 export type TerminalRate = { id: string; label: string; value: number; unit: string; date: string };
 
-export type TerminalMacroEvent = { date: string; label: string; detail: string };
+/** Divulgação do calendário econômico. */
+export type EconomicEvent = {
+  /** `AAAA-MM-DD`. */
+  date: string;
+  /** Horário de Brasília, `HH:MM`; `null` quando sai no fim do dia (Copom). */
+  time: string | null;
+  country: "BR" | "US";
+  title: string;
+  detail: string;
+  /** 3 = mexe com o mercado todo (IPCA, Copom, FOMC, PIB). */
+  importance: 1 | 2 | 3;
+  /** Último dado publicado, em `unit`. */
+  previous: number | null;
+  /** Mediana do boletim Focus do Banco Central. */
+  forecast: number | null;
+  unit: "%" | "% a.a." | null;
+};
 
 export type WatchItem = { symbol: string; assetClass: TerminalClass };
 
@@ -907,4 +925,33 @@ export type Watchlist = {
   /** `true` enquanto a pessoa nunca editou: a lista é a sugestão (cinco maiores do Ibovespa). */
   suggested: boolean;
   quotes: (TerminalQuote & { assetClass: TerminalClass })[];
+};
+
+/** Linha da lista completa de uma aba do terminal. */
+export type TerminalAssetRow = {
+  symbol: string;
+  name: string;
+  assetClass: TerminalClass;
+  /** Setor (macro) da B3, só para ações. */
+  sector: string | null;
+  /** Subsetor da B3 ("Interms Financs"). */
+  segment: string | null;
+  indexes: { index: string; weight: number }[];
+  price: Decimal;
+  currency: string;
+  changePercent: number;
+  change1m: number | null;
+  changeYtd: number | null;
+  change12m: number | null;
+  turnover: Decimal | null;
+  /** Fechamentos do último mês, para a minilinha. */
+  spark: number[];
+};
+
+export type ReturnPeriod = { id: "1m" | "3m" | "6m" | "ytd" | "12m" | "5y"; label: string; value: number | null };
+
+export type TerminalPerformance = {
+  periods: ReturnPeriod[];
+  /** Ibovespa para a B3, S&P 500 para os EUA; `null` para cripto e índices. */
+  benchmark: { name: string; periods: ReturnPeriod[] } | null;
 };

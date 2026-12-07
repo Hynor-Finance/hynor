@@ -105,13 +105,15 @@ import {
   fetchTerminalSectors,
   fetchWatchlist,
   saveWatchlist,
+  fetchTerminalAssets,
+  fetchTerminalPerformance,
 } from "@/lib/api/resources";
 import type {
   MoverList,
   TerminalAsset,
   TerminalChart,
   TerminalClass,
-  TerminalMacroEvent,
+  EconomicEvent,
   TerminalMovers,
   TerminalRange,
   TerminalRate,
@@ -120,6 +122,8 @@ import type {
   TerminalUniverse,
   WatchItem,
   Watchlist,
+  TerminalAssetRow,
+  TerminalPerformance,
 } from "@/types/domain";
 
 /**
@@ -521,7 +525,7 @@ export function useTerminalRates(): UseQueryResult<TerminalRate[]> {
   return useQuery({ queryKey: queryKeys.terminal.rates, queryFn: fetchTerminalRates, staleTime: 30 * 60_000 });
 }
 
-export function useTerminalCalendar(): UseQueryResult<TerminalMacroEvent[]> {
+export function useTerminalCalendar(): UseQueryResult<EconomicEvent[]> {
   return useQuery({ queryKey: queryKeys.terminal.calendar, queryFn: fetchTerminalCalendar, staleTime: 60 * 60_000 });
 }
 
@@ -534,5 +538,24 @@ export function useSaveWatchlist(): UseMutationResult<Watchlist, Error, WatchIte
   return useMutation({
     mutationFn: saveWatchlist,
     onSuccess: (data) => client.setQueryData(queryKeys.terminal.watchlist, data),
+  });
+}
+
+/** Todos os ativos de uma aba, com variações e minilinha. */
+export function useTerminalAssets(universe: TerminalUniverse): UseQueryResult<TerminalAssetRow[]> {
+  return useQuery({
+    queryKey: queryKeys.terminal.assets(universe),
+    queryFn: () => fetchTerminalAssets(universe),
+    placeholderData: (previous) => previous,
+    ...LIVE,
+  });
+}
+
+/** Rentabilidade por período, ao lado do índice de referência. Muda pouco: fechamento diário. */
+export function useTerminalPerformance(symbol: string, assetClass: TerminalClass): UseQueryResult<TerminalPerformance | null> {
+  return useQuery({
+    queryKey: queryKeys.terminal.performance(symbol, assetClass),
+    queryFn: () => fetchTerminalPerformance(symbol, assetClass),
+    staleTime: 10 * 60_000,
   });
 }

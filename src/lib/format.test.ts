@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  sumDecimals,
   describeDate,
   describeVariation,
   formatAxisDate,
@@ -43,7 +44,10 @@ describe("formatCurrency", () => {
 
   it("usa o sinal de menos tipográfico, não o hífen do ASCII", () => {
     const negativo = formatCurrency(-980);
-    assert.ok(negativo.startsWith(MINUS), `esperava U+2212, recebi ${JSON.stringify(negativo)}`);
+    assert.ok(
+      negativo.startsWith(MINUS),
+      `esperava U+2212, recebi ${JSON.stringify(negativo)}`,
+    );
     assert.ok(!negativo.includes("-"));
   });
 
@@ -131,7 +135,10 @@ describe("describeVariation", () => {
   });
 
   it("aceita unidade monetária", () => {
-    assert.equal(describeVariation(1250, "currency"), `alta de R$${NB}1.250,00`);
+    assert.equal(
+      describeVariation(1250, "currency"),
+      `alta de R$${NB}1.250,00`,
+    );
   });
 });
 
@@ -175,8 +182,14 @@ describe("formatRelativeDateTime", () => {
    */
   it("decide Hoje/Ontem no fuso do usuário, não em UTC", () => {
     const madrugada = "2026-08-15T02:00:00Z";
-    assert.equal(formatRelativeDateTime(madrugada, { now, timeZone: SP }), "Hoje, 23:00");
-    assert.equal(formatRelativeDateTime(madrugada, { now, timeZone: "UTC" }), "15 Ago, 02:00");
+    assert.equal(
+      formatRelativeDateTime(madrugada, { now, timeZone: SP }),
+      "Hoje, 23:00",
+    );
+    assert.equal(
+      formatRelativeDateTime(madrugada, { now, timeZone: "UTC" }),
+      "15 Ago, 02:00",
+    );
   });
 
   it("mostra data absoluta para instantes no futuro, sem inventar rótulo", () => {
@@ -189,7 +202,10 @@ describe("formatRelativeDateTime", () => {
   it("trata a virada do mês sem escorregar para o mês errado", () => {
     const virada = new Date("2026-09-01T15:00:00Z");
     assert.equal(
-      formatRelativeDateTime("2026-08-31T15:00:00Z", { now: virada, timeZone: SP }),
+      formatRelativeDateTime("2026-08-31T15:00:00Z", {
+        now: virada,
+        timeZone: SP,
+      }),
       "Ontem, 12:00",
     );
   });
@@ -197,7 +213,10 @@ describe("formatRelativeDateTime", () => {
   it("trata a virada do ano", () => {
     const anoNovo = new Date("2027-01-01T15:00:00Z");
     assert.equal(
-      formatRelativeDateTime("2026-12-31T15:00:00Z", { now: anoNovo, timeZone: SP }),
+      formatRelativeDateTime("2026-12-31T15:00:00Z", {
+        now: anoNovo,
+        timeZone: SP,
+      }),
       "Ontem, 12:00",
     );
   });
@@ -216,19 +235,34 @@ describe("formatRelativeDateTime", () => {
 
 describe("formatAxisDate e formatMonthAbbr", () => {
   it("produz os rótulos do eixo como no mockup", () => {
-    assert.equal(formatAxisDate("2026-04-12T12:00:00Z", { timeZone: SP }), "12 Abr");
-    assert.equal(formatAxisDate("2026-05-03T12:00:00Z", { timeZone: SP }), "03 Mai");
+    assert.equal(
+      formatAxisDate("2026-04-12T12:00:00Z", { timeZone: SP }),
+      "12 Abr",
+    );
+    assert.equal(
+      formatAxisDate("2026-05-03T12:00:00Z", { timeZone: SP }),
+      "03 Mai",
+    );
   });
 
   it("abrevia mês capitalizado e sem ponto, diferente do Intl", () => {
-    assert.equal(formatMonthAbbr("2026-05-10T12:00:00Z", { timeZone: SP }), "Mai");
-    assert.equal(formatMonthAbbr("2026-12-10T12:00:00Z", { timeZone: SP }), "Dez");
+    assert.equal(
+      formatMonthAbbr("2026-05-10T12:00:00Z", { timeZone: SP }),
+      "Mai",
+    );
+    assert.equal(
+      formatMonthAbbr("2026-12-10T12:00:00Z", { timeZone: SP }),
+      "Dez",
+    );
   });
 });
 
 describe("describeDate", () => {
   it("escreve a data por extenso para o rótulo do heatmap", () => {
-    assert.equal(describeDate("2026-03-12T15:00:00Z", { timeZone: SP }), "12 de março de 2026");
+    assert.equal(
+      describeDate("2026-03-12T15:00:00Z", { timeZone: SP }),
+      "12 de março de 2026",
+    );
   });
 });
 
@@ -291,4 +325,11 @@ describe("formatPerShare", () => {
   it("de R$ 1 em diante, centavos", () => {
     assert.equal(formatPerShare("1.05610816"), "R$ 1,06");
   });
+});
+
+it("sumDecimals: soma exata, sem erro de float", () => {
+  assert.equal(sumDecimals(["0.16834338", "0.12491079"]), "0.29325417");
+  assert.equal(sumDecimals(["0.1", "0.2"]), "0.3");
+  assert.equal(sumDecimals(["1", "-0.5"]), "0.5");
+  assert.equal(sumDecimals([]), "0");
 });

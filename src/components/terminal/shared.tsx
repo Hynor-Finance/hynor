@@ -3,6 +3,7 @@
 import { LineChart } from "lucide-react";
 
 import { AssetLogo } from "@/components/ui/AssetLogo";
+import { useSaveWatchlist, useWatchlist } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
 import type {
   AssetClass,
@@ -262,4 +263,70 @@ export function MiniTabs<T extends string>({
       ))}
     </div>
   );
+}
+
+// ---------------------------------------------------------- páginas do ativo
+
+/** Página própria do ativo. O símbolo vai codificado: "S&P 500" e "DÓLAR" também abrem. */
+export function assetHref(selection: Selection): string {
+  return `/terminal/ativo/${encodeURIComponent(selection.symbol)}?classe=${selection.assetClass}`;
+}
+
+/** Minilinha das tabelas: verde se o período subiu, vermelha se caiu. */
+export function Sparkline({
+  values,
+  className,
+}: {
+  values: number[];
+  className?: string;
+}) {
+  if (values.length < 2)
+    return <span aria-hidden className={cn("block h-7 w-20", className)} />;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const points = values
+    .map(
+      (value, index) =>
+        `${((index / (values.length - 1)) * 80).toFixed(1)},${(26 - ((value - min) / span) * 24).toFixed(1)}`,
+    )
+    .join(" ");
+  const up = values.at(-1)! >= values[0]!;
+  return (
+    <svg
+      viewBox="0 0 80 28"
+      aria-hidden
+      className={cn("h-7 w-20 overflow-visible", className)}
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke={up ? "var(--color-up)" : "var(--color-down)"}
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Lista de acompanhamento vista de um ativo: se está nela, e o botão que põe e tira. */
+export function useWatchToggle() {
+  const watchlist = useWatchlist();
+  const save = useSaveWatchlist();
+  const items = watchlist.data?.items ?? [];
+  return {
+    ready: !watchlist.isPending,
+    saving: save.isPending,
+    isWatched: (selection: Selection) =>
+      items.some((item) => sameAsset(item, selection)),
+    toggle: (selection: Selection) => {
+      const watched = items.some((item) => sameAsset(item, selection));
+      save.mutate(
+        watched
+          ? items.filter((item) => !sameAsset(item, selection))
+          : [...items, selection].slice(-20),
+      );
+    },
+  };
 }
