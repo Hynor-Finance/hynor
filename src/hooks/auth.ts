@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   changePassword,
+  deleteAccount,
   disableMfa,
   enableMfa,
   fetchAccount,
@@ -12,6 +13,7 @@ import {
   loginWithCode,
   logout,
   setupOwner,
+  signup,
   startMfaEnrollment,
 } from "@/lib/api/auth";
 import { queryKeys } from "@/lib/query-keys";
@@ -36,6 +38,15 @@ function useResetOnSuccess<A, R>(fn: (arg: A) => Promise<R>) {
 
 export function useSetupOwner() {
   return useResetOnSuccess(setupOwner);
+}
+
+export function useSignup() {
+  return useResetOnSuccess(signup);
+}
+
+/** Sem reset de cache: quem chama recarrega a página para `/entrar` (mesmo motivo do logout). */
+export function useDeleteAccount() {
+  return useMutation({ mutationFn: deleteAccount });
 }
 
 export function useLogin() {

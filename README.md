@@ -186,6 +186,7 @@ A especificação vive em [`docs/`](./docs) e é a fonte de verdade. Comece por
 | [`09-paginas.md`](./docs/09-paginas.md) | As rotas do produto |
 | [`10-self-hosting.md`](./docs/10-self-hosting.md) | Instalação, backup, atualização, segurança |
 | [`11-temas.md`](./docs/11-temas.md) | Tema escuro e claro |
+| [`12-cloud.md`](./docs/12-cloud.md) | Hynor Cloud: edições, isolamento por conta, assinatura |
 
 </details>
 

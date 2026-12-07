@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { Shell } from "@/components/layout/Shell";
 import { BackupCard } from "@/components/widgets/BackupCard";
+import { CloudAccountCard } from "@/components/widgets/CloudAccountCard";
 import { PreferencesCard } from "@/components/widgets/PreferencesCard";
 import { ProfileCard } from "@/components/widgets/ProfileCard";
 import { RecentActivity } from "@/components/widgets/RecentActivity";
@@ -26,6 +27,7 @@ export default function ProfilePage() {
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
           <ProfileCard />
           <SecurityCard />
+          <CloudAccountCard />
           <div id="backup" className="scroll-mt-24">
             <BackupCard />
           </div>

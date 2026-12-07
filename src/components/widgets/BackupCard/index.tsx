@@ -10,12 +10,12 @@ import { LAYOUT_STORAGE_KEY } from "@/stores/layout-store";
 import { TARGET_STORAGE_KEY } from "@/stores/target-allocation-store";
 
 /** Hoje em `AAAA-MM-DD`, no fuso do usuário. */
-function stamp(): string {
+export function stamp(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-function save(filename: string, content: string) {
+export function save(filename: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

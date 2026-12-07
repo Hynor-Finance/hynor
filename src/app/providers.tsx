@@ -8,7 +8,7 @@ import { ThemeSync } from "@/components/layout/ThemeSync";
 import { useHydrateStores } from "@/stores/hydrate";
 
 /** Telas que existem justamente para quem não tem sessão. */
-const ACCESS_PAGES = new Set(["/entrar", "/configurar"]);
+const ACCESS_PAGES = new Set(["/entrar", "/configurar", "/criar-conta", "/assinatura"]);
 
 /**
  * Sessão expirada ou revogada em outro aparelho: qualquer leitura que volte
@@ -16,8 +16,16 @@ const ACCESS_PAGES = new Set(["/entrar", "/configurar"]);
  * um 401 de mutação é "senha errada", e a tela que pediu mostra o erro.
  */
 function redirectOnUnauthorized(error: unknown) {
-  if (!isApiError(error) || error.status !== 401) return;
+  if (!isApiError(error) || (error.status !== 401 && error.status !== 402)) return;
   if (typeof window === "undefined" || ACCESS_PAGES.has(window.location.pathname)) return;
+
+  // Hynor Cloud sem assinatura ativa: a conta e os dados seguem lá, só o painel espera.
+  if (error.status === 402) {
+    // Full reload, like the 401 below: the page underneath was reading data.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/assinatura");
+    return;
+  }
 
   const next = window.location.pathname + window.location.search;
   // Full reload on purpose: besides the query cache, the zustand stores and

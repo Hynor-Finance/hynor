@@ -3,8 +3,11 @@ import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { z } from "zod";
 
+import { BillingService } from "../billing/billing.service.ts";
+import { WithoutSubscription } from "../billing/subscription.guard.ts";
 import { AttemptLimiter } from "../common/attempt-limiter.ts";
 import { parseBody } from "../common/http.ts";
+import { CONFIG, type Config } from "../config.ts";
 import type { User } from "../db/schema.ts";
 import { AuthService, type AuthContext } from "./auth.service.ts";
 import { Auth, CHALLENGE_COOKIE, clientMeta, Cookies, Public } from "./session.guard.ts";
@@ -40,6 +43,7 @@ const SetupBody = z.object({
 const LoginBody = z.object({ email, password: z.string().min(1, "Informe a senha.").max(256) });
 const CodeBody = z.object({ code });
 const PasswordBody = z.object({ currentPassword: z.string().min(1).max(256), newPassword });
+const DeleteBody = z.object({ password: z.string().min(1, "Informe a senha.").max(256) });
 const DisableBody = z.object({ password: z.string().min(1, "Informe a senha.").max(256), code });
 
 export type AccountView = {
@@ -59,10 +63,14 @@ export function initialsOf(name: string): string {
   return letters.map((part) => part[0]!.toUpperCase()).join("") || "?";
 }
 
+// The account works with any subscription state: sign in, change the password, delete it.
+@WithoutSubscription()
 @Controller("auth")
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    @Inject(CONFIG) private readonly config: Config,
+    @Inject(BillingService) private readonly billing: BillingService,
     @Inject(Cookies) private readonly cookies: Cookies,
     @Inject(AttemptLimiter) private readonly attempts: AttemptLimiter,
   ) {}
@@ -84,6 +92,7 @@ export class AuthController {
   @Get("status")
   async status(@Req() request: Request & { auth?: AuthContext }) {
     return {
+      edition: this.config.HYNOR_EDITION,
       needsSetup: await this.auth.needsSetup(),
       authenticated: Boolean(request.auth),
     };
@@ -97,6 +106,18 @@ export class AuthController {
     // One install, one owner: any number of setup attempts is suspicious.
     this.attempts.check("setup");
     this.cookies.setSession(response, await this.auth.setup(input, clientMeta(request)));
+    return { status: "authenticated" as const };
+  }
+
+  /** Cloud only (404 in a self-hosted install). Creates the account with a pending subscription. */
+  @Public()
+  @Throttle(STRICT)
+  @Post("signup")
+  async signup(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const input = parseBody(SetupBody, body);
+    // Per address too: a forged IP must not let one address be hammered.
+    this.attempts.check(`signup:${input.email}`);
+    this.cookies.setSession(response, await this.auth.signup(input, clientMeta(request)));
     return { status: "authenticated" as const };
   }
 
@@ -140,6 +161,19 @@ export class AuthController {
     await this.auth.logout(auth.sessionId);
     this.cookies.clearSession(response);
     return { status: "signed_out" as const };
+  }
+
+  /** Cloud only: deletes the account and its data, after cancelling future charges. */
+  @Throttle(STRICT)
+  @HttpCode(200)
+  @Post("account/delete")
+  async deleteAccount(@Auth() { user }: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) response: Response) {
+    const { password } = parseBody(DeleteBody, body);
+    this.attempts.check(`delete:${user.id}`);
+    if (this.config.cloud) await this.billing.cancelFor(user.id);
+    await this.auth.deleteAccount(user, password);
+    this.cookies.clearSession(response);
+    return { status: "deleted" as const };
   }
 
   @Get("me")

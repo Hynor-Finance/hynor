@@ -247,6 +247,37 @@ export const investorPlans = pgTable(
 
 export type InvestorPlan = typeof investorPlans.$inferSelect;
 
+// ---------------------------------------------------------------- cloud
+
+export const SUBSCRIPTION_PLANS = ["cloud-monthly", "cloud-yearly"] as const;
+export const SUBSCRIPTION_STATUSES = ["pending", "active", "past_due", "canceled"] as const;
+
+/**
+ * Hynor Cloud subscription, one per account (`docs/12-cloud.md`). Unused in a
+ * self-hosted install. `pending` = signed up, never paid. Access follows
+ * `billing/access.ts`; a lapsed subscription never deletes data.
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    plan: text("plan", { enum: SUBSCRIPTION_PLANS }).notNull().default("cloud-monthly"),
+    status: text("status", { enum: SUBSCRIPTION_STATUSES }).notNull().default("pending"),
+    /** Paid until. Null while pending. */
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    provider: text("provider").notNull().default("manual"),
+    providerCustomerId: text("provider_customer_id"),
+    providerSubscriptionId: text("provider_subscription_id"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("subscriptions_provider_subscription_key").on(table.provider, table.providerSubscriptionId)],
+);
+
+export type Subscription = typeof subscriptions.$inferSelect;
+
 export type Asset = typeof assets.$inferSelect;
 export type Entry = typeof entries.$inferSelect;
 export type FixedIncomeTerms = typeof fixedIncomeTerms.$inferSelect;

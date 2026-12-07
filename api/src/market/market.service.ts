@@ -4,6 +4,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
 import { assets, dividendSources, entries, marketDividends, marketQuotes, marketSeries, marketSplits } from "../db/schema.ts";
+import { withoutTenant } from "../db/tenant.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
 import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
@@ -11,6 +12,7 @@ import { MarketClient } from "./client.ts";
 import { coupons, parseTesouro, parseTitle, TESOURO_URL } from "./tesouro.ts";
 import { findInRegistry, FIRST_MONTH, formatCnpj, monthsBetween, monthUrl, normalizeCnpj, parseDailyReport, REGISTRY_URL, unzip, type FundInfo } from "./cvm.ts";
 import { buildHighlight, buildSentiment, HIGHLIGHTS, type Highlight, type Sentiment } from "./overview.ts";
+import { CRYPTO_LIST, parseBinanceTickers } from "./terminal.ts";
 import {
   dividendSource,
   KNOWN_COINGECKO_IDS,
@@ -27,8 +29,11 @@ import {
   type YahooQuote,
 } from "./sources.ts";
 
-/** How often to sync: during the B3 session, and outside it. */
+/** How often to sync: during the B3 session (Cloud: every minute), and outside it. */
 const SESSION_INTERVAL_MS = 2 * 60_000;
+const CLOUD_SESSION_INTERVAL_MS = 60_000;
+/** Cloud only: held crypto priced from Binance, around the clock. */
+const CRYPTO_LIVE_MS = 60_000;
 const IDLE_INTERVAL_MS = 30 * 60_000;
 /** Intraday charts are fetched on demand and kept this long. */
 const INTRADAY_TTL_MS = 2 * 60_000;
@@ -111,6 +116,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   readonly client = new MarketClient();
   private timer: NodeJS.Timeout | undefined;
   private soon: NodeJS.Timeout | undefined;
+  private cryptoTimer: NodeJS.Timeout | undefined;
   private running: Promise<void> | null = null;
   private rerun = false;
   private readonly intradayCache = new Map<string, { expires: number; data: Promise<Intraday | null> }>();
@@ -142,11 +148,16 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       return;
     }
     this.schedule(5_000);
+    if (this.config.cloud) {
+      this.cryptoTimer = setInterval(() => void withoutTenant(() => this.syncCryptoLive()), CRYPTO_LIVE_MS);
+      this.cryptoTimer.unref?.();
+    }
   }
 
   onApplicationShutdown(): void {
     clearTimeout(this.timer);
     clearTimeout(this.soon);
+    clearInterval(this.cryptoTimer);
   }
 
   /** `AAAA-MM-DD` in São Paulo — the B3's calendar, whatever the install's zone. */
@@ -184,7 +195,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   private nextDelay(): number {
     const now = this.saoPauloNow();
     const inSession = now.weekday >= 1 && now.weekday <= 5 && now.minutes >= 9 * 60 + 45 && now.minutes <= 18 * 60 + 45;
-    return inSession ? SESSION_INTERVAL_MS : IDLE_INTERVAL_MS;
+    if (!inSession) return IDLE_INTERVAL_MS;
+    return this.config.cloud ? CLOUD_SESSION_INTERVAL_MS : SESSION_INTERVAL_MS;
   }
 
   private schedule(delay: number): void {
@@ -209,7 +221,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       this.rerun = true;
       return this.running;
     }
-    this.running = this.runSync()
+    // A request may have asked for this sync; the sync itself serves every account.
+    this.running = withoutTenant(() => this.runSync())
       .catch((error: unknown) => this.logger.warn(`Sincronização falhou: ${error instanceof Error ? error.message : error}`))
       .finally(() => {
         this.running = null;
@@ -219,6 +232,37 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
         }
       });
     return this.running;
+  }
+
+  /**
+   * Cloud: today's price of every held coin that trades against the real on
+   * Binance, in one request. The CoinGecko sync keeps the history; this only
+   * overwrites today's row, so a coin missing here just waits for the next sync.
+   */
+  private async syncCryptoLive(): Promise<void> {
+    if (!this.enabled || this.running) return;
+    try {
+      const held = await this.db
+        .selectDistinct({ symbol: assets.symbol, seriesKey: assets.quoteSeries })
+        .from(assets)
+        .where(and(eq(assets.assetClass, "crypto"), sql`${assets.quoteSeries} is not null`));
+      const listed = new Set<string>(CRYPTO_LIST.map((coin) => coin.symbol));
+      const bySymbol = new Map(held.filter((row) => listed.has(row.symbol)).map((row) => [row.symbol, row.seriesKey!]));
+      if (bySymbol.size === 0) return;
+      const quotes = parseBinanceTickers(await this.client.binanceTickers([...bySymbol.keys()].map((symbol) => `${symbol}BRL`)));
+      const date = this.today();
+      const rows = quotes.flatMap((quote) => {
+        const seriesKey = bySymbol.get(quote.symbol);
+        return seriesKey ? [{ seriesKey, date, value: quote.price }] : [];
+      });
+      if (rows.length === 0) return;
+      await this.db
+        .insert(marketQuotes)
+        .values(rows)
+        .onConflictDoUpdate({ target: [marketQuotes.seriesKey, marketQuotes.date], set: { value: sql`excluded.value` } });
+    } catch (error) {
+      this.logger.warn(`Cripto ao vivo falhou: ${error instanceof Error ? error.message : error}`);
+    }
   }
 
   private async runSync(): Promise<void> {

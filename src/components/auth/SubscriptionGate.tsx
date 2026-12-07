@@ -1,0 +1,201 @@
+"use client";
+
+import { ArrowRight, Check, Download, LogOut } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { Skeleton } from "@/components/ui/Skeleton";
+import { ErrorState } from "@/components/ui/StatusState";
+import { save, stamp } from "@/components/widgets/BackupCard";
+import { useLogout } from "@/hooks/auth";
+import { useBilling, useCheckout } from "@/hooks/billing";
+import { useDownloadBackup } from "@/hooks/queries";
+import { cn } from "@/lib/cn";
+import { centsToDecimal, formatCurrency, toCents } from "@/lib/format";
+import type { Billing, CloudPlan } from "@/types/domain";
+
+import { ACCESS_BUTTON, FormError, GHOST_BUTTON } from "./form";
+
+const INCLUDED = [
+  "Hospedagem, atualizações e HTTPS por nossa conta",
+  "Backup diário do banco, fora do servidor",
+  "Cotações a cada minuto no pregão (B3 com o atraso das fontes públicas)",
+  "Cripto pela Binance a cada minuto, 24 horas",
+  "Conta isolada no banco de dados; baixe ou apague tudo quando quiser",
+];
+
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+
+type CloudBilling = Extract<Billing, { edition: "cloud" }>;
+
+/** Preço por mês do plano anual, em centavos inteiros: 129,90 / 12 → R$ 10,83. */
+function perMonth(amount: string, months: number): string {
+  const cents = BigInt(toCents(amount));
+  const divisor = BigInt(months);
+  return formatCurrency(centsToDecimal((cents * 2n + divisor) / (2n * divisor)));
+}
+
+function headline(billing: CloudBilling): { title: string; text: string } {
+  const end = billing.currentPeriodEnd ? dateFormat.format(new Date(billing.currentPeriodEnd)) : null;
+  if (billing.allowed) {
+    return {
+      title: "Assinatura ativa",
+      text:
+        billing.access === "grace" && end
+          ? `A cobrança foi interrompida, mas o acesso segue até ${end}.`
+          : end
+            ? `Plano ${billing.plans[billing.plan].label.toLowerCase()}, pago até ${end}.`
+            : `Plano ${billing.plans[billing.plan].label.toLowerCase()}.`,
+    };
+  }
+  if (billing.access === "expired") {
+    return {
+      title: "Sua assinatura terminou",
+      text: `${end ? `O acesso terminou em ${end}. ` : ""}Sua carteira continua guardada: assine de novo para voltar ao painel, ou baixe o backup.`,
+    };
+  }
+  return { title: "Escolha o seu plano", text: "Falta pouco. O painel abre assim que a assinatura estiver ativa." };
+}
+
+/**
+ * `/assinatura`, Hynor Cloud. Para onde o painel manda quando a API responde
+ * 402. A conta e os dados seguem intactos: daqui dá para assinar, baixar o
+ * backup ou sair. Numa instalação própria a tela não existe.
+ */
+export function SubscriptionGate() {
+  const router = useRouter();
+  const billing = useBilling();
+  const checkout = useCheckout();
+  const logout = useLogout();
+  const download = useDownloadBackup();
+  const [plan, setPlan] = useState<CloudPlan>("cloud-yearly");
+
+  useEffect(() => {
+    if (billing.data?.edition === "self-hosted") router.replace("/");
+  }, [billing.data, router]);
+
+  if (billing.isPending || billing.data?.edition === "self-hosted") {
+    return (
+      <div role="status" aria-busy aria-label="Carregando assinatura" className="mt-12 space-y-4">
+        <Skeleton className="h-10 w-2/3 rounded-full" />
+        <Skeleton className="h-28 rounded-[20px]" />
+        <Skeleton className="h-28 rounded-[20px]" />
+      </div>
+    );
+  }
+  if (billing.isError) return <ErrorState className="mt-12" onRetry={() => void billing.refetch()} />;
+
+  const data = billing.data;
+  const { title, text } = headline(data);
+
+  return (
+    <div>
+      <h1 className="text-34 mt-12 font-semibold">{title}</h1>
+      <p className="text-14 text-text-muted mt-2">{text}</p>
+
+      {data.allowed ? (
+        <Link href="/" className={`${ACCESS_BUTTON} mt-8`}>
+          Ir para o painel
+          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+        </Link>
+      ) : (
+        <form
+          className="mt-8 flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            checkout.mutate(plan);
+          }}
+        >
+          <fieldset className="flex flex-col gap-3">
+            <legend className="sr-only">Plano</legend>
+            {(["cloud-yearly", "cloud-monthly"] as const).map((id) => {
+              const option = data.plans[id];
+              const selected = plan === id;
+              return (
+                <label
+                  key={id}
+                  className={cn(
+                    "rounded-field flex cursor-pointer items-center gap-4 border p-4 transition-colors",
+                    selected ? "border-text bg-surface-sunken" : "border-border hover:border-focus",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={id}
+                    checked={selected}
+                    onChange={() => setPlan(id)}
+                    className="accent-[var(--color-text)] size-4"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-14 flex items-center gap-2 font-medium">
+                      {option.label}
+                      {option.interval === "year" ? (
+                        <span className="text-11 text-up bg-up/10 rounded-full px-2 py-0.5">2 meses grátis</span>
+                      ) : null}
+                    </span>
+                    <span className="text-12 text-text-muted block">
+                      {option.interval === "year"
+                        ? `${perMonth(option.amount, option.months)} por mês, cobrado uma vez por ano`
+                        : "Cobrado todo mês, cancele quando quiser"}
+                    </span>
+                  </span>
+                  <span className="text-16 font-semibold tabular-nums">
+                    {formatCurrency(option.amount)}
+                    <span className="text-12 text-text-muted font-normal">/{option.interval === "year" ? "ano" : "mês"}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <FormError error={checkout.error} />
+          <button type="submit" disabled={checkout.isPending} className={`${ACCESS_BUTTON} mt-2`}>
+            {checkout.isPending ? "Abrindo pagamento…" : "Assinar"}
+            <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+          </button>
+        </form>
+      )}
+
+      <ul className="mt-8 space-y-2" aria-label="O que o Hynor Cloud inclui">
+        {INCLUDED.map((item) => (
+          <li key={item} className="text-13 text-text-muted flex gap-2">
+            <Check size={16} strokeWidth={2} aria-hidden className="text-up mt-px shrink-0" />
+            {item}
+          </li>
+        ))}
+      </ul>
+
+      <div className="border-border mt-8 flex flex-wrap items-center gap-2 border-t pt-6">
+        <button
+          type="button"
+          className={`${GHOST_BUTTON} inline-flex items-center gap-1.5`}
+          disabled={download.isPending}
+          onClick={() =>
+            download.mutate(undefined, {
+              onSuccess: (backup) => save(`hynor-backup-${stamp()}.json`, JSON.stringify(backup)),
+            })
+          }
+        >
+          <Download size={15} strokeWidth={2} aria-hidden />
+          {download.isPending ? "Gerando…" : "Baixar backup"}
+        </button>
+        <button
+          type="button"
+          className={`${GHOST_BUTTON} inline-flex items-center gap-1.5`}
+          onClick={() =>
+            logout.mutate(undefined, {
+              // Recarrega: nada do que a sessão leu fica para trás (ver `useLogout`).
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              onSettled: () => window.location.assign("/entrar"),
+            })
+          }
+        >
+          <LogOut size={15} strokeWidth={2} aria-hidden />
+          Sair
+        </button>
+      </div>
+      <FormError error={download.error} className="mt-3" />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -9,7 +10,7 @@ import QRCode from "qrcode";
 
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
-import { loginChallenges, recoveryCodes, sessions, users, type User } from "../db/schema.ts";
+import { loginChallenges, recoveryCodes, sessions, subscriptions, users, type User } from "../db/schema.ts";
 import { Cipher } from "./cipher.ts";
 import { decoyHash, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import {
@@ -52,6 +53,8 @@ export class AuthService {
   // ------------------------------------------------------------- first run
 
   async needsSetup(): Promise<boolean> {
+    // The Cloud has no install owner: everybody signs up.
+    if (this.config.cloud) return false;
     const [row] = await this.db.select({ id: users.id }).from(users).limit(1);
     return !row;
   }
@@ -64,6 +67,7 @@ export class AuthService {
    * owner.
    */
   async setup(input: { name: string; email: string; password: string }, meta: ClientMeta): Promise<IssuedSession> {
+    if (this.config.cloud) throw new NotFoundException("No Hynor Cloud a conta é criada em /criar-conta.");
     const passwordHash = await hashPassword(input.password);
 
     const user = await this.db.transaction(async (tx) => {
@@ -79,6 +83,42 @@ export class AuthService {
     });
 
     return this.createSession(user.id, meta);
+  }
+
+  /**
+   * Cloud sign-up: a member account with a pending subscription. The unique
+   * index on `users.email` settles two sign-ups racing for the same address.
+   */
+  async signup(input: { name: string; email: string; password: string }, meta: ClientMeta): Promise<IssuedSession> {
+    if (!this.config.cloud) throw new NotFoundException("Esta instalação não aceita cadastro.");
+    const passwordHash = await hashPassword(input.password);
+
+    const user = await this.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(users)
+        .values({ name: input.name, email: input.email, passwordHash, role: "member" })
+        .onConflictDoNothing({ target: users.email })
+        .returning();
+      if (!created) throw new ConflictException("Já existe uma conta com este e-mail. Entre com ela.");
+      await tx.insert(subscriptions).values({ userId: created.id });
+      return created;
+    });
+
+    return this.createSession(user.id, meta);
+  }
+
+  /**
+   * Cloud: deletes the account and everything in it (LGPD). Asks for the
+   * password again; a stolen session cookie alone cannot do it. The caller
+   * cancels future charges first.
+   */
+  async deleteAccount(user: User, password: string): Promise<void> {
+    if (!this.config.cloud) throw new NotFoundException("Numa instalação própria, apague o banco de dados.");
+    if (!(await verifyPassword(password, user.passwordHash))) {
+      throw new UnauthorizedException("A senha não confere.");
+    }
+    // Every owned table cascades from users.
+    await this.db.delete(users).where(eq(users.id, user.id));
   }
 
   // ----------------------------------------------------------------- login

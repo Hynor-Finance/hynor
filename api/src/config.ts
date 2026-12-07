@@ -53,11 +53,22 @@ const schema = z.object({
    * last price entered, and CDI/Ibovespa comparisons are unavailable.
    */
   MARKET_DATA: z.enum(["on", "off"], "MARKET_DATA deve ser on ou off.").default("on"),
+
+  /**
+   * `self-hosted`: one owner per install, created at `/configurar`.
+   * `cloud`: open sign-up, one subscription per account, tenant isolation
+   * enforced by the database too (`docs/12-cloud.md`).
+   */
+  HYNOR_EDITION: z.enum(["self-hosted", "cloud"], "HYNOR_EDITION deve ser self-hosted ou cloud.").default("self-hosted"),
+
+  /** Payment provider for Cloud subscriptions. Only `manual` (activated from the CLI) exists for now. */
+  BILLING_PROVIDER: z.enum(["manual"], "BILLING_PROVIDER deve ser manual.").default("manual"),
 });
 
 export type Config = z.infer<typeof schema> & {
   appOrigin: string;
   secureCookies: boolean;
+  cloud: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -69,12 +80,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const appUrl = new URL(parsed.data.APP_URL);
+  const cloud = parsed.data.HYNOR_EDITION === "cloud";
+  // Paying customers' sessions never travel over plain http.
+  if (cloud && appUrl.protocol !== "https:" && appUrl.hostname !== "localhost") {
+    throw new Error("Configuração inválida no .env:\n  - APP_URL: no Cloud o endereço precisa ser https://");
+  }
   return {
     ...parsed.data,
     appOrigin: appUrl.origin,
     // Browsers drop `Secure` cookies on plain http — except on localhost.
     // Deriving the flag from the URL keeps LAN installs over http working.
     secureCookies: appUrl.protocol === "https:",
+    cloud,
   };
 }
 

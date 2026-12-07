@@ -15,7 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const SESSION_COOKIE = "mc_session";
-const ACCESS_PAGES = new Set(["/entrar", "/configurar"]);
+const ACCESS_PAGES = new Set(["/entrar", "/configurar", "/criar-conta"]);
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

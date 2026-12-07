@@ -56,6 +56,8 @@ export const queryKeys = {
     account: ["auth", "account"] as const,
   },
 
+  billing: ["billing"] as const,
+
   tradingActivity: ["trading-activity"] as const,
 
   market: {

@@ -6,10 +6,15 @@ import { AuthController } from "./auth/auth.controller.ts";
 import { AuthService } from "./auth/auth.service.ts";
 import { ProfileController } from "./auth/profile.controller.ts";
 import { Cookies, SessionGuard } from "./auth/session.guard.ts";
+import { BillingController } from "./billing/billing.controller.ts";
+import { BillingService } from "./billing/billing.service.ts";
+import { BILLING_PROVIDER, ManualBillingProvider } from "./billing/provider.ts";
+import { SubscriptionGuard } from "./billing/subscription.guard.ts";
 import { AttemptLimiter } from "./common/attempt-limiter.ts";
 import { EnvelopeInterceptor, ProblemFilter } from "./common/http.ts";
 import { CONFIG, loadConfig } from "./config.ts";
 import { DatabaseModule } from "./db/database.ts";
+import { TenantInterceptor } from "./db/tenant.ts";
 import { HealthController } from "./health/health.controller.ts";
 import { LogoController } from "./logos/logo.controller.ts";
 import { LogoService } from "./logos/logo.service.ts";
@@ -33,7 +38,15 @@ class ConfigModule {}
     // Generous for normal use; the auth routes tighten it with @Throttle.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [AuthController, ProfileController, HealthController, PortfolioController, LogoController, TerminalController],
+  controllers: [
+    AuthController,
+    ProfileController,
+    BillingController,
+    HealthController,
+    PortfolioController,
+    LogoController,
+    TerminalController,
+  ],
   providers: [
     AuthService,
     Cookies,
@@ -42,9 +55,15 @@ class ConfigModule {}
     LogoService,
     PortfolioService,
     TerminalService,
+    BillingService,
+    // `BILLING_PROVIDER` picks the implementation; only `manual` exists so far.
+    { provide: BILLING_PROVIDER, useFactory: () => new ManualBillingProvider() },
     // Order matters: rate limit first, so a flood never reaches the database.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
+    // Cloud only: private routes need an active subscription (402 otherwise).
+    { provide: APP_GUARD, useClass: SubscriptionGuard },
+    { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
     { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

@@ -617,11 +617,32 @@ export type Profile = {
 // ------------------------------------------------------------------------- acesso
 
 /** Estado da instalação, antes de qualquer login. */
+export type Edition = "self-hosted" | "cloud";
+
 export type AuthStatus = {
-  /** Nenhuma conta ainda: a primeira tela é a de configuração. */
+  /** `self-hosted`: um dono por instalação. `cloud`: cadastro aberto e assinatura (`docs/12-cloud.md`). */
+  edition: Edition;
+  /** Nenhuma conta ainda: a primeira tela é a de configuração. Sempre falso no Cloud. */
   needsSetup: boolean;
   authenticated: boolean;
 };
+
+export type CloudPlan = "cloud-monthly" | "cloud-yearly";
+
+/** Assinatura do Hynor Cloud, como `/billing` devolve. */
+export type Billing =
+  | { edition: "self-hosted" }
+  | {
+      edition: "cloud";
+      plan: CloudPlan;
+      status: "pending" | "active" | "past_due" | "canceled";
+      /** ISO. Até quando está pago; `null` enquanto pendente. */
+      currentPeriodEnd: string | null;
+      access: "active" | "grace" | "pending" | "expired";
+      allowed: boolean;
+      provider: string;
+      plans: Record<CloudPlan, { label: string; amount: Decimal; interval: "month" | "year"; months: number }>;
+    };
 
 /** A conta logada, como `/auth/me` a devolve. Nunca carrega hash nem segredo. */
 export type Account = {

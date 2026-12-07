@@ -6,6 +6,7 @@ import type { AuthContext } from "../auth/auth.service.ts";
 import { Auth } from "../auth/session.guard.ts";
 import { verifyPassword } from "../auth/password.ts";
 import { parseBody } from "../common/http.ts";
+import { WithoutSubscription } from "../billing/subscription.guard.ts";
 import { BackupSchema, LayoutSchema } from "./backup.ts";
 import { ASSET_CLASSES } from "./asset-classes.ts";
 
@@ -232,6 +233,8 @@ export class PortfolioController {
   }
 
   /** The account's portfolio as one JSON file. */
+  // Lapsed Cloud subscriptions keep this: leaving with your data is always possible.
+  @WithoutSubscription()
   @Get("wallet/backup")
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   backup(@Auth() { user }: AuthContext) {

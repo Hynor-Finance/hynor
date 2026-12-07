@@ -4,7 +4,6 @@ import {
   type ExecutionContext,
   Inject,
   Injectable,
-  SetMetadata,
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -12,13 +11,12 @@ import type { CookieOptions, Request, Response } from "express";
 
 import { CONFIG, type Config } from "../config.ts";
 import { AuthService, type AuthContext, type IssuedSession } from "./auth.service.ts";
+import { IS_PUBLIC } from "./public.ts";
+
+export { Public } from "./public.ts";
 
 export const SESSION_COOKIE = "mc_session";
 export const CHALLENGE_COOKIE = "mc_challenge";
-
-/** Routes are private by default; this opts one out. Forgetting it fails closed. */
-const IS_PUBLIC = "auth:public";
-export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 type AuthedRequest = Request & { auth?: AuthContext };
 
