@@ -1,9 +1,11 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { Check, MonitorDown, RotateCcw } from "lucide-react";
+import { useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useInstallApp } from "@/hooks/install-app";
 import { cn } from "@/lib/cn";
 import { useLayoutStore } from "@/stores/layout-store";
 import { usePrivacyStore } from "@/stores/privacy-store";
@@ -75,6 +77,44 @@ function Row({
   );
 }
 
+const INSTALL_TEXT = {
+  available: "Ícone na área de trabalho e janela própria, sem a barra do navegador.",
+  installed: "O Hynor já está instalado neste aparelho. Abra pelo ícone.",
+  dismissed: "Instalação cancelada. Para instalar depois, use o ícone de instalar na barra de endereço do navegador.",
+  manual:
+    "No Safari: Arquivo → Adicionar ao Dock. No Chrome e no Edge, use o ícone de instalar na barra de endereço; sem ele, o app já está instalado.",
+} as const;
+
+/** "Instalar app": abre o diálogo do próprio navegador, que cria o ícone. */
+function InstallRow() {
+  const { state, install } = useInstallApp();
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Row title="App na área de trabalho" description={INSTALL_TEXT[state]}>
+      {state === "available" ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void install().finally(() => setBusy(false));
+          }}
+          className={RESET_BUTTON}
+        >
+          <MonitorDown size={14} strokeWidth={2} aria-hidden />
+          Instalar
+        </button>
+      ) : state === "installed" ? (
+        <span className="text-13 text-text-muted flex shrink-0 items-center gap-1.5">
+          <Check size={14} strokeWidth={2} aria-hidden className="text-up" />
+          Instalado
+        </span>
+      ) : null}
+    </Row>
+  );
+}
+
 const RESET_BUTTON =
   "text-13 border-border bg-surface-sunken hover:border-focus press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium";
 
@@ -108,6 +148,8 @@ export function PreferencesCard({ className }: { className?: string }) {
         <Row title="Tema" description="Escuro petróleo, claro papel, ou o mesmo do sistema operacional.">
           <SegmentedControl label="Tema" options={THEME_OPTIONS} value={theme} onChange={setTheme} className="shrink-0" />
         </Row>
+
+        <InstallRow />
 
         <Row
           title="Modo privacidade"

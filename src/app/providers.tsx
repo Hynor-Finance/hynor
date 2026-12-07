@@ -6,6 +6,8 @@ import { useState } from "react";
 import { isApiError } from "@/lib/api/envelope";
 import { ThemeSync } from "@/components/layout/ThemeSync";
 import { useHydrateStores } from "@/stores/hydrate";
+// Registers the install listener as early as possible (see the hook).
+import "@/hooks/install-app";
 
 /** Telas que existem justamente para quem não tem sessão. */
 const ACCESS_PAGES = new Set(["/entrar", "/configurar", "/criar-conta", "/assinatura"]);

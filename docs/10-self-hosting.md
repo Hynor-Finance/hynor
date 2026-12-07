@@ -45,8 +45,9 @@ volume; nunca aponte duas instalações para o mesmo volume.
 
 Duas formas, que se completam:
 
-- **Instalar como app.** Com o painel aberto no Chrome ou no Edge, clique em **Instalar
-  Hynor** na barra de endereço. Ele ganha ícone e janela própria (`src/app/manifest.ts`).
+- **Instalar como app.** **Perfil → Preferências → App na área de trabalho → Instalar** abre o
+  diálogo do próprio navegador (Chrome e Edge; `src/hooks/install-app.ts`), e o ícone de
+  instalar na barra de endereço faz o mesmo. Ele ganha ícone e janela própria (`src/app/manifest.ts`).
   Como os containers sobem com o Docker (`restart: unless-stopped`), basta o Docker
   Desktop abrir junto com o computador.
 - **Atalho que liga a instalação.** Abre o Docker se estiver fechado, roda
