@@ -191,15 +191,15 @@ export function formatCurrency(value: MoneyInput): string {
  * viraria "R$ 0,02" e a conta da linha deixaria de fechar. Até oito casas — a
  * precisão que a API guarda —, sem zeros à direita além dos dois de praxe.
  */
-export function formatPerShare(value: MoneyInput): string {
+export function formatPerShare(value: MoneyInput, currency = "BRL"): string {
   const amount = toNumber(value);
-  if (Math.abs(amount) >= 1) return formatCurrency(value);
+  if (Math.abs(amount) >= 1 && currency === "BRL") return formatCurrency(value);
   return withTypographicMinus(
     new Intl.NumberFormat(LOCALE, {
       style: "currency",
-      currency: "BRL",
+      currency,
       minimumFractionDigits: 2,
-      maximumFractionDigits: 8,
+      maximumFractionDigits: Math.abs(amount) >= 1 ? 2 : 8,
     }).format(amount),
   );
 }

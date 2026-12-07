@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 import type { TerminalClass, TerminalUniverse } from "@/types/domain";
 
 import { EconomicCalendar } from "./EconomicCalendar";
-import { MarketStatus } from "./MarketStatus";
+import { MarketStatus, marketOf } from "./MarketStatus";
 import { AssetPanel, AssetSummaryCard, PositionCard } from "./AssetCards";
 import {
   MoversCard,
@@ -50,9 +50,9 @@ const CLASSES: TerminalClass[] = [
 /** Aba que combina com o ativo aberto. */
 const UNIVERSE_OF: Record<TerminalClass, TerminalUniverse> = {
   stocks: "acoes",
-  "stocks-us": "acoes",
+  "stocks-us": "stocks",
   reit: "fiis",
-  "reits-us": "fiis",
+  "reits-us": "reits",
   etf: "etfs",
   crypto: "cripto",
   bdr: "bdrs",
@@ -282,7 +282,7 @@ export function TerminalBoard() {
             ))}
           </div>
           <span className="ml-auto">
-            <MarketStatus crypto={universe === "cripto"} />
+            <MarketStatus market={marketOf(universe)} />
           </span>
         </div>
         <RatesStrip />

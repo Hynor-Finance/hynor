@@ -261,6 +261,8 @@ const SCREENER_TITLE: Record<TerminalUniverse, string> = {
   etfs: "ETFs mais negociados",
   cripto: "Principais criptos",
   bdrs: "Principais BDRs do BDRX",
+  stocks: "Maiores ações dos EUA",
+  reits: "Maiores REITs dos EUA",
   indices: "Índices e moedas",
 };
 

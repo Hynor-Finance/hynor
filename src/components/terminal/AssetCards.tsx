@@ -419,7 +419,9 @@ export function AssetSummaryCard({
   const showDividends =
     selection.assetClass === "stocks" ||
     selection.assetClass === "reit" ||
-    selection.assetClass === "etf";
+    selection.assetClass === "etf" ||
+    selection.assetClass === "stocks-us" ||
+    selection.assetClass === "reits-us";
 
   return (
     <Card className={cn("flex flex-col", className)}>
@@ -477,7 +479,7 @@ export function AssetSummaryCard({
                 </Row>
                 <Row label="Último provento">
                   {asset.dividends?.last
-                    ? `${formatPerShare(asset.dividends.last.value)} · ${KIND_LABEL[asset.dividends.last.kind]} · com ${formatDayMonth(asset.dividends.last.exDate)}`
+                    ? `${formatPerShare(asset.dividends.last.value, asset.currency)} · ${KIND_LABEL[asset.dividends.last.kind]} · com ${formatDayMonth(asset.dividends.last.exDate)}`
                     : "—"}
                 </Row>
               </>

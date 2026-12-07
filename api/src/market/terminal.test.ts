@@ -23,6 +23,8 @@ import {
   parseYahooCandles,
   parseYahooSpark,
   summarize,
+  US_REIT_LIST,
+  US_STOCK_LIST,
   type Quote,
 } from "./terminal.ts";
 
@@ -526,4 +528,19 @@ test("asset row: month, year and 12 months, sparkline of the last 30 days", () =
   assert.equal(row.changeYtd, 100);
   assert.equal(row.change12m, 25);
   assert.deepEqual(row.spark, [45, 49.5]);
+});
+
+test("US lists: no repeated ticker, every one quoted by Yahoo as written, class B with a dash", () => {
+  for (const [list, assetClass] of [
+    [US_STOCK_LIST, "stocks-us"],
+    [US_REIT_LIST, "reits-us"],
+  ] as const) {
+    const symbols = list.map((item) => item.symbol);
+    assert.equal(new Set(symbols).size, symbols.length);
+    for (const item of list) {
+      assert.deepEqual(instrumentOf(item.symbol, assetClass), { kind: "yahoo", remoteId: item.symbol });
+      assert.ok(item.sector.length > 0);
+    }
+  }
+  assert.deepEqual(instrumentOf("BRK.B", "stocks-us"), { kind: "yahoo", remoteId: "BRK-B" });
 });

@@ -829,10 +829,10 @@ export type IncomeTaxReport = {
 // ---------------------------------------------------------------------- terminal
 
 /** Abas do terminal. */
-export type TerminalUniverse = "acoes" | "fiis" | "etfs" | "cripto" | "bdrs" | "indices";
+export type TerminalUniverse = "acoes" | "fiis" | "etfs" | "cripto" | "bdrs" | "stocks" | "reits" | "indices";
 
 /** Listas de maiores altas e baixas: índices da B3, ETFs e cripto. */
-export type MoverList = "IBOV" | "IBRA" | "SMLL" | "IFIX" | "BDRX" | "ETFS" | "CRIPTO";
+export type MoverList = "IBOV" | "IBRA" | "SMLL" | "IFIX" | "BDRX" | "ETFS" | "CRIPTO" | "STOCKS" | "REITS";
 
 /** Classes que o terminal abre. `index` é só do terminal: índices e moedas. */
 export type TerminalClass = "stocks" | "reit" | "etf" | "bdr" | "stocks-us" | "reits-us" | "crypto" | "index";

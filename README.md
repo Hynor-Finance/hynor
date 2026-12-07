@@ -86,7 +86,7 @@ faz os passos acima por você:
     </td>
     <td valign="top">
       <b>Terminal de mercado</b><br />
-      Screener e lista completa (IBOV, IBrA, SMLL, FIIs, ETFs, BDRs, cripto, índices), página de cada ativo, lista de acompanhamento e calendário econômico com Copom, IPCA, PIB e FOMC.
+      Screener e lista completa (IBOV, IBrA, SMLL, FIIs, ETFs, BDRs, ações e REITs dos EUA, cripto, índices), página de cada ativo, lista de acompanhamento e calendário econômico com Copom, IPCA, PIB e FOMC.
     </td>
   </tr>
   <tr>

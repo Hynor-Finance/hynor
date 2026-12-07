@@ -30,6 +30,8 @@ export const UNIVERSES: { value: TerminalUniverse; label: string }[] = [
   { value: "etfs", label: "ETFs" },
   { value: "cripto", label: "Cripto" },
   { value: "bdrs", label: "BDRs" },
+  { value: "stocks", label: "Stocks" },
+  { value: "reits", label: "REITs" },
   { value: "indices", label: "Índices" },
 ];
 
@@ -40,6 +42,8 @@ export const UNIVERSE_LISTS: Record<TerminalUniverse, MoverList[]> = {
   etfs: ["ETFS"],
   cripto: ["CRIPTO"],
   bdrs: ["BDRX"],
+  stocks: ["STOCKS"],
+  reits: ["REITS"],
   indices: ["IBOV", "IBRA", "SMLL"],
 };
 
@@ -51,6 +55,8 @@ export const LIST_LABEL: Record<MoverList, string> = {
   BDRX: "BDRX",
   ETFS: "ETFs",
   CRIPTO: "Cripto",
+  STOCKS: "Stocks",
+  REITS: "REITs",
 };
 
 /** Índices e moedas que o terminal abre — os mesmos da aba "Índices" da API. */

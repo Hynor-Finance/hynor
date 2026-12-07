@@ -34,7 +34,7 @@ const KIND_LABEL = {
   juros: "Juros",
 } as const;
 
-const PAYS_DIVIDENDS = new Set(["stocks", "reit", "etf"]);
+const PAYS_DIVIDENDS = new Set(["stocks", "reit", "etf", "stocks-us", "reits-us"]);
 
 // ---------------------------------------------------------------- cabeçalho
 
@@ -295,6 +295,8 @@ function DividendsCard({
 }) {
   const query = useTerminalAsset(selection.symbol, selection.assetClass);
   const dividends = query.data?.dividends;
+  const currency = query.data?.currency ?? "BRL";
+  const us = selection.assetClass === "stocks-us" || selection.assetClass === "reits-us";
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
   }).format(new Date());
@@ -354,7 +356,7 @@ function DividendsCard({
         <EmptyState
           icon={HandCoins}
           title="Sem proventos recentes"
-          description="A B3 não tem distribuições deste ativo nos últimos 24 meses."
+          description={us ? "Sem dividendos deste ativo nos últimos 24 meses." : "A B3 não tem distribuições deste ativo nos últimos 24 meses."}
         />
       ) : (
         <>
@@ -377,7 +379,7 @@ function DividendsCard({
                   tabIndex={paid ? 0 : -1}
                   aria-label={
                     paid
-                      ? `${label}: ${formatPerShare(entry.total)} por cota, ${kinds}`
+                      ? `${label}: ${formatPerShare(entry.total, currency)} por cota, ${kinds}`
                       : `${label}: sem proventos`
                   }
                   onMouseEnter={() => setHovered(index)}
@@ -419,7 +421,7 @@ function DividendsCard({
                       {paid ? (
                         <>
                           <span className="text-14 block font-medium">
-                            {formatPerShare(entry.total)} por cota
+                            {formatPerShare(entry.total, currency)} por cota
                           </span>
                           <span className="text-12 text-text-muted block">
                             {kinds}
@@ -465,7 +467,7 @@ function DividendsCard({
                   </span>
                 </span>
                 <span className="text-14 font-medium tabular-nums">
-                  {formatPerShare(item.value)}
+                  {formatPerShare(item.value, currency)}
                 </span>
               </li>
             ))}

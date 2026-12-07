@@ -16,6 +16,8 @@ import {
   CRYPTO_LIST,
   dividendInfo,
   ETF_LIST,
+  US_REIT_LIST,
+  US_STOCK_LIST,
   INDEX_LIST,
   instrumentOf,
   parseB3Portfolio,
@@ -145,7 +147,18 @@ const LIST_CLASS: Record<MoverList, TerminalClass> = {
   BDRX: "bdr",
   ETFS: "etf",
   CRIPTO: "crypto",
+  STOCKS: "stocks-us",
+  REITS: "reits-us",
 };
+
+/** Lists kept in the code, in their own order: no index publishes them. */
+const FIXED_LISTS = {
+  ETFS: ETF_LIST,
+  STOCKS: US_STOCK_LIST,
+  REITS: US_REIT_LIST,
+} as const;
+type FixedList = keyof typeof FIXED_LISTS;
+const isFixed = (list: MoverList): list is FixedList => list in FIXED_LISTS;
 
 /**
  * Market screen: quotes of whole lists, movers, sectors, one asset in depth,
@@ -203,32 +216,44 @@ export class TerminalService {
             CRYPTO_LIST.map((coin) => `${coin.symbol}BRL`),
           ),
         );
-      const symbols =
+      if (!isFixed(list))
+        return this.b3Quotes(
+          (await this.composition(list)).map((item) => item.symbol),
+        );
+      const entries: readonly { symbol: string; name: string }[] =
+        FIXED_LISTS[list];
+      const quotes =
         list === "ETFS"
-          ? ETF_LIST.map((etf) => etf.symbol)
-          : (await this.composition(list)).map((item) => item.symbol);
-      const quotes = await this.b3Quotes(symbols);
-      // Yahoo's ETF names are the funds' legal names in capitals; ours are the short ones.
-      if (list !== "ETFS") return quotes;
+          ? await this.b3Quotes(entries.map((entry) => entry.symbol))
+          : await this.yahooQuotes(entries.map((entry) => entry.symbol));
+      // Yahoo's names are legal names ("APPLE INC."); ours are the short ones.
       return quotes.map((quote) => ({
         ...quote,
         name:
-          ETF_LIST.find((etf) => etf.symbol === quote.symbol)?.name ??
+          entries.find((entry) => entry.symbol === quote.symbol)?.name ??
           quote.name,
       }));
     });
   }
 
-  private async b3Quotes(symbols: string[]): Promise<Quote[]> {
+  private b3Quotes(symbols: string[]): Promise<Quote[]> {
+    return this.yahooQuotes(
+      symbols.map((symbol) => `${symbol}.SA`),
+      (id) => id.replace(/\.SA$/, ""),
+    );
+  }
+
+  /** Yahoo quotes in batches of 20; a failed batch is skipped, not the list. */
+  private async yahooQuotes(
+    remoteIds: string[],
+    ourSymbol: (id: string) => string = (id) => id,
+  ): Promise<Quote[]> {
     const quotes: Quote[] = [];
-    for (let start = 0; start < symbols.length; start += 20) {
-      const chunk = symbols.slice(start, start + 20);
+    for (let start = 0; start < remoteIds.length; start += 20) {
+      const chunk = remoteIds.slice(start, start + 20);
       try {
         quotes.push(
-          ...parseYahooSpark(
-            await this.client.yahooSpark(chunk.map((symbol) => `${symbol}.SA`)),
-            (id) => id.replace(/\.SA$/, ""),
-          ),
+          ...parseYahooSpark(await this.client.yahooSpark(chunk), ourSymbol),
         );
       } catch (error) {
         // One bad batch should not empty the list.
@@ -275,8 +300,9 @@ export class TerminalService {
     const quotes = await this.listQuotes(list);
     const bySymbol = new Map(quotes.map((quote) => [quote.symbol, quote]));
 
-    if (list === "CRIPTO" || list === "ETFS") {
-      const order = list === "CRIPTO" ? CRYPTO_LIST : ETF_LIST;
+    if (list === "CRIPTO" || isFixed(list)) {
+      const order: readonly { symbol: string; name: string }[] =
+        list === "CRIPTO" ? CRYPTO_LIST : FIXED_LISTS[list];
       const rows = order.flatMap((item): ScreenerRow[] => {
         const quote = bySymbol.get(item.symbol);
         if (!quote) return [];
@@ -443,12 +469,27 @@ export class TerminalService {
     return summarize(symbol, await this.candles(symbol, assetClass, "1y"));
   }
 
-  /** Distributions of a B3 ticker, filtered to its own share class. */
+  /**
+   * Distributions of a B3 ticker, filtered to its own share class; of a US
+   * stock or REIT, Yahoo's dividends (gross, per share, in dollars — 30% is
+   * withheld for a Brazilian resident).
+   */
   private async dividends(
     symbol: string,
     assetClass: TerminalClass,
     price: number,
   ): Promise<DividendInfo | null> {
+    if (assetClass === "stocks-us" || assetClass === "reits-us") {
+      const instrument = instrumentOf(symbol, assetClass);
+      if (instrument?.kind !== "yahoo") return null;
+      const since = new Date(Date.parse(`${this.today()}T00:00:00Z`) - 730 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const events = await this.dividendCache.get(`yahoo:${instrument.remoteId}`, async () =>
+        (await this.client.yahooDaily(instrument.remoteId, since)).dividends,
+      );
+      return dividendInfo(events, price, this.today());
+    }
     const source = dividendSource(
       symbol,
       assetClass === "reit" ? "reit" : "stocks",
@@ -494,8 +535,17 @@ export class TerminalService {
         sector ??= member.sector;
       }
     }
+    if (assetClass === "stocks-us" || assetClass === "reits-us") {
+      const list: readonly { symbol: string; sector: string }[] =
+        assetClass === "stocks-us" ? US_STOCK_LIST : US_REIT_LIST;
+      sector = list.find((item) => item.symbol === symbol)?.sector ?? null;
+    }
     const dividends =
-      assetClass === "stocks" || assetClass === "reit" || assetClass === "etf"
+      assetClass === "stocks" ||
+      assetClass === "reit" ||
+      assetClass === "etf" ||
+      assetClass === "stocks-us" ||
+      assetClass === "reits-us"
         ? await this.dividends(symbol, assetClass, Number(summary.price)).catch(
             (error: unknown) => {
               this.logger.warn(
@@ -661,25 +711,29 @@ export class TerminalService {
           ];
         });
       }
-      if (universe === "etfs") {
+      if (universe === "etfs" || universe === "stocks" || universe === "reits") {
+        const list = UNIVERSE_LISTS[universe][0] as FixedList;
+        const b3 = list === "ETFS";
+        const entries: readonly { symbol: string; name: string; sector?: string }[] =
+          FIXED_LISTS[list];
         const histories = await this.histories(
-          ETF_LIST.map((etf) => `${etf.symbol}.SA`),
+          entries.map((entry) => (b3 ? `${entry.symbol}.SA` : entry.symbol)),
           (id) => id.replace(/\.SA$/, ""),
         );
-        return ETF_LIST.flatMap((etf) => {
+        return entries.flatMap((entry) => {
           const history = histories.find(
-            (entry) => entry.symbol === etf.symbol,
+            (item) => item.symbol === entry.symbol,
           );
           return history
             ? [
                 buildAssetRow(
                   history,
                   {
-                    assetClass: "etf",
-                    sector: null,
+                    assetClass: LIST_CLASS[list],
+                    sector: entry.sector ?? null,
                     segment: null,
                     indexes: [],
-                    name: etf.name,
+                    name: entry.name,
                   },
                   now,
                 ),

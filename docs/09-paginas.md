@@ -107,7 +107,12 @@ SMLL (o IBrA já contém os outros dois, ~150 ações); variações de 1 mês, n
 e a minilinha vêm de um ano de fechamentos do spark do Yahoo, 20 ativos por chamada, em
 cache de 3 minutos. Clicar num ativo abre `/terminal/ativo/PETR4?classe=stocks`.
 DY, P/L, P/VP e valor de mercado não entram na lista: DY exige uma consulta à B3 por
-empresa, e os outros não têm fonte gratuita. A lista de acompanhamento é por conta
+empresa, e os outros não têm fonte gratuita. As abas **Stocks** e **REITs** (`stocks-us`, `reits-us`) usam listas fixas em `terminal.ts`
+(`US_STOCK_LIST`, `US_REIT_LIST`), com o setor GICS em português: não há fonte gratuita da
+composição do S&P 500. Cotações e um ano de fechamentos vêm do mesmo spark do Yahoo; os
+dividendos, brutos e em dólar, do `events=div` do Yahoo, com cache de 12 horas. O
+indicador de pregão dessas abas segue o horário de Nova York (9h30 às 16h).
+A lista de acompanhamento é por conta
 (`investor_plans.watchlist`, vai no backup); nunca editada, sugere os cinco maiores pesos
 do Ibovespa.
 

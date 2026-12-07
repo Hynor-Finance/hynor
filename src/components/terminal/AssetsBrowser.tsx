@@ -8,6 +8,7 @@ import {
   BarChart3,
   Bitcoin,
   Building2,
+  CircleDollarSign,
   ChevronLeft,
   ChevronRight,
   Globe,
@@ -15,6 +16,7 @@ import {
   Search,
   Star,
   TrendingUp,
+  Warehouse,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -47,6 +49,8 @@ const TAB_ICON: Record<TerminalUniverse, typeof BarChart3> = {
   fiis: Building2,
   etfs: LayoutGrid,
   bdrs: Globe,
+  stocks: CircleDollarSign,
+  reits: Warehouse,
   cripto: Bitcoin,
   indices: TrendingUp,
 };
@@ -56,6 +60,8 @@ const NOUN: Record<TerminalUniverse, string> = {
   fiis: "FIIs",
   etfs: "ETFs",
   bdrs: "BDRs",
+  stocks: "ações americanas",
+  reits: "REITs",
   cripto: "criptoativos",
   indices: "índices e moedas",
 };
@@ -65,6 +71,8 @@ const DESCRIPTION: Record<TerminalUniverse, string> = {
   fiis: "Os fundos imobiliários do IFIX",
   etfs: "Os ETFs mais negociados da B3",
   bdrs: "Os BDRs do índice BDRX",
+  stocks: "As maiores ações negociadas nos EUA, em dólar",
+  reits: "Os maiores fundos imobiliários dos EUA, em dólar",
   cripto: "Criptoativos negociados em reais",
   indices: "Índices da B3, dos EUA e câmbio",
 };
@@ -575,7 +583,7 @@ function MarketNowCard() {
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-16 font-medium">Mercado agora</h2>
-        <MarketStatus crypto={false} />
+        <MarketStatus market="b3" />
       </div>
       {query.isPending ? (
         <div
@@ -710,7 +718,7 @@ export function AssetsBrowser() {
         <div
           role="tablist"
           aria-label="Classe de ativo"
-          className="my-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+          className="my-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8"
         >
           {UNIVERSES.map((option) => {
             const Icon = TAB_ICON[option.value];

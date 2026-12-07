@@ -29,6 +29,8 @@ export const UNIVERSES = [
   "etfs",
   "cripto",
   "bdrs",
+  "stocks",
+  "reits",
   "indices",
 ] as const;
 export type Universe = (typeof UNIVERSES)[number];
@@ -38,7 +40,7 @@ export const B3_INDEXES = ["IBOV", "IBRA", "SMLL", "IFIX", "BDRX"] as const;
 export type B3Index = (typeof B3_INDEXES)[number];
 
 /** Movers lists: B3 indexes plus the two lists the B3 does not compose. */
-export const MOVER_LISTS = [...B3_INDEXES, "ETFS", "CRIPTO"] as const;
+export const MOVER_LISTS = [...B3_INDEXES, "ETFS", "CRIPTO", "STOCKS", "REITS"] as const;
 export type MoverList = (typeof MOVER_LISTS)[number];
 
 /** Which movers lists each tab offers, first one the default. */
@@ -48,6 +50,8 @@ export const UNIVERSE_LISTS: Record<Universe, MoverList[]> = {
   etfs: ["ETFS"],
   cripto: ["CRIPTO"],
   bdrs: ["BDRX"],
+  stocks: ["STOCKS"],
+  reits: ["REITS"],
   indices: [],
 };
 
@@ -65,6 +69,113 @@ export const ETF_LIST = [
   { symbol: "IMAB11", name: "It Now IMA-B" },
   { symbol: "B5P211", name: "It Now IMA-B5 P2" },
   { symbol: "SPXI11", name: "It Now S&P 500" },
+] as const;
+
+/**
+ * US stocks on the "Stocks" tab. No free source publishes the S&P 500's
+ * composition, so this is a fixed list: the largest US-listed companies and
+ * the ones Brazilian investors hold most (MercadoLibre, Nu, TSMC). Sectors
+ * follow GICS, in the B3's Portuguese names. Yahoo writes class B shares with
+ * a dash (BRK-B), and that is the symbol here too.
+ */
+export const US_STOCK_LIST = [
+  { symbol: "AAPL", name: "Apple", sector: "Tecnologia" },
+  { symbol: "MSFT", name: "Microsoft", sector: "Tecnologia" },
+  { symbol: "NVDA", name: "Nvidia", sector: "Tecnologia" },
+  { symbol: "AMZN", name: "Amazon", sector: "Consumo cíclico" },
+  { symbol: "GOOGL", name: "Alphabet", sector: "Comunicações" },
+  { symbol: "META", name: "Meta Platforms", sector: "Comunicações" },
+  { symbol: "AVGO", name: "Broadcom", sector: "Tecnologia" },
+  { symbol: "TSLA", name: "Tesla", sector: "Consumo cíclico" },
+  { symbol: "BRK-B", name: "Berkshire Hathaway", sector: "Financeiro" },
+  { symbol: "JPM", name: "JPMorgan Chase", sector: "Financeiro" },
+  { symbol: "LLY", name: "Eli Lilly", sector: "Saúde" },
+  { symbol: "V", name: "Visa", sector: "Financeiro" },
+  { symbol: "MA", name: "Mastercard", sector: "Financeiro" },
+  { symbol: "WMT", name: "Walmart", sector: "Consumo não cíclico" },
+  { symbol: "XOM", name: "Exxon Mobil", sector: "Energia" },
+  { symbol: "ORCL", name: "Oracle", sector: "Tecnologia" },
+  { symbol: "UNH", name: "UnitedHealth", sector: "Saúde" },
+  { symbol: "COST", name: "Costco", sector: "Consumo não cíclico" },
+  { symbol: "NFLX", name: "Netflix", sector: "Comunicações" },
+  { symbol: "JNJ", name: "Johnson & Johnson", sector: "Saúde" },
+  { symbol: "HD", name: "Home Depot", sector: "Consumo cíclico" },
+  { symbol: "PG", name: "Procter & Gamble", sector: "Consumo não cíclico" },
+  { symbol: "ABBV", name: "AbbVie", sector: "Saúde" },
+  { symbol: "BAC", name: "Bank of America", sector: "Financeiro" },
+  { symbol: "KO", name: "Coca-Cola", sector: "Consumo não cíclico" },
+  { symbol: "CVX", name: "Chevron", sector: "Energia" },
+  { symbol: "AMD", name: "AMD", sector: "Tecnologia" },
+  { symbol: "PLTR", name: "Palantir", sector: "Tecnologia" },
+  { symbol: "CRM", name: "Salesforce", sector: "Tecnologia" },
+  { symbol: "CSCO", name: "Cisco", sector: "Tecnologia" },
+  { symbol: "WFC", name: "Wells Fargo", sector: "Financeiro" },
+  { symbol: "MRK", name: "Merck", sector: "Saúde" },
+  { symbol: "PEP", name: "PepsiCo", sector: "Consumo não cíclico" },
+  { symbol: "ADBE", name: "Adobe", sector: "Tecnologia" },
+  { symbol: "MCD", name: "McDonald's", sector: "Consumo cíclico" },
+  { symbol: "DIS", name: "Disney", sector: "Comunicações" },
+  { symbol: "IBM", name: "IBM", sector: "Tecnologia" },
+  { symbol: "GS", name: "Goldman Sachs", sector: "Financeiro" },
+  { symbol: "MS", name: "Morgan Stanley", sector: "Financeiro" },
+  { symbol: "AXP", name: "American Express", sector: "Financeiro" },
+  { symbol: "INTC", name: "Intel", sector: "Tecnologia" },
+  { symbol: "QCOM", name: "Qualcomm", sector: "Tecnologia" },
+  { symbol: "TXN", name: "Texas Instruments", sector: "Tecnologia" },
+  { symbol: "TSM", name: "TSMC", sector: "Tecnologia" },
+  { symbol: "NKE", name: "Nike", sector: "Consumo cíclico" },
+  { symbol: "SBUX", name: "Starbucks", sector: "Consumo cíclico" },
+  { symbol: "PFE", name: "Pfizer", sector: "Saúde" },
+  { symbol: "CAT", name: "Caterpillar", sector: "Bens industriais" },
+  { symbol: "GE", name: "GE Aerospace", sector: "Bens industriais" },
+  { symbol: "BA", name: "Boeing", sector: "Bens industriais" },
+  { symbol: "HON", name: "Honeywell", sector: "Bens industriais" },
+  { symbol: "LMT", name: "Lockheed Martin", sector: "Bens industriais" },
+  { symbol: "UNP", name: "Union Pacific", sector: "Bens industriais" },
+  { symbol: "UBER", name: "Uber", sector: "Bens industriais" },
+  { symbol: "LIN", name: "Linde", sector: "Materiais básicos" },
+  { symbol: "NEE", name: "NextEra Energy", sector: "Utilidade pública" },
+  { symbol: "T", name: "AT&T", sector: "Comunicações" },
+  { symbol: "VZ", name: "Verizon", sector: "Comunicações" },
+  { symbol: "PYPL", name: "PayPal", sector: "Financeiro" },
+  { symbol: "COIN", name: "Coinbase", sector: "Financeiro" },
+  { symbol: "ABNB", name: "Airbnb", sector: "Consumo cíclico" },
+  { symbol: "MELI", name: "MercadoLibre", sector: "Consumo cíclico" },
+  { symbol: "NU", name: "Nu Holdings", sector: "Financeiro" },
+] as const;
+
+/** US REITs on the "REITs" tab, the largest of each segment. `sector` is the segment. */
+export const US_REIT_LIST = [
+  { symbol: "PLD", name: "Prologis", sector: "Logística" },
+  { symbol: "AMT", name: "American Tower", sector: "Torres" },
+  { symbol: "EQIX", name: "Equinix", sector: "Data centers" },
+  { symbol: "WELL", name: "Welltower", sector: "Saúde" },
+  { symbol: "SPG", name: "Simon Property", sector: "Shoppings" },
+  { symbol: "O", name: "Realty Income", sector: "Varejo" },
+  { symbol: "PSA", name: "Public Storage", sector: "Autoarmazenagem" },
+  { symbol: "DLR", name: "Digital Realty", sector: "Data centers" },
+  { symbol: "CCI", name: "Crown Castle", sector: "Torres" },
+  { symbol: "VICI", name: "VICI Properties", sector: "Lazer" },
+  { symbol: "EXR", name: "Extra Space Storage", sector: "Autoarmazenagem" },
+  { symbol: "CPT", name: "Camden Property", sector: "Residencial" },
+  { symbol: "AMH", name: "American Homes 4 Rent", sector: "Residencial" },
+  { symbol: "VTR", name: "Ventas", sector: "Saúde" },
+  { symbol: "IRM", name: "Iron Mountain", sector: "Especializados" },
+  { symbol: "SBAC", name: "SBA Communications", sector: "Torres" },
+  { symbol: "INVH", name: "Invitation Homes", sector: "Residencial" },
+  { symbol: "MAA", name: "Mid-America Apartment", sector: "Residencial" },
+  { symbol: "ESS", name: "Essex Property", sector: "Residencial" },
+  { symbol: "ARE", name: "Alexandria Real Estate", sector: "Escritórios" },
+  { symbol: "BXP", name: "BXP", sector: "Escritórios" },
+  { symbol: "KIM", name: "Kimco Realty", sector: "Varejo" },
+  { symbol: "REG", name: "Regency Centers", sector: "Varejo" },
+  { symbol: "NNN", name: "NNN REIT", sector: "Varejo" },
+  { symbol: "HST", name: "Host Hotels", sector: "Hotéis" },
+  { symbol: "STAG", name: "STAG Industrial", sector: "Logística" },
+  { symbol: "WPC", name: "W. P. Carey", sector: "Diversificado" },
+  { symbol: "FRT", name: "Federal Realty", sector: "Varejo" },
+  { symbol: "AGNC", name: "AGNC Investment", sector: "Hipotecas" },
+  { symbol: "NLY", name: "Annaly Capital", sector: "Hipotecas" },
 ] as const;
 
 /** Coins with a BRL pair on Binance (checked against `exchangeInfo`), biggest first. */
@@ -183,7 +294,9 @@ export function instrumentOf(
   }
   if (B3_TICKER.test(symbol))
     return { kind: "yahoo", remoteId: `${symbol}.SA` };
-  if (US_TICKER.test(symbol)) return { kind: "yahoo", remoteId: symbol };
+  // Yahoo writes class B shares with a dash: BRK.B is "BRK-B".
+  if (US_TICKER.test(symbol))
+    return { kind: "yahoo", remoteId: symbol.replace(".", "-") };
   return null;
 }
 
