@@ -20,7 +20,7 @@ sessão nunca cruza domínios, e não há CORS para configurar nem errar.
 ## Instalar
 
 ```bash
-git clone https://github.com/pedromadsenb/hynor.git
+git clone https://github.com/Hynor-Finance/hynor.git
 cd hynor
 cp .env.example .env
 # preencha:
