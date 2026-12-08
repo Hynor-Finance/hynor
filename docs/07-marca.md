@@ -2,7 +2,7 @@
 
 ## Arquivos
 
-**Originais** — `LOGOS`, cópias de referência em
+**Originais** — fora do repositório; cópias de referência em
 `docs/reference/brand/hynor-*.png` (1080²).
 
 **Produção** — `public/brand/`, vetorizados com potrace e conferidos por diff de
