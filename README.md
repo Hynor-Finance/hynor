@@ -150,31 +150,6 @@ Antes de dar qualquer tarefa por concluída: `npm run check` (typecheck, lint, t
 | Banco | PostgreSQL 17 |
 | Distribuição | Docker Compose |
 
-<details>
-<summary><b>Documentação do projeto</b></summary>
-
-A especificação vive em [`docs/`](./docs) e é a fonte de verdade. Comece por
-[`00-instructions.md`](./docs/00-instructions.md). As regras de código estão em
-[`CLAUDE.md`](./CLAUDE.md).
-
-| Arquivo | Conteúdo |
-| --- | --- |
-| [`00-instructions.md`](./docs/00-instructions.md) | Stack, estrutura de pastas, convenções |
-| [`01-design-tokens.md`](./docs/01-design-tokens.md) | Cores, tipografia, raios, sombras |
-| [`02-layout.md`](./docs/02-layout.md) | Header, dock flutuante, bento grid, responsividade |
-| [`03-widgets.md`](./docs/03-widgets.md) | Especificação dos widgets |
-| [`04-dados.md`](./docs/04-dados.md) | Camada de dados e regras do back-end |
-| [`05-estados-a11y.md`](./docs/05-estados-a11y.md) | Loading/empty/error, privacidade, acessibilidade |
-| [`06-roadmap.md`](./docs/06-roadmap.md) | Etapas de implementação |
-| [`07-marca.md`](./docs/07-marca.md) | Logo, degradê e regras de uso |
-| [`08-carteira.md`](./docs/08-carteira.md) | Carteira e metas |
-| [`09-paginas.md`](./docs/09-paginas.md) | As rotas do produto |
-| [`10-self-hosting.md`](./docs/10-self-hosting.md) | Instalação, backup, atualização, segurança |
-| [`11-temas.md`](./docs/11-temas.md) | Tema escuro e claro |
-| [`12-cloud.md`](./docs/12-cloud.md) | Hynor Cloud: edições, isolamento por conta, assinatura |
-
-</details>
-
 ## Licença
 
 [GNU Affero General Public License v3.0](./LICENSE). Pode usar, estudar, modificar e
