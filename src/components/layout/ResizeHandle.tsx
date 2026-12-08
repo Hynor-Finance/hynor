@@ -45,8 +45,9 @@ export function ResizeHandle({
   label: string | null;
   active: boolean;
   onPointerDown: React.PointerEventHandler<HTMLButtonElement>;
-  onPointerMove: React.PointerEventHandler<HTMLButtonElement>;
-  onPointerUp: React.PointerEventHandler<HTMLButtonElement>;
+  /** Optional: the bento follows the gesture on the window. */
+  onPointerMove?: React.PointerEventHandler<HTMLButtonElement>;
+  onPointerUp?: React.PointerEventHandler<HTMLButtonElement>;
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
 }) {
   const { side, edge } = placement;
@@ -87,7 +88,7 @@ export function ResizeHandle({
       {label && (
         <span
           aria-live="polite"
-          className="text-12 bg-surface-dock border-border shadow-tooltip pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1.5 font-medium whitespace-nowrap max-lg:hidden"
+          className="text-12 bg-surface-dock border-border shadow-tooltip pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1.5 font-medium whitespace-nowrap tabular-nums max-lg:hidden"
         >
           {label}
         </span>

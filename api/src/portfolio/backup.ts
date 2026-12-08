@@ -31,6 +31,16 @@ export const LayoutSchema = z.object({
   hidden: z.array(widgetId).max(60),
   spans: z.partialRecord(z.enum(["left", "center", "right"]), z.number().int().min(1).max(10)),
   heights: z.record(widgetId, z.number().int().min(60).max(4000)).refine((value) => Object.keys(value).length <= 60),
+  /** Free columns: width of each and its stack of cards (height in rows). Absent in older layouts. */
+  columns: z
+    .array(
+      z.object({
+        w: z.number().int().min(1).max(40),
+        cards: z.array(z.object({ id: widgetId, h: z.number().int().min(1).max(200) })).max(60),
+      }),
+    )
+    .max(8)
+    .optional(),
 });
 export type DashboardLayout = z.infer<typeof LayoutSchema>;
 

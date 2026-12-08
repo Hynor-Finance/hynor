@@ -133,113 +133,143 @@ e Relatórios — que migram para o menu de Perfil.
 
 ## Bento grid
 
-**Dez colunas** com spans **3 / 4 / 3**, gap uniforme de 16px, container
-`max-width: 1440px` centralizado com padding lateral de 24px.
+**Colunas livres num canvas fixo de 20 unidades × 36 linhas de 24px**, container
+`max-width: 1440px` centralizado com padding lateral de 24px. O painel se divide
+em até 4 colunas, e cada coluna é uma pilha de cards. O motor
+(`src/lib/bento-grid.ts`, sem React, testado no runner do Node) garante duas
+invariantes depois de qualquer operação:
 
-> **Correção da especificação original.** O texto inicial pedia doze colunas com
-> spans 4 / 5 / 3. Medido no mockup, as colunas são de 411 / 537 / 393 px num comp
-> de 1448 — ou seja 30,6% / 40,0% / 29,3%. Um span de 3/12 daria só 24% à coluna
-> direita, 5pp a menos, e o card de portfólio não comportaria "R$ 249.196,00" em
-> 34px ao lado da pill de rentabilidade na mesma linha. Entre os sistemas de
-> colunas inteiras, 3/4/3 de dez é o que mais se aproxima: rende 406 / 548 / 406,
-> dentro de 3,3% do mockup em todas as três. Doze colunas 4/5/3 erra 18% na
-> direita.
+- as larguras das colunas somam a largura do painel;
+- as alturas dos cards de cada coluna somam a altura do painel.
 
-Três faixas verticais, reproduzindo o mockup:
+Por construção, então, **nunca há buraco e nada passa da tela**. A primeira versão
+era uma grade livre de retângulos `{x, y, w, h}` com colisão: deixava buracos,
+sobrepunha cards e cada correção abria outro caso de borda. Foi trocada por esta.
+
+**O padrão é o mockup.** Colunas de 6 / 8 / 6 — os 3 / 4 / 3 de dez medidos no
+mockup (411 / 537 / 393 px num comp de 1448; doze colunas 4/5/3 errava 18% na
+direita):
 
 ```
-┌─────────────────┬──────────────────────┬──────────────┐
-│ col 1–4         │ col 5–9              │ col 10–12    │
-├─────────────────┼──────────────────────┼──────────────┤
-│ Sentimento      │ Performance          │ Portfólio    │
-│ do mercado      │ da carteira          │ (row-span 2) │
-├─────────────────┼──────────────────────┤              │
-│ Proteção        │ Atividade            │              │
-│ patrimonial     │ de negociação        ├──────────────┤
-├─────────────────┼──────────────────────┤ Últimas      │
-│ Ações rápidas   │ Destaques do mercado │ atividades   │
-└─────────────────┴──────────────────────┴──────────────┘
+┌──────────────┬───────────────────┬──────────────┐
+│ 6            │ 8                 │ 6            │
+├──────────────┼───────────────────┼──────────────┤
+│ Sentimento   │ Performance       │ Portfólio    │
+│ 14 linhas    │ 14 linhas         │ 23 linhas    │
+├──────────────┼───────────────────┤              │
+│ Proventos 12 │ Atividade 12      │              │
+├──────────────┼───────────────────┼──────────────┤
+│ Ações 10     │ Destaques 10      │ Últimas 13   │
+└──────────────┴───────────────────┴──────────────┘
 ```
 
-| Coluna | Largura | Widgets |
-| --- | --- | --- |
-| Esquerda | 3 de 10 | Sentimento do mercado, Proventos, Ações rápidas |
-| Central | 4 de 10 | Performance da carteira, Atividade de negociação, Destaques do mercado |
-| Direita | 3 de 10 | Meu portfólio, Últimas atividades |
+14 / 12 / 10 são os 328 / 268 / 219 px do mockup; 23 / 13, os 526 : 299 da direita.
+O layout de quem vinha da versão que só guardava a ordem sobe sem perda: cada
+widget vai para a coluna e a posição da vaga que ocupava.
 
-**As colunas esquerda e central compartilham as mesmas três linhas** — 328 / 268 /
-219 px no mockup — e por isso seus cards alinham horizontalmente. **A coluna da
-direita não segue essas linhas**: divide a altura total (847px) entre portfólio e
-atividades numa razão própria, 526 : 299. Forçar um `row-span-2` no portfólio o
-deixaria com 613px em vez de 530 e espremeria as atividades — visivelmente errado.
-Por isso a coluna direita é um contêiner flex independente, dissolvido com
-`display: contents` abaixo de `lg` para que os dois cards fluam no grid.
+**Linhas fixas de 24px.** São sempre 36 (`grid-template-rows: repeat(36, 24px)`),
+nunca `auto-rows`. Elas não encolhem com a janela: os mínimos dos cards são medidos
+nelas, e encolher punha texto sobre texto. Numa janela baixa o painel rola um pouco.
+O espaço entre cards é padding de cada célula, e não `gap`: com linhas de 24px, um
+gap de 16px entre todas as linhas comeria metade do painel.
 
-Uma armadilha ao distribuir essa razão: com `box-sizing: border-box`,
-`flex-basis: 0` ainda reserva padding + borda (50px por card), e só a sobra é
-repartida pelo `flex-grow`. Os valores de grow que produzem 526 : 299 são
-**191 : 100**, não 526 : 299.
+**Limites.** `minHeight` / `maxHeight` (px) e `minSpan` (décimos do painel) de cada
+widget no `CATALOG` viram linhas e unidades: `ceil((minHeight + 16) / 24)`,
+`floor((maxHeight + 16) / 24)` e `minSpan × 2`. A largura mínima de uma coluna é a
+maior entre as dos cards dela. Sobra de altura vai para o card mais longe do
+próprio máximo — passar do máximo deixa o card quase vazio, e só acontece se
+nenhum outro card da coluna puder receber.
+
+**O conteúdo é a hitbox (`src/lib/fit-check.ts`).** Os mínimos em px são só um
+primeiro palpite: o que um card precisa depende dos dados (duas classes de ativo
+ou seis), da fonte, da janela. Por isso o painel confere o DOM de verdade. Um card
+está quebrado quando:
+
+- algo sai dele, ou é cortado por uma caixa com `overflow: hidden` — o botão "Ver
+  todos os ativos" empurrado para fora, a última linha da legenda cortada;
+- uma linha de texto sai do bloco que a contém — o que acontece quando o flex
+  espreme um bloco e o texto dele invade o de baixo (folga proporcional à fonte,
+  porque a caixa do glifo passa de um `line-height` justo);
+- um elemento com `data-min-width` / `data-min-height` ficou menor do que diz
+  aguentar (o arco do sentimento, cujo vão guarda a frase);
+- dois elementos com `data-no-overlap` se tocam.
+
+Conteúdo dentro de um contêiner com rolagem não conta — rolar é como ele cabe — e
+`data-fit-ignore` marca o que sangra de propósito.
+
+**Durante um gesto**, depois de cada passo renderizado e antes da pintura, a
+conferência roda; se o passo quebrou um card que não estava quebrado, ele é
+desfeito e o gesto para no último passo bom — o usuário nunca vê o estado
+quebrado. **Fora de gesto** (carga, dados chegando, widget voltando, janela
+mudando), a conferência roda a cada 1,5s: um card quebrado ganha as linhas que
+precisa como novo mínimo, se o painel ainda couber com ele. A célula quebrada
+recebe `data-fit-broken`, para depuração e para os testes de navegador.
 
 ## Drag & drop
 
-Cada widget é arrastável via **dnd-kit**.
+Sem biblioteca: ponteiro + motor puro.
 
-**O slot é a geometria, o widget é o conteúdo.** `SLOTS`, em `BentoGrid.tsx`, são
-as oito posições com suas classes de coluna, linha e altura; a ordem persistida diz
-qual widget ocupa cada uma. Arrastar reordena só a segunda lista. É o que permite
-um widget da coluna esquerda assumir a altura da coluna direita ao ser solto lá.
+**Mover.** O card vai para qualquer coluna, em qualquer posição — o lugar entre
+os cards acima e abaixo do ponteiro. Perto da lateral de uma coluna (até 1,2
+unidade), ele **abre uma coluna nova** ali, se houver menos de 4 e os mínimos de
+largura couberem. A coluna de destino reparte a altura com ele, e a de origem
+devolve a altura dele aos vizinhos; coluna que fica vazia some e a largura dela
+vai para a coluna mais estreita.
 
-**Nenhuma estratégia de deslocamento serve aqui.** As prontas do dnd-kit
-pressupõem itens de tamanho parecido, e estas posições vão de 219 a 530px de
-altura — aplicadas, arrastam os vizinhos para fora do grid durante o gesto. A
-`strategy` é nula: ninguém se desloca, e o alvo do drop é indicado por contorno de
-2px em `--color-focus` sobre a posição sob o cursor.
+**Troca de lugar.** Se a coluna sob o ponteiro não tem altura para mais um card,
+o card troca de lugar com o que está sob o ponteiro, cada um com a altura do
+outro. Com os oito widgets o painel fica quase cheio, e sem a troca quase nenhum
+card mudaria de coluna.
 
-**`id` fixo no `DndContext`.** O gerador de ids do dnd-kit é um contador em escopo
-de módulo. No servidor o módulo sobrevive entre requisições, então o
-`aria-describedby` sai diferente a cada render enquanto o cliente começa do zero, e
-o React descarta a árvore hidratada.
+**Sem espaço.** Se nem a troca cabe — ou o passo quebra o conteúdo de algum
+card —, a prévia volta ao lugar de origem, e o contorno muda de "Solte aqui"
+para "Sem espaço ali: volta para cá", em vermelho. Nunca fica numa posição
+intermediária por onde o ponteiro só passou.
 
-**Sensores.**
+**Durante o arraste** o card segue o ponteiro por `translate`, ancorado na célula
+de origem; os outros mostram a prévia, e o contorno marca onde ele cai. Os cards
+que mudam de lugar deslizam (FLIP, 300ms); o solto desliza do ponto onde foi
+largado até a vaga.
 
-```ts
-useSensors(
-  useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-  useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-)
-```
+**8px antes de virar arraste.** Sem a folga, clicar num botão dentro do card —
+período do gráfico, heatmap — começaria um arraste. Os handlers de ponteiro ficam
+na `window`, para o gesto sobreviver ao ponteiro sair do card.
 
-Os 8px de deslocamento no `PointerSensor` são obrigatórios: sem eles, cliques em
-botões dentro dos cards (fechar proteção, trocar período, célula do heatmap) são
-capturados como início de arraste.
+**Redimensionar.** O lápis põe o card em edição (balanço, conteúdo travado). A
+alça fica no canto das bordas que o card divide: a largura é da coluna e é
+negociada com a coluna vizinha (a da direita; a da esquerda na última coluna); a
+altura é negociada com o card de baixo (o de cima no último card). O cursor e o
+ícone dizem o eixo livre — diagonal, horizontal ou vertical. Para no primeiro
+limite que encontrar: mínimo do card, mínimo do vizinho, máximo do card, ou
+conteúdo quebrando. O rótulo mostra "35% da largura · 431 px".
 
-**Dois acionadores, não um.** O ponteiro arrasta pelo card inteiro; o teclado, por
-uma alça dedicada no canto superior esquerdo, visível no hover e no foco. Servir os
-dois pelo mesmo nó exigiria dar `role="button"` e `tabIndex` ao card, que é um
-contêiner cheio de links e botões — controle dentro de controle. A alça é um
-`<button>` de verdade e é o único nó que o `KeyboardSensor` observa.
+**Teclado.** Dois `<button>` de verdade, porque o card é um contêiner de links e
+botões e não pode ser um controle:
 
-**Teclado.** Reordenação por setas, ativação e confirmação pela barra de espaço.
+- alça de mover (canto superior esquerdo): ↑ ↓ andam uma posição na coluna; ← →
+  passam para a coluna vizinha, na mesma posição, ou abrem uma coluna nova na
+  borda do painel;
+- alça de redimensionar: setas movem as bordas uma unidade ou uma linha.
 
-**Anúncios.** `DndContext` recebe `accessibility.announcements` com mensagens em
-pt-BR para `onDragStart`, `onDragOver`, `onDragEnd` e `onDragCancel`, publicadas em
-região `aria-live="assertive"`. Exemplo: `"Sentimento do mercado movido para a
-posição 3 de 8."`
+Cada passo é anunciado numa região `aria-live` ("Sentimento do mercado na coluna 1,
+posição 2.", ou "Sem espaço para … ali."). A ordem do DOM não muda com o layout —
+só a propriedade `order` — para o foco não se perder durante a troca.
 
-**Persistência.** A ordem resultante vive em `stores/layout-store.ts` (Zustand +
-`persist` no `localStorage`, chave `hynor:layout:v1`). Na fase 2, sincroniza com a
-coluna `layout` em JSONB no banco — o store expõe uma única função de escrita para
-que isso seja um ponto de mudança.
-
-O estado é um array de ids na ordem, nunca coordenadas. Widget novo desconhecido no
-array persistido entra ao final; id ausente do catálogo é descartado na leitura.
+**Persistência.** `columns` em `stores/layout-store.ts` (Zustand + `persist`, chave
+`hynor:layout:v1`) e na coluna `layout` da conta, pela `LayoutSync`: a largura de
+cada coluna e a pilha de cards com a altura de cada um. Widget oculto continua na
+pilha salva (`withHidden`) e volta ao mesmo lugar. Na leitura, `resolveBoard`
+descarta id desconhecido ou repetido, põe widget novo na coluna padrão dele e, se
+uma coluna não comporta os mínimos — um widget oculto voltando a uma coluna
+cheia —, passa o último card dela para a coluna com mais folga ou abre uma nova.
+Só se nada disso couber vale o padrão.
 
 ## Responsividade
 
 | Breakpoint | Comportamento |
 | --- | --- |
-| ≥ 1024px | Bento de 10 colunas, layout completo |
-| 640–1023px | Grid colapsa para **2 colunas**; portfólio perde a altura dupla; heatmap ganha rolagem horizontal; gauge reduz para 220px e a frase interpretativa volta ao fluxo; últimas atividades trocam `justify-between` por gap fixo; "Adicionar widget" vira só ícone |
+| ≥ 1024px | Colunas livres sobre 20 unidades, layout completo |
+| 640–1023px | Grid colapsa para **2 colunas**, na ordem das colunas do desktop (a última primeiro, depois da esquerda para a direita); posições e tamanhos só valem no desktop; heatmap ganha rolagem horizontal; gauge reduz para 220px e a frase interpretativa volta ao fluxo; últimas atividades trocam `justify-between` por gap fixo; "Adicionar widget" vira só ícone |
 | < 640px | **Coluna única**; dock reduz a 5 ícones; demais ajustes de 640–1023 permanecem |
 
 > **Correção da especificação original.** O texto pedia que o portfólio

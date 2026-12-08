@@ -225,11 +225,13 @@ export function PortfolioPerformance({ className }: { className?: string }) {
    *
    * A série sangra até a borda do card, mas os rótulos não podem: colocados nos
    * índices 0 e n-1 eles ficam centrados na borda do plot e são cortados pela
-   * metade. O recuo de 4,5% mantém cada rótulo inteiro dentro do card.
+   * metade. O recuo de 4,5% mantém cada rótulo inteiro dentro do card — e,
+   * num card estreito, onde 4,5% é menos que meio rótulo, 28px no mínimo.
    */
+  const inset = chartWidth ? Math.max(TICK_INSET, 28 / chartWidth) : TICK_INSET;
   const ticks = points.length
     ? Array.from({ length: TICK_COUNT }, (_, i) => {
-        const t = TICK_INSET + (i / (TICK_COUNT - 1)) * (1 - 2 * TICK_INSET);
+        const t = inset + (i / (TICK_COUNT - 1)) * (1 - 2 * inset);
         return points[Math.round(t * (points.length - 1))].at;
       })
     : [];

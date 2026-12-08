@@ -34,7 +34,7 @@ nos dois temas. "Tokens" quer dizer que a peça já usava só tokens e trocou so
 | Dock flutuante | `layout/Dock.tsx` | Tokens; sombra própria do claro |
 | Paleta de comandos (⌘K) | `layout/CommandPalette.tsx` | Véu `bg-black/60` virou `bg-overlay`; comando "tema" |
 | Notificações | `layout/Notifications.tsx` | Tokens |
-| Bento do Início (arrastar, redimensionar, adicionar widget) | `layout/BentoGrid.tsx`, `SortableSlot`, `ResizeHandle`, `WidgetPicker` | Tokens |
+| Bento do Início (arrastar, redimensionar, adicionar widget) | `layout/BentoGrid.tsx`, `GridSlot`, `ResizeHandle`, `WidgetPicker` | Tokens |
 
 ### Telas de acesso
 

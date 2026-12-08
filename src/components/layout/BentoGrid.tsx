@@ -1,28 +1,10 @@
 "use client";
 
-import {
-  DndContext,
-  DragOverlay,
-  MeasuringStrategy,
-  pointerWithin,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragOverEvent,
-  type DragStartEvent,
-  type ScreenReaderInstructions,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-} from "@dnd-kit/sortable";
 import { Check, RotateCcw } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { ResizeHandle, type HandlePlacement } from "@/components/layout/ResizeHandle";
-import { SortableSlot } from "@/components/layout/SortableSlot";
+import { GridSlot } from "@/components/layout/GridSlot";
+import { ResizeHandle } from "@/components/layout/ResizeHandle";
 import { DividendsSummary } from "@/components/widgets/DividendsSummary";
 import { MarketHighlights } from "@/components/widgets/MarketHighlights";
 import { MarketSentiment } from "@/components/widgets/MarketSentiment";
@@ -33,35 +15,52 @@ import { QuickActions } from "@/components/widgets/QuickActions";
 import { RecentActivity } from "@/components/widgets/RecentActivity";
 import { Card } from "@/components/ui/Card";
 import {
-  COLUMNS,
-  MIN_HEIGHT,
-  MIN_SPAN,
-  handleSide,
-  neighborColumn,
-  shiftDivider,
-  shiftSpan,
-  type Column,
-} from "@/lib/bento-resize";
+  GRID_COLS,
+  MAX_COLUMNS,
+  NOMINAL_ROW,
+  handleEdges,
+  insertCard,
+  locate,
+  normalize,
+  removeCard,
+  resizeCard,
+  resolveBoard,
+  swapCards,
+  toLayout,
+  withHidden,
+  type Board,
+  type Card as BoardCard,
+  type Destination,
+  type Layout,
+  type Limits,
+} from "@/lib/bento-grid";
 import { cn } from "@/lib/cn";
-import { swapPreview } from "@/lib/layout-order";
-import { useLayoutStore, useWidgetOrder } from "@/stores/layout-store";
+import { cardOf, checkFit } from "@/lib/fit-check";
+import { useLayoutStore } from "@/stores/layout-store";
 
 /**
- * Bento grid.
+ * Bento grid, free columns.
  *
- * Dez colunas com spans 3 / 4 / 3 e gap de 16px. As proporcoes vieram de
- * medicao direta do mockup (colunas de 411 / 537 / 393 px num comp de 1448),
- * nao das "doze colunas 4/5/3" do texto original — ver `docs/02-layout.md`.
+ * The panel is one screen, 20 units by 36 rows of 24px, split into up to four
+ * columns of stacked cards (`bento-grid.ts`). The user drags a card to any
+ * column, at any position, or to the edge of a column to open a new one; the
+ * cards around it grow or shrink to make room, so there is never a hole and
+ * nothing grows past the screen. The corner handle moves the edges the card
+ * shares with its neighbors. The default layout is the mockup: columns of
+ * 6 / 8 / 6 (its 3 / 4 / 3).
  *
- * Tres colunas flex, cada uma repartindo a altura entre os seus cards. Com
- * os oito visiveis, esquerda e central alinham em tres linhas e a direita
- * divide a altura entre portfolio e atividades — exatamente como no mockup.
- * Ocultar um widget faz os outros ocuparem o espaco (ver `POSITIONS`).
+ * Every step of a gesture is checked against the real content
+ * (`fit-check.ts`): a step that would put text over text or push a button out
+ * of its card is undone before it is painted, so the gesture stops there.
  *
- * **Posicoes e widgets sao listas separadas.** `POSITIONS` e a geometria das
- * oito posicoes; a ordem persistida diz qual widget ocupa cada uma. Arrastar
- * reordena a segunda lista, nunca a primeira.
+ * Below `lg` the grid is a plain stack, in the order the cards read on the
+ * desktop column by column — positions only exist on the desktop.
  */
+
+/** Smallest card, in px, when the widget says nothing. */
+const MIN_HEIGHT = 140;
+/** Narrowest card, in tenths of the panel (the old column unit). */
+const MIN_SPAN = 2;
 
 type WidgetEntry = {
   id: string;
@@ -70,21 +69,38 @@ type WidgetEntry = {
   render?: React.ComponentType<{ className?: string }>;
   /** Texto do placeholder, para as posições ainda não implementadas. */
   note?: string;
-  /** Menor altura em que o conteudo cabe, em px. Padrao: `MIN_HEIGHT`. */
+  /** Smallest height the content fits in, in px. Default: `MIN_HEIGHT`. */
   minHeight?: number;
-  /** Menor largura, em unidades do grid. Padrao: `MIN_SPAN`. */
+  /** Narrowest width, in tenths of the panel. Default: `MIN_SPAN`. */
   minSpan?: number;
+  /**
+   * Tallest the card is worth: past this it is mostly empty space. Absent =
+   * no limit (the charts stretch to any size). Only room that no other card
+   * of the column can take makes a card go past it.
+   */
+  maxHeight?: number;
 };
 
-/**
- * Ordem padrao dos widgets, identica ao mockup. Tambem e a ordem que um
- * usuario sem nada persistido recebe — e o array de fallback do
- * `resolveOrder`.
- */
+/** The widgets, in default order: the eight slots of `SLOTS` follow it. */
 export const CATALOG: WidgetEntry[] = [
   { id: "portfolio", title: "Meu portfólio", render: PortfolioCard, minHeight: 380, minSpan: 3 },
-  { id: "recent-activity", title: "Últimas atividades", render: RecentActivity, minHeight: 220 },
-  { id: "sentiment", title: "Sentimento do mercado", render: MarketSentiment, minHeight: 240 },
+  {
+    id: "recent-activity",
+    title: "Últimas atividades",
+    render: RecentActivity,
+    minHeight: 220,
+    maxHeight: 560,
+  },
+  // 250px of height and 3 tenths of width keep the arc at least 250px wide,
+  // the size whose hollow still holds the sentence.
+  {
+    id: "sentiment",
+    title: "Sentimento do mercado",
+    render: MarketSentiment,
+    minHeight: 250,
+    minSpan: 3,
+    maxHeight: 520,
+  },
   {
     id: "performance",
     title: "Performance da carteira",
@@ -93,60 +109,24 @@ export const CATALOG: WidgetEntry[] = [
     minSpan: 3,
   },
   // No lugar do antigo "Proteja seu patrimônio", que era só um enfeite.
-  { id: "dividends", title: "Proventos", render: DividendsSummary, minHeight: 200 },
-  { id: "trading-activity", title: "Atividade de negociação", render: TradingActivity, minHeight: 200 },
-  { id: "quick-actions", title: "Ações rápidas", render: QuickActions, minHeight: 190 },
+  { id: "dividends", title: "Proventos", render: DividendsSummary, minHeight: 200, maxHeight: 420 },
+  {
+    id: "trading-activity",
+    title: "Atividade de negociação",
+    render: TradingActivity,
+    minHeight: 200,
+    maxHeight: 420,
+  },
+  { id: "quick-actions", title: "Ações rápidas", render: QuickActions, minHeight: 190, maxHeight: 260 },
   {
     id: "market-highlights",
     title: "Destaques do mercado",
     render: MarketHighlights,
     minHeight: 210,
     minSpan: 3,
+    maxHeight: 420,
   },
 ];
-
-const CATALOG_IDS = CATALOG.map((widget) => widget.id);
-
-
-/**
- * As oito posicoes, cada uma com sua coluna e seu peso de altura.
- *
- * **Nao ha mais vaga fixa.** Cada coluna e uma pilha flex: os cards repartem a
- * altura dela na proporcao do peso. Ocultar um widget leva o peso dele a zero
- * com transicao, e os vizinhos da mesma coluna crescem para ocupar o espaco.
- * Coluna que fica vazia encolhe ate sumir, e as outras duas alargam.
- *
- * Os pesos sao as alturas medidas no mockup: 328 / 268 / 219 nas colunas
- * esquerda e central (iguais, para os cards alinharem em linha) e 526 : 299 na
- * direita. Com todos visiveis, o painel e o mesmo de antes.
- */
-const POSITIONS: { column: Column; weight: number; mobile: string }[] = [
-  { column: "right", weight: 526, mobile: "min-h-[280px]" },
-  { column: "right", weight: 299, mobile: "min-h-[220px]" },
-  { column: "left", weight: 328, mobile: "min-h-[200px]" },
-  { column: "center", weight: 328, mobile: "min-h-[200px]" },
-  { column: "left", weight: 268, mobile: "min-h-[200px]" },
-  { column: "center", weight: 268, mobile: "min-h-[200px]" },
-  { column: "left", weight: 219, mobile: "min-h-[200px]" },
-  { column: "center", weight: 219, mobile: "min-h-[200px]" },
-];
-
-/** Largura de cada coluna em frações das dez do grid: 3 / 4 / 3. */
-const COLUMN_SPAN: Record<Column, number> = { left: 3, center: 4, right: 3 };
-
-/**
- * Ordem no DOM. A direita vem primeiro porque abaixo de `lg` as colunas viram
- * `display: contents`, a ordem do DOM passa a ser a visual, e no celular o
- * patrimonio deve abrir a tela.
- */
-const DOM_COLUMNS: Column[] = ["right", "left", "center"];
-
-/** Posicao no grid de `lg`, independente da ordem do DOM. */
-const COLUMN_PLACE: Record<Column, string> = {
-  left: "lg:col-start-1",
-  center: "lg:col-start-2",
-  right: "lg:col-start-3",
-};
 
 function PlaceholderCard({
   title,
@@ -165,67 +145,227 @@ function PlaceholderCard({
   );
 }
 
-const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
-  draggable:
-    "Para reordenar os widgets, pressione a barra de espaço. " +
-    "Use as setas para escolher a nova posição, espaço para confirmar e Esc para cancelar.",
+const CATALOG_IDS = CATALOG.map((widget) => widget.id);
+
+/**
+ * The mockup. Left and center split the height 14 / 12 / 10 (its 328 / 268 /
+ * 219) so their cards line up in rows; the right column splits 23 / 13 (its
+ * 526 : 299).
+ */
+const DEFAULT_BOARD: Board = [
+  {
+    w: 6,
+    cards: [
+      { id: "sentiment", h: 14 },
+      { id: "dividends", h: 12 },
+      { id: "quick-actions", h: 10 },
+    ],
+  },
+  {
+    w: 8,
+    cards: [
+      { id: "performance", h: 14 },
+      { id: "trading-activity", h: 12 },
+      { id: "market-highlights", h: 10 },
+    ],
+  },
+  {
+    w: 6,
+    cards: [
+      { id: "portfolio", h: 23 },
+      { id: "recent-activity", h: 13 },
+    ],
+  },
+];
+
+/** Older versions saved only an order of the eight slots: slot `i` is in column `SLOT_COLUMN[i]`. */
+const SLOT_COLUMN = [2, 2, 0, 1, 0, 1, 0, 1];
+
+function fromOrder(order: readonly string[]): Board | null {
+  if (!order.length) return null;
+  const board: Board = DEFAULT_BOARD.map((column) => ({ w: column.w, cards: [] }));
+  order.forEach((id, index) => {
+    const column = SLOT_COLUMN[index];
+    if (column === undefined) return;
+    const cards = board[column]!.cards;
+    cards.push({ id, h: DEFAULT_BOARD[column]!.cards[cards.length]?.h ?? 10 });
+  });
+  return board;
+}
+
+const LIMITS: Record<string, Limits> = Object.fromEntries(
+  CATALOG.map((widget) => [
+    widget.id,
+    {
+      minW: (widget.minSpan ?? MIN_SPAN) * (GRID_COLS / 10),
+      minH: Math.ceil(((widget.minHeight ?? MIN_HEIGHT) + 16) / NOMINAL_ROW),
+      maxH: widget.maxHeight ? Math.floor((widget.maxHeight + 16) / NOMINAL_ROW) : undefined,
+    },
+  ]),
+);
+const staticLimits = (id: string): Limits => LIMITS[id] ?? { minW: 4, minH: 6 };
+
+/**
+ * Rows each card turned out to need beyond its catalog minimum, measured on
+ * the page (`fit-check.ts`): what a card needs depends on its data. Module
+ * scope, so the window handlers and the engine read the same values; the
+ * component re-resolves the board when it changes.
+ */
+const measuredMinH = new Map<string, number>();
+
+const limitsOf = (id: string): Limits => {
+  const base = staticLimits(id);
+  const minH = Math.max(base.minH, measuredMinH.get(id) ?? 0);
+  return { ...base, minH, maxH: base.maxH === undefined ? undefined : Math.max(base.maxH, minH) };
 };
 
+/** Phone order: the right column first (the portfolio leads), then left to right, top to bottom. */
+function mobileRank(board: Board): Map<string, number> {
+  const columns = board.length > 1 ? [board[board.length - 1]!, ...board.slice(0, -1)] : board;
+  return new Map(columns.flatMap((column) => column.cards.map((card) => card.id)).map((id, index) => [id, index]));
+}
+
+/** The limits, with the rows a gesture found some cards need. */
+const limitsWith =
+  (extra: Map<string, number>) =>
+  (id: string): Limits => {
+    const base = limitsOf(id);
+    const need = extra.get(id);
+    if (need === undefined || need <= base.minH) return base;
+    return { ...base, minH: need, maxH: base.maxH === undefined ? undefined : Math.max(base.maxH, need) };
+  };
+
+const isDesktop = () => window.matchMedia("(min-width: 64rem)").matches;
+
+/** Where a card sits, as a destination on the board without it. */
+function homeOf(board: Board, id: string): Destination {
+  const at = locate(board, id)!;
+  return board[at.column]!.cards.length > 1 ? { column: at.column, index: at.index } : { insert: at.column };
+}
+
+/**
+ * The destination under the pointer, in grid units, on the board without the
+ * dragged card: near the side of a column opens a new column there; anywhere
+ * else in it, the slot between the cards above and below the pointer.
+ */
+function destinationAt(without: Board, px: number, py: number): Destination {
+  if (!without.length) return { insert: 0 };
+  const open = without.length < MAX_COLUMNS;
+  let x = 0;
+  for (let column = 0; column < without.length; column++) {
+    const { w, cards } = without[column]!;
+    if (px < x + w || column === without.length - 1) {
+      const edge = Math.min(1.2, w * 0.2);
+      if (open && px < x + edge) return { insert: column };
+      if (open && px > x + w - edge) return { insert: column + 1 };
+      let y = 0;
+      let index = 0;
+      for (const card of cards) {
+        if (py > y + card.h / 2) index++;
+        y += card.h;
+      }
+      return { column, index };
+    }
+    x += w;
+  }
+  return { insert: without.length };
+}
+
 type Gesture = {
+  kind: "move" | "resize";
   id: string;
-  column: Column;
-  placement: HandlePlacement;
-  neighbor: Column | null;
-  spans: { span: number; neighbor: number };
-  /** Largura de uma unidade do grid, em px. */
-  unit: number;
-  /** Altura de cada card da coluna no inicio do gesto. */
-  heights: Record<string, number>;
-  upper: { id: string; min: number } | null;
-  lower: { id: string; min: number } | null;
-  /** Posicao da divisa movida, e das divisas das outras colunas (o ima). */
-  edge: number;
-  targets: number[];
+  base: Board;
+  preview: Board;
+  /** What the preview answers: a destination, or a resize delta. */
+  key: string;
+  /** Last preview in which every card's content fit. */
+  good: { board: Board; key: string };
+  /** A key that broke a card: the pointer must leave it before trying again. */
+  rejected: string | null;
+  /** Cards already broken when the gesture began: not this gesture's fault. */
+  baseline: Set<string>;
+  /** This render is the undo of a bad step: never undo the undo. */
+  reverted: boolean;
+  /** Move only: the destination under the pointer has no room; the card stays home. */
+  blocked: boolean;
+  /** Move only: rows a card turned out to need during this gesture. */
+  extra: Map<string, number>;
+  /** Move only: rounds of giving broken cards those rows, for this preview. */
+  tries: number;
+  /** Move only: trading places with the card under the pointer, if the insert does not fit. */
+  fallback: { board: Board; key: string } | null;
+  /** Move only: the board without the card, and the card. */
+  without: Board | null;
+  card: BoardCard;
   x: number;
   y: number;
+  colW: number;
+  rowH: number;
+  left: number;
+  top: number;
 };
 
 export function BentoGrid() {
-  const order = useWidgetOrder(CATALOG_IDS);
-  const setOrder = useLayoutStore((state) => state.setOrder);
   const hidden = useLayoutStore((state) => state.hidden);
   const setHidden = useLayoutStore((state) => state.setHidden);
-  const spans = useLayoutStore((state) => state.spans);
-  const heights = useLayoutStore((state) => state.heights);
-  const setSpans = useLayoutStore((state) => state.setSpans);
-  const setHeights = useLayoutStore((state) => state.setHeights);
+  const columns = useLayoutStore((state) => state.columns);
+  const order = useLayoutStore((state) => state.order);
+  const setColumns = useLayoutStore((state) => state.setColumns);
   const resetSizes = useLayoutStore((state) => state.resetSizes);
   const editing = useLayoutStore((state) => state.editing);
   const setEditing = useLayoutStore((state) => state.setEditing);
 
   const gridRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef(new Map<string, HTMLDivElement>());
-  /** Medidas do inicio do gesto. Ref, e nao estado: so os handlers leem. */
-  const gesture = useRef<Gesture | null>(null);
-  /** Widget sendo redimensionado e o tamanho a mostrar sobre ele. */
-  const [resizing, setResizing] = useState<{ id: string; label: string } | null>(null);
+
+  /** What was saved, hidden cards included; a layout from before the columns, mapped. */
+  const source = useMemo<Board | null>(
+    () => (columns?.length ? columns : fromOrder(order)),
+    [columns, order],
+  );
+
+  const [measured, setMeasured] = useState(0);
+
+  const board = useMemo(
+    () =>
+      resolveBoard(source, CATALOG_IDS, hidden, DEFAULT_BOARD, limitsOf) ??
+      // The measured minimums leave no way to fit everything: the catalog
+      // minimums, and as a last resort the default columns as they are.
+      resolveBoard(source, CATALOG_IDS, hidden, DEFAULT_BOARD, staticLimits) ??
+      DEFAULT_BOARD.map((column) => ({ w: column.w, cards: column.cards.filter((card) => !hidden.includes(card.id)) })).filter(
+        (column) => column.cards.length,
+      ),
+    // `measured` re-resolves when a card turns out to need more room.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source, hidden, measured],
+  );
+  const layout = useMemo(() => toLayout(board), [board]);
+
+  const latest = useRef({ board, source, hidden });
+  useLayoutEffect(() => {
+    latest.current = { board, source, hidden };
+  });
+
+  /** Gesture in progress. The ref is what the window handlers read; the state is what renders. */
+  const gestureRef = useRef<Gesture | null>(null);
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  /** Pointer down on a card, not yet a drag (the first 8px). */
+  const pending = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [label, setLabel] = useState<{ id: string; text: string } | null>(null);
+  const labelTimer = useRef<number | undefined>(undefined);
+  const [announcement, setAnnouncement] = useState("");
+
+  const titleOf = (id: string) => CATALOG.find((widget) => widget.id === id)?.title ?? id;
 
   /**
-   * Arraste em curso: o widget, a ordem do inicio do gesto e o card sob o
-   * ponteiro. A previa e derivada disto a cada render — nada e gravado ate
-   * soltar.
-   */
-  const [drag, setDrag] = useState<{ active: string; base: string[]; over: string | null } | null>(null);
-
-  /**
-   * Esc, ou clique fora do card em edicao e da barra, sai do modo. O lapis de
-   * outro card para a propagacao do proprio clique, entao trocar de card nao
-   * passa por aqui.
+   * Esc, or a click outside the card being edited and the toolbar, leaves the
+   * mode. Another card's pencil stops its own click, so switching cards does
+   * not come through here.
    */
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !gesture.current) setEditing(null);
+      if (event.key === "Escape" && !gestureRef.current) setEditing(null);
     };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
@@ -242,76 +382,54 @@ export function BentoGrid() {
 
   useEffect(() => () => setEditing(null), [setEditing]);
 
-  const sensors = useSensors(
-    /**
-     * Os 8px sao obrigatorios: sem eles, clicar num botao dentro do card —
-     * trocar o periodo do grafico, abrir o heatmap — vira inicio de arraste.
-     */
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const titleOf = useMemo(() => {
-    const byId = new Map(CATALOG.map((widget) => [widget.id, widget.title]));
-    return (id: string) => byId.get(id) ?? id;
-  }, []);
-
-  const announcements: Announcements = useMemo(() => {
-    const total = order.length;
-    const positionOf = (id: string) => order.indexOf(id) + 1;
-
+  /** Grid unit sizes and origin in px, measured at the start of a gesture. */
+  function units() {
+    const grid = gridRef.current;
+    if (!grid) return null;
+    const style = getComputedStyle(grid);
+    const box = grid.getBoundingClientRect();
+    const inner = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const rowH = parseFloat(style.gridTemplateRows);
+    if (!inner || !Number.isFinite(rowH)) return null;
     return {
-      onDragStart: ({ active }) =>
-        `${titleOf(String(active.id))} suspenso, na posição ${positionOf(String(active.id))} de ${total}.`,
-      onDragOver: ({ active, over }) =>
-        over
-          ? `${titleOf(String(active.id))} sobre a posição ${positionOf(String(over.id))} de ${total}.`
-          : `${titleOf(String(active.id))} fora de qualquer posição.`,
-      onDragEnd: ({ active, over }) =>
-        over
-          ? `${titleOf(String(active.id))} movido para a posição ${positionOf(String(over.id))} de ${total}.`
-          : `${titleOf(String(active.id))} solto na posição original.`,
-      onDragCancel: ({ active }) =>
-        `Movimentação de ${titleOf(String(active.id))} cancelada. O widget voltou para a posição ${positionOf(String(active.id))} de ${total}.`,
+      colW: inner / GRID_COLS,
+      rowH,
+      left: box.left + parseFloat(style.paddingLeft),
+      top: box.top + parseFloat(style.paddingTop),
     };
-  }, [order, titleOf]);
-
-  /** O que a tela mostra: a previa durante o arraste, a ordem salva fora dele. */
-  const shown = drag ? swapPreview(drag.base, drag.active, drag.over) : order;
-
-  function onDragStart({ active }: DragStartEvent) {
-    setDrag({ active: String(active.id), base: order, over: null });
   }
 
-  function onDragOver({ active, over }: DragOverEvent) {
-    // Sobre o proprio contorno, ou no vao entre cards: a previa fica como
-    // esta. Voltar a ordem a cada vao faria o painel piscar no caminho.
-    if (!over || over.id === active.id) return;
-    setDrag((current) => (current ? { ...current, over: String(over.id) } : current));
-  }
-
-  function onDragEnd() {
-    if (drag && shown.some((id, index) => id !== order[index])) setOrder(shown);
-    setDrag(null);
+  function sizeText(source: Board, id: string, rowH: number) {
+    const item = toLayout(source).find((entry) => entry.id === id);
+    if (!item) return "";
+    return `${Math.round((item.w / GRID_COLS) * 100)}% da largura · ${Math.round(item.h * rowH)} px`;
   }
 
   /**
-   * Os cards que trocam de lugar deslizam ate o novo, em vez de saltar
-   * (tecnica FLIP): mede onde cada um estava, onde ficou, e anima a
-   * diferenca. So quando a ordem muda — mostrar, ocultar e redimensionar ja
-   * tem transicao propria.
+   * Cards that change place slide to the new one instead of jumping (FLIP):
+   * measure where each was and where it is, and animate the difference. The
+   * card under the pointer is skipped — it already follows the pointer.
    */
-  const orderKey = shown.join("|");
-  const lastOrderKey = useRef(orderKey);
+  const shown = gesture ? toLayout(gesture.preview) : layout;
+  const layoutKey = shown.map((item) => `${item.id}:${item.x},${item.y},${item.w},${item.h}`).join("|");
+  const lastKey = useRef(layoutKey);
+  const forceFlip = useRef(false);
   const lastRects = useRef(new Map<string, DOMRect>());
 
   useLayoutEffect(() => {
-    const moved = lastOrderKey.current !== orderKey;
-    lastOrderKey.current = orderKey;
+    const moved = lastKey.current !== layoutKey || forceFlip.current;
+    lastKey.current = layoutKey;
+    forceFlip.current = false;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const active = gestureRef.current;
     const rects = new Map<string, DOMRect>();
 
     cellRefs.current.forEach((cell, id) => {
+      if (active?.kind === "move" && active.id === id) {
+        const before = lastRects.current.get(id);
+        if (before) rects.set(id, before);
+        return;
+      }
       if (moved) cell.getAnimations().forEach((animation) => animation.cancel());
       const rect = cell.getBoundingClientRect();
       rects.set(id, rect);
@@ -321,382 +439,511 @@ export function BentoGrid() {
       const dx = before.left - rect.left;
       const dy = before.top - rect.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-
-      cell.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-        { duration: 300, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
-      );
+      cell.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], {
+        duration: 300,
+        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      });
     });
 
     lastRects.current = rects;
   });
 
-  const hiddenSet = new Set(hidden);
-  const placed = shown.flatMap((id, index) => {
-    const widget = CATALOG.find((entry) => entry.id === id);
-    const position = POSITIONS[index];
-    return widget && position ? [{ widget, position, hidden: hiddenSet.has(id) }] : [];
-  });
-
-  const visibleIn = (column: Column) =>
-    placed.some((item) => item.position.column === column && !item.hidden);
-  const visibleColumns = COLUMNS.filter(visibleIn);
-  const spanOf = (column: Column) => spans[column] ?? COLUMN_SPAN[column];
-  const heightOf = (item: (typeof placed)[number]) =>
-    heights[item.widget.id] ?? item.position.weight;
+  /** Ids of the cards whose content does not fit right now (desktop only). */
+  function brokenCards(skip?: string): Set<string> {
+    const out = new Set<string>();
+    if (!isDesktop()) return out;
+    cellRefs.current.forEach((cell, id) => {
+      const card = id === skip ? null : cardOf(cell);
+      if (card && checkFit(card).broken) out.add(id);
+    });
+    return out;
+  }
 
   /**
-   * Frações das colunas. Coluna sem nenhum card visivel vai a `0fr`: o
-   * `grid-template-columns` interpola entre listas do mesmo tamanho, entao
-   * ela encolhe com transicao em vez de sumir de uma vez.
+   * The hitbox of the content. After every render of a gesture step, before
+   * the browser paints it: if the step broke a card (text over text, a button
+   * pushed out of its card), it is undone and the gesture stays at the last
+   * step that worked — the user never sees the broken state.
    */
-  const template = COLUMNS.map((column) => `${visibleIn(column) ? spanOf(column) : 0}fr`).join(" ");
+  useLayoutEffect(() => {
+    const g = gestureRef.current;
+    if (!g) return;
+    const broken = brokenCards(g.kind === "move" ? g.id : undefined);
+    const worse = [...broken].some((id) => !g.baseline.has(id));
+    if (!worse || g.reverted) {
+      // After an undo the state is the last good one by definition, even if a
+      // widget that re-renders on its own (a chart) has not caught up yet.
+      g.good = { board: g.preview, key: g.key };
+      g.reverted = false;
+      if (worse) g.baseline = new Set([...g.baseline, ...broken]);
+      return;
+    }
 
-  const stack = (column: Column) =>
-    placed.filter((item) => item.position.column === column && !item.hidden);
+    if (g.kind === "move") {
+      // First adapt: a card short of height gets the rows it needs from the
+      // others in its column — what the catalog minimum guessed wrong.
+      if (g.tries < 4) {
+        const items = toLayout(g.preview);
+        const extra = new Map(g.extra);
+        let grew = false;
+        broken.forEach((id) => {
+          if (g.baseline.has(id)) return;
+          const cell = cellRefs.current.get(id);
+          const card = cell && cardOf(cell);
+          const item = items.find((entry) => entry.id === id);
+          if (!card || !item) return;
+          const { needY } = checkFit(card);
+          if (needY <= 0) return;
+          extra.set(id, item.h + Math.max(1, Math.ceil(needY / g.rowH)));
+          grew = true;
+        });
+        const fixed = grew ? normalize(g.preview, limitsWith(extra)) : null;
+        if (fixed) {
+          const next: Gesture = { ...g, extra, preview: fixed, tries: g.tries + 1 };
+          gestureRef.current = next;
+          setGesture(next);
+          return;
+        }
+      }
+      // Then trade places with the card under the pointer.
+      if (g.fallback) {
+        const next: Gesture = { ...g, preview: g.fallback.board, key: g.fallback.key, fallback: null, tries: 0 };
+        gestureRef.current = next;
+        setGesture(next);
+        return;
+      }
+    }
 
-  const minSpanOf = (column: Column) =>
-    Math.max(MIN_SPAN, ...stack(column).map((item) => item.widget.minSpan ?? MIN_SPAN));
+    // A move goes back home, not to whatever slot the pointer crossed on the way.
+    const next: Gesture =
+      g.kind === "move"
+        ? { ...g, preview: g.base, key: g.key, rejected: g.key, reverted: true, blocked: true }
+        : { ...g, preview: g.good.board, key: g.good.key, rejected: g.key, reverted: true };
+    gestureRef.current = next;
+    setGesture(next);
+    if (g.kind === "resize") setLabel({ id: g.id, text: sizeText(next.preview, g.id, g.rowH) });
+    // Runs after each preview render; the revert is one more render, which
+    // passes the check and stops here.
+  }, [gesture]);
 
-  /** Altura util do card: a celula menos o meio-gutter de cima e de baixo. */
-  const measure = (id: string) => {
-    const cell = cellRefs.current.get(id);
-    if (!cell) return 0;
-    const style = getComputedStyle(cell);
-    return cell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  };
-
-  /** Onde a alca de cada card fica, e o que ela move. */
-  function placementOf(id: string, column: Column): HandlePlacement {
-    const neighbor = neighborColumn(column, visibleColumns);
-    const cards = stack(column);
-    const index = cards.findIndex((item) => item.widget.id === id);
-    return {
-      side: neighbor ? handleSide(column, neighbor) : null,
-      edge: cards.length < 2 ? null : index < cards.length - 1 ? "bottom" : "top",
+  /**
+   * Outside a gesture — first load, data arriving, a widget shown again, the
+   * window resized — a card that does not fit gets the rows it needs, and the
+   * board is resolved again with that minimum. Checked after renders and on a
+   * slow timer, because a widget's data arrives without this grid
+   * re-rendering.
+   */
+  useEffect(() => {
+    const check = () => {
+      if (gestureRef.current || !isDesktop()) return;
+      const size = units();
+      if (!size) return;
+      const items = toLayout(latest.current.board);
+      let changed = false;
+      cellRefs.current.forEach((cell, id) => {
+        const card = cardOf(cell);
+        const item = items.find((entry) => entry.id === id);
+        if (!card || !item) return;
+        const report = checkFit(card);
+        // Visible in the DOM, for debugging and for the browser tests.
+        cell.toggleAttribute("data-fit-broken", report.broken);
+        if (!report.broken || report.needY <= 0) return;
+        const need = item.h + Math.max(1, Math.ceil(report.needY / size.rowH));
+        const before = measuredMinH.get(id);
+        if (need <= (before ?? 0)) return;
+        measuredMinH.set(id, need);
+        // Only a minimum the panel can honor: if the cards together no longer
+        // fit, raising this one would just throw the layout away.
+        const { source: saved, hidden: off } = latest.current;
+        if (resolveBoard(saved, CATALOG_IDS, off, DEFAULT_BOARD, limitsOf)) changed = true;
+        else if (before === undefined) measuredMinH.delete(id);
+        else measuredMinH.set(id, before);
+      });
+      if (changed) setMeasured((value) => value + 1);
     };
-  }
+    const timer = window.setInterval(check, 1500);
+    const frame = window.requestAnimationFrame(check);
+    return () => {
+      window.clearInterval(timer);
+      window.cancelAnimationFrame(frame);
+    };
+  });
 
-  function sizeLabel(column: Column, height: number, spanValue = spanOf(column)): string {
-    const total = visibleColumns.reduce((sum, item) => sum + spanOf(item), 0);
-    return `Largura ${spanValue}/${total} · Altura ${Math.round(height)} px`;
-  }
-
-  function begin(id: string, column: Column): Gesture | null {
-    const grid = gridRef.current;
-    if (!grid) return null;
-
-    const placement = placementOf(id, column);
-    const cards = stack(column);
-    const index = cards.findIndex((item) => item.widget.id === id);
-    // A divisa e entre `upper` e `lower`; na alca de cima, o card e o de baixo.
-    const upper = placement.edge === "top" ? cards[index - 1] : cards[index];
-    const lower = placement.edge === "top" ? cards[index] : cards[index + 1];
-    const neighbor = neighborColumn(column, visibleColumns);
-
-    const upperCell = upper ? cellRefs.current.get(upper.widget.id) : undefined;
-
-    return {
+  function startGesture(kind: Gesture["kind"], id: string, x: number, y: number): boolean {
+    const size = units();
+    const base = latest.current.board;
+    const at = locate(base, id);
+    if (!size || !at) return false;
+    const card = { ...base[at.column]!.cards[at.index]! };
+    const key = kind === "move" ? JSON.stringify(homeOf(base, id)) : "0,0";
+    const g: Gesture = {
+      kind,
       id,
-      column,
-      placement,
-      neighbor,
-      spans: { span: spanOf(column), neighbor: neighbor ? spanOf(neighbor) : 0 },
-      unit: grid.clientWidth / visibleColumns.reduce((sum, item) => sum + spanOf(item), 0),
-      heights: Object.fromEntries(cards.map((item) => [item.widget.id, measure(item.widget.id)])),
-      upper: upper && lower ? { id: upper.widget.id, min: upper.widget.minHeight ?? MIN_HEIGHT } : null,
-      lower: upper && lower ? { id: lower.widget.id, min: lower.widget.minHeight ?? MIN_HEIGHT } : null,
-      edge: upperCell?.getBoundingClientRect().bottom ?? 0,
-      // Divisas das outras colunas: o ima que realinha os cards em linha.
-      targets: visibleColumns
-        .filter((item) => item !== column)
-        .flatMap((item) => stack(item).slice(0, -1))
-        .map((item) => cellRefs.current.get(item.widget.id)?.getBoundingClientRect().bottom ?? NaN)
-        .filter(Number.isFinite),
-      x: 0,
-      y: 0,
+      base,
+      preview: base,
+      key,
+      good: { board: base, key },
+      rejected: null,
+      baseline: brokenCards(),
+      reverted: false,
+      blocked: false,
+      extra: new Map(),
+      tries: 0,
+      fallback: null,
+      without: kind === "move" ? removeCard(base, id, limitsOf) : null,
+      card,
+      x,
+      y,
+      ...size,
     };
+    gestureRef.current = g;
+    setGesture(g);
+    document.body.style.userSelect = "none";
+    // The press that started the drag may have begun a text selection.
+    window.getSelection()?.removeAllRanges();
+    if (kind === "resize") setLabel({ id, text: sizeText(base, id, size.rowH) });
+    return true;
   }
 
-  /** Aplica um deslocamento em px desde o inicio do gesto. */
-  function apply(g: Gesture, dx: number, dy: number, snap: boolean) {
-    let spanValue = g.spans.span;
-
-    if (g.placement.side && g.neighbor) {
-      const direction = g.placement.side === "right" ? 1 : -1;
-      const [next, rest] = shiftSpan(
-        g.spans.span,
-        g.spans.neighbor,
-        (dx / g.unit) * direction,
-        minSpanOf(g.column),
-        minSpanOf(g.neighbor),
-      );
-      spanValue = next;
-      if (next !== spanOf(g.column)) setSpans({ [g.column]: next, [g.neighbor]: rest });
-    }
-
-    let height = g.heights[g.id] ?? 0;
-
-    if (g.upper && g.lower) {
-      const [above, below] = shiftDivider(
-        g.heights[g.upper.id],
-        g.heights[g.lower.id],
-        dy,
-        g.upper.min,
-        g.lower.min,
-        snap ? { edge: g.edge, targets: g.targets } : undefined,
-      );
-      // Congela os outros cards da coluna nas alturas medidas: o peso flex
-      // passa a ser a altura de cada um, e so o par muda.
-      setHeights({ ...g.heights, [g.upper.id]: above, [g.lower.id]: below });
-      height = g.id === g.upper.id ? above : below;
-    }
-
-    setResizing({ id: g.id, label: sizeLabel(g.column, height, spanValue) });
+  function commit(next: Board, message: string) {
+    const { source: saved, hidden: off } = latest.current;
+    forceFlip.current = true;
+    setColumns(withHidden(next, saved ?? DEFAULT_BOARD, off));
+    setAnnouncement(message);
   }
 
-  function onHandlePointerDown(event: React.PointerEvent<HTMLButtonElement>, id: string, column: Column) {
-    // Sem isto o mesmo gesto viraria arraste do card no dnd-kit.
+  function placeText(next: Board, id: string) {
+    const at = locate(next, id);
+    return at ? `${titleOf(id)} na coluna ${at.column + 1}, posição ${at.index + 1}.` : "";
+  }
+
+  /** Pointer handlers live on the window: the gesture must survive leaving the card. */
+  useEffect(() => {
+    function onMove(event: PointerEvent) {
+      const press = pending.current;
+      if (press && !gestureRef.current) {
+        if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 8) return;
+        if (!startGesture("move", press.id, press.x, press.y)) return;
+      }
+      const g = gestureRef.current;
+      if (!g) return;
+      event.preventDefault();
+
+      let key: string;
+      let preview: Board | null;
+      let fallback: Gesture["fallback"] = null;
+      if (g.kind === "move") {
+        const cell = cellRefs.current.get(g.id);
+        if (cell) cell.style.translate = `${event.clientX - g.x}px ${event.clientY - g.y}px`;
+        if (!g.without) return;
+        const px = (event.clientX - g.left) / g.colW;
+        const py = (event.clientY - g.top) / g.rowH;
+        const to = destinationAt(g.without, px, py);
+        // No room for one more card in that column: trade places with the
+        // card under the pointer instead.
+        const under = toLayout(g.base).find(
+          (item) => item.id !== g.id && px >= item.x && px < item.x + item.w && py >= item.y && py < item.y + item.h,
+        );
+        const limits = limitsWith(g.extra);
+        const inserted = insertCard(g.without, g.card, to, limits);
+        const swapKey = under ? `swap:${under.id}` : null;
+        const swapped = under ? swapCards(g.base, g.id, under.id, limits) : null;
+        key = inserted || !swapKey ? JSON.stringify(to) : swapKey;
+        if (key === g.key) return;
+        if (key === JSON.stringify(homeOf(g.base, g.id))) preview = g.base;
+        else if (key === g.rejected) preview = null;
+        else preview = inserted ?? swapped;
+        fallback = inserted && swapped && swapKey ? { board: swapped, key: swapKey } : null;
+        if (!preview) {
+          const next: Gesture = { ...g, key, preview: g.base, blocked: true };
+          gestureRef.current = next;
+          setGesture(next);
+          return;
+        }
+      } else {
+        const dx = Math.round((event.clientX - g.x) / g.colW);
+        const dy = Math.round((event.clientY - g.y) / g.rowH);
+        key = `${dx},${dy}`;
+        if (key === g.key || key === g.rejected) return;
+        preview = resizeCard(g.base, g.id, dx, dy, limitsOf);
+      }
+      // No room there: the last valid preview stays.
+      if (!preview) return;
+      if (g.kind === "resize") setLabel({ id: g.id, text: sizeText(preview, g.id, g.rowH) });
+      const next: Gesture = { ...g, key, preview, reverted: false, blocked: false, tries: 0, fallback };
+      gestureRef.current = next;
+      setGesture(next);
+    }
+
+    function onUp() {
+      pending.current = null;
+      const g = gestureRef.current;
+      if (!g) return;
+      gestureRef.current = null;
+      document.body.style.userSelect = "";
+
+      const cell = cellRefs.current.get(g.id);
+      if (g.kind === "move" && cell) {
+        // Where the card was dropped, so it slides into its slot from there.
+        lastRects.current.set(g.id, cell.getBoundingClientRect());
+        cell.style.translate = "";
+      }
+      forceFlip.current = true;
+      if (g.preview !== g.base) {
+        // What the gesture learned about the cards' heights stays.
+        g.extra.forEach((need, id) => measuredMinH.set(id, Math.max(need, measuredMinH.get(id) ?? 0)));
+        commit(g.preview, placeText(g.preview, g.id));
+      }
+      else if (g.blocked) setAnnouncement(`Sem espaço para ${titleOf(g.id)} ali.`);
+      setGesture(null);
+      setLabel(null);
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    // The handlers read everything through refs; the store setter is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function onCardPointerDown(event: React.PointerEvent, id: string) {
+    if (event.button !== 0 || !isDesktop()) return;
+    pending.current = { id, x: event.clientX, y: event.clientY };
+  }
+
+  function onHandlePointerDown(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+    // Otherwise the same press would also start a drag of the card.
     event.stopPropagation();
     event.preventDefault();
-    const g = begin(id, column);
-    if (!g) return;
-    g.x = event.clientX;
-    g.y = event.clientY;
-    gesture.current = g;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setResizing({ id, label: sizeLabel(column, g.heights[id] ?? 0) });
+    startGesture("resize", id, event.clientX, event.clientY);
   }
 
-  function onHandlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
-    const g = gesture.current;
-    if (!g) return;
-    apply(g, event.clientX - g.x, event.clientY - g.y, true);
+  /** Arrows on the grip: up and down in the column, left and right to the next column. */
+  function onGripKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, id: string) {
+    const direction = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as const)[
+      event.key as "ArrowUp"
+    ];
+    if (!direction) return;
+    event.preventDefault();
+    const current = latest.current.board;
+    const at = locate(current, id);
+    const without = removeCard(current, id, limitsOf);
+    if (!at || !without) return;
+    const card = current[at.column]!.cards[at.index]!;
+    // Alone in its column: taking it out closes the column.
+    const alone = without.length < current.length;
+    const right = alone ? at.column : at.column + 1;
+    const to: Destination | null =
+      direction === "up"
+        ? alone || at.index === 0
+          ? null
+          : { column: at.column, index: at.index - 1 }
+        : direction === "down"
+          ? alone || at.index === current[at.column]!.cards.length - 1
+            ? null
+            : { column: at.column, index: at.index + 1 }
+          : direction === "left"
+            ? at.column > 0
+              ? { column: at.column - 1, index: at.index }
+              : alone
+                ? null
+                : { insert: 0 }
+            : right < without.length
+              ? { column: right, index: at.index }
+              : alone
+                ? null
+                : { insert: without.length };
+    if (!to) return;
+    const next = insertCard(without, card, to, limitsOf);
+    if (!next) {
+      setAnnouncement(`Sem espaço para ${titleOf(id)} ali.`);
+      return;
+    }
+    commit(next, placeText(next, id));
   }
 
-  function onHandlePointerUp() {
-    gesture.current = null;
-    setResizing(null);
-  }
-
-  /** Setas: uma unidade de largura, ou 24px de altura, por toque. */
-  function onHandleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, id: string, column: Column) {
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[event.key];
+  /** Arrows on the corner handle: one unit of width, or one row of height. */
+  function onHandleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, id: string) {
+    const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[
+      event.key as "ArrowLeft"
+    ];
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();
-    const g = begin(id, column);
-    if (!g) return;
-    apply(g, step[0] * g.unit, step[1], false);
-    // O rotulo some sozinho depois de um instante sem tecla.
+    const size = units();
+    if (!size) return;
+    const current = latest.current.board;
+    const next = resizeCard(current, id, step[0], step[1], limitsOf);
+    const text = sizeText(next, id, size.rowH);
+    if (text === sizeText(current, id, size.rowH)) return;
+    commit(next, text);
+    setLabel({ id, text });
     window.clearTimeout(labelTimer.current);
-    labelTimer.current = window.setTimeout(() => setResizing(null), 1200);
+    labelTimer.current = window.setTimeout(() => setLabel(null), 1200);
   }
 
-  const labelTimer = useRef<number | undefined>(undefined);
+  const rank = mobileRank(board);
+  const moving = gesture?.kind === "move" ? gesture : null;
+  const startRects: Layout = gesture ? toLayout(gesture.base) : layout;
+  const target = moving ? shown.find((item) => item.id === moving.id) : undefined;
 
-  const allHidden = placed.every((item) => item.hidden);
-  const draggedWidget = drag ? CATALOG.find((entry) => entry.id === drag.active) : undefined;
+  if (!layout.length) {
+    return (
+      <div className="border-border rounded-card text-13 text-text-muted flex min-h-[320px] flex-col items-center justify-center gap-1 border border-dashed p-6 text-center">
+        <p className="text-14 text-text font-medium">Seu painel está vazio</p>
+        <p>Use “Adicionar widget”, no topo, para trazer os cards de volta.</p>
+      </div>
+    );
+  }
 
   return (
-    <DndContext
-      /**
-       * Id fixo, e nao o gerado pelo dnd-kit.
-       *
-       * O gerador dele e um contador em escopo de modulo. No servidor esse
-       * modulo vive entre requisicoes, entao o `aria-describedby` sai com um
-       * numero diferente a cada render, enquanto o cliente comeca do zero — e
-       * o React descarta a arvore hidratada por divergencia de atributo.
-       */
-      id="bento"
-      sensors={sensors}
-      /*
-        O alvo e o card sob o ponteiro, nao o de centro mais proximo: com
-        cards de tamanhos tao diferentes, "mais proximo" escolheria um vizinho
-        que o usuario nem esta apontando.
-      */
-      collisionDetection={pointerWithin}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => setDrag(null)}
-      // A previa move os cards durante o gesto: os alvos precisam ser
-      // remedidos a cada passo, ou o ponteiro miraria posicoes antigas.
-      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-      accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
-    >
-      <SortableContext
-        items={order}
-        /**
-         * Estrategia nula: nenhum vizinho se desloca durante o gesto. As
-         * estrategias prontas deslocam supondo itens de tamanho parecido, e
-         * aqui as posicoes vao de 219 a 530px de altura. O alvo do drop e
-         * indicado por contorno, em `SortableSlot`.
-         */
-        strategy={() => null}
+    <>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+
+      {/*
+        The space between cards is each cell's padding, not `gap`: with rows
+        of 24px, a 16px gap between every row would eat half the panel. The
+        negative margin puts the outer edge back on the container.
+
+        The canvas is fixed: 36 rows of 24px, the mockup's 863. The rows do
+        not shrink with a short window — the cards' minimums are measured in
+        them, and shrinking put text over text — so a short window scrolls a
+        little instead.
+      */}
+      <div
+        ref={gridRef}
+        className={cn(
+          "gap-gutter grid grid-cols-1 sm:grid-cols-2",
+          "lg:-m-[calc(var(--spacing-gutter)/2)] lg:gap-0",
+          "lg:grid-cols-[repeat(20,minmax(0,1fr))]",
+          "lg:[--row:24px]",
+          "lg:grid-rows-[repeat(36,var(--row))]",
+        )}
       >
-        {allHidden ? (
-          <div className="border-border rounded-card text-13 text-text-muted flex min-h-[320px] flex-col items-center justify-center gap-1 border border-dashed p-6 text-center">
-            <p className="text-14 text-text font-medium">Seu painel está vazio</p>
-            <p>Use “Adicionar widget”, no topo, para trazer os cards de volta.</p>
-          </div>
-        ) : (
-          /*
-            O espaco entre cards e padding de cada celula, e nao `gap`: um
-            `gap` continuaria reservado ao lado de uma coluna em `0fr` e acima
-            de um card recolhido. Padding vai a zero junto com eles. As margens
-            negativas devolvem a borda externa ao alinhamento do container.
-          */
-          <div
-            ref={gridRef}
-            style={{ "--bento-columns": template } as React.CSSProperties}
-            className={cn(
-              "gap-gutter grid grid-cols-1 sm:grid-cols-2",
-              /*
-                Altura do painel acompanha a janela: o que sobra abaixo do
-                header e acima da folga do rodape, ate 863 (a altura do
-                mockup). Quem segura o minimo e o piso de cada card
-                (`--cell-min`): o painel so passa da tela quando os cards nao
-                cabem nela. Fixo em 863, a
-                110% de zoom ou num notebook de 768px o painel passava da tela
-                e o card de cima ocupava tudo.
-              */
-              "lg:-m-[calc(var(--spacing-gutter)/2)] lg:gap-0",
-              "lg:min-h-[clamp(420px,calc(100dvh-var(--header-h)-var(--main-pb)),863px)]",
-              "lg:grid-cols-[var(--bento-columns)]",
-              "transition-[grid-template-columns] duration-[var(--duration-bento)] ease-[var(--ease-out-expressive)]",
-              // Durante o gesto o card segue o ponteiro, sem atraso.
-              resizing && "transition-none [&_*]:transition-none",
-            )}
-          >
-            {DOM_COLUMNS.map((column) => {
-              const filled = visibleIn(column);
+        {layout.map((settled) => {
+          const widget = CATALOG.find((entry) => entry.id === settled.id)!;
+          const isMoving = moving?.id === widget.id;
+          // The card under the pointer keeps its starting cell and follows the
+          // pointer by `translate`; every other card shows the preview.
+          const rect = isMoving
+            ? (startRects.find((item) => item.id === widget.id) ?? settled)
+            : (shown.find((item) => item.id === widget.id) ?? settled);
 
-              return (
-                <div
-                  key={column}
-                  className={cn(
-                    "contents lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col",
-                    "lg:transition-[padding] lg:duration-[var(--duration-bento)]",
-                    COLUMN_PLACE[column],
-                    filled ? "lg:px-[calc(var(--spacing-gutter)/2)]" : "lg:px-0",
-                  )}
-                >
-                  {placed
-                    .filter((item) => item.position.column === column)
-                    .map(({ widget, position, hidden: isHidden }) => (
-                      <div
-                        key={widget.id}
-                        ref={(node) => {
-                          if (node) cellRefs.current.set(widget.id, node);
-                          else cellRefs.current.delete(widget.id);
-                        }}
-                        data-bento-cell={widget.id}
-                        inert={isHidden}
-                        aria-hidden={isHidden || undefined}
-                        style={{
-                          flexGrow: isHidden ? 0 : heightOf({ widget, position, hidden: isHidden }),
-                          // Piso do card: com o painel mais baixo em tela pequena,
-                          // nenhum card encolhe abaixo do que o conteudo precisa.
-                          "--cell-min": `${widget.minHeight ?? MIN_HEIGHT}px`,
-                        } as React.CSSProperties}
-                        className={cn(
-                          "min-w-0 lg:basis-0",
-                          "lg:transition-[flex-grow,padding,opacity,scale] lg:duration-[var(--duration-bento)] lg:ease-[var(--ease-out-expressive)]",
-                          isHidden
-                            ? "max-lg:hidden lg:min-h-0 lg:scale-95 lg:overflow-hidden lg:py-0 lg:opacity-0"
-                            : cn(
-                                position.mobile,
-                                "lg:min-h-[calc(var(--cell-min)+var(--spacing-gutter))] lg:py-[calc(var(--spacing-gutter)/2)]",
-                              ),
-                        )}
-                      >
-                        <SortableSlot
-                          id={widget.id}
-                          title={widget.title}
-                          disabled={isHidden}
-                          className="h-full"
-                          onHide={() => setHidden(widget.id, true)}
-                          editing={editing === widget.id}
-                          onToggleEdit={() => setEditing(widget.id)}
-                          jiggleDelay={`${-(order.indexOf(widget.id) * 90)}ms`}
-                          handle={
-                            <ResizeHandle
-                              title={widget.title}
-                              placement={placementOf(widget.id, column)}
-                              label={resizing?.id === widget.id ? resizing.label : null}
-                              active={resizing?.id === widget.id}
-                              onPointerDown={(event) => onHandlePointerDown(event, widget.id, column)}
-                              onPointerMove={onHandlePointerMove}
-                              onPointerUp={onHandlePointerUp}
-                              onKeyDown={(event) => onHandleKeyDown(event, widget.id, column)}
-                            />
-                          }
-                        >
-                          {widget.render ? (
-                            <widget.render className="h-full w-full" />
-                          ) : (
-                            <PlaceholderCard
-                              title={widget.title}
-                              note={widget.note}
-                              className="h-full w-full"
-                            />
-                          )}
-                        </SortableSlot>
-                      </div>
-                    ))}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/*
-          Copia do card que segue o ponteiro. O original fica parado no lugar
-          previsto, como contorno — e assim que o usuario ve onde vai cair.
-        */}
-        <DragOverlay dropAnimation={{ duration: 260, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}>
-          {draggedWidget ? (
-            <div className="shadow-dock rounded-card h-full w-full rotate-1 cursor-grabbing">
-              {draggedWidget.render ? (
-                <draggedWidget.render className="h-full w-full" />
-              ) : (
-                <PlaceholderCard title={draggedWidget.title} note={draggedWidget.note} className="h-full w-full" />
+          return (
+            <div
+              key={widget.id}
+              ref={(node) => {
+                if (node) cellRefs.current.set(widget.id, node);
+                else cellRefs.current.delete(widget.id);
+              }}
+              data-bento-cell={widget.id}
+              style={
+                {
+                  "--gc": `${rect.x + 1} / span ${rect.w}`,
+                  "--gr": `${rect.y + 1} / span ${rect.h}`,
+                  "--cell-min": `${Math.min(widget.minHeight ?? MIN_HEIGHT, 280)}px`,
+                  order: rank.get(widget.id),
+                } as React.CSSProperties
+              }
+              className={cn(
+                "min-w-0 max-lg:min-h-[var(--cell-min)]",
+                "lg:[grid-column:var(--gc)] lg:[grid-row:var(--gr)] lg:p-[calc(var(--spacing-gutter)/2)]",
+                isMoving && "relative z-30",
               )}
+            >
+              <GridSlot
+                title={widget.title}
+                onHide={() => setHidden(widget.id, true)}
+                editing={editing === widget.id}
+                onToggleEdit={() => setEditing(widget.id)}
+                jiggleDelay={`${-(CATALOG_IDS.indexOf(widget.id) * 90)}ms`}
+                dragging={isMoving}
+                onPointerDown={(event) => onCardPointerDown(event, widget.id)}
+                onGripKeyDown={(event) => onGripKeyDown(event, widget.id)}
+                handle={
+                  <ResizeHandle
+                    title={widget.title}
+                    placement={handleEdges(board, widget.id)}
+                    label={label?.id === widget.id ? label.text : null}
+                    active={gesture?.kind === "resize" && gesture.id === widget.id}
+                    onPointerDown={(event) => onHandlePointerDown(event, widget.id)}
+                    onKeyDown={(event) => onHandleKeyDown(event, widget.id)}
+                  />
+                }
+              >
+                {widget.render ? (
+                  <widget.render className="h-full w-full" />
+                ) : (
+                  <PlaceholderCard title={widget.title} note={widget.note} className="h-full w-full" />
+                )}
+              </GridSlot>
             </div>
-          ) : null}
-        </DragOverlay>
+          );
+        })}
 
-        {editing && (
+        {/* Where the card lands if released now. */}
+        {target && (
           <div
-            data-bento-toolbar
-            role="toolbar"
-            aria-label="Edição do painel"
-            className="shadow-dock bg-surface-dock border-border drop-in fixed bottom-32 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border py-2 ps-5 pe-2"
+            aria-hidden
+            style={
+              {
+                "--gc": `${target.x + 1} / span ${target.w}`,
+                "--gr": `${target.y + 1} / span ${target.h}`,
+              } as React.CSSProperties
+            }
+            className="pointer-events-none max-lg:hidden lg:[grid-column:var(--gc)] lg:[grid-row:var(--gr)] lg:p-[calc(var(--spacing-gutter)/2)]"
           >
-            <p className="text-13 text-text-muted me-2 max-lg:hidden">
-              <span className="text-text font-medium">{titleOf(editing)}</span> · arraste o canto
-              para redimensionar
-            </p>
-            <button
-              type="button"
-              onClick={resetSizes}
-              className="text-13 border-border hover:border-focus press flex h-9 items-center gap-1.5 rounded-full border px-4 font-medium whitespace-nowrap"
+            <div
+              className={cn(
+                "rounded-card text-13 grid h-full place-items-center border-2 border-dashed px-4 text-center font-medium",
+                moving?.blocked ? "border-down/60 bg-down/5 text-down" : "border-up/60 bg-up/5 text-up",
+              )}
             >
-              <RotateCcw size={14} strokeWidth={2} aria-hidden />
-              Tamanhos originais
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="text-13 bg-text text-bg press flex h-9 items-center gap-1.5 rounded-full px-4 font-medium hover:opacity-90"
-            >
-              <Check size={14} strokeWidth={2.5} aria-hidden />
-              Concluir
-            </button>
+              {moving?.blocked ? "Sem espaço ali: volta para cá" : "Solte aqui"}
+            </div>
           </div>
         )}
-      </SortableContext>
-    </DndContext>
+      </div>
+
+      {editing && (
+        <div
+          data-bento-toolbar
+          role="toolbar"
+          aria-label="Edição do painel"
+          className="shadow-dock bg-surface-dock border-border drop-in fixed bottom-32 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border py-2 ps-5 pe-2"
+        >
+          <p className="text-13 text-text-muted me-2 max-lg:hidden">
+            <span className="text-text font-medium">{titleOf(editing)}</span> · arraste para mover, o canto
+            para redimensionar
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              forceFlip.current = true;
+              resetSizes();
+            }}
+            className="text-13 border-border hover:border-focus press flex h-9 items-center gap-1.5 rounded-full border px-4 font-medium whitespace-nowrap"
+          >
+            <RotateCcw size={14} strokeWidth={2} aria-hidden />
+            Layout original
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(null)}
+            className="text-13 bg-text text-bg press flex h-9 items-center gap-1.5 rounded-full px-4 font-medium hover:opacity-90"
+          >
+            <Check size={14} strokeWidth={2.5} aria-hidden />
+            Concluir
+          </button>
+        </div>
+      )}
+    </>
   );
 }

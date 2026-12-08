@@ -239,5 +239,7 @@ fica de fora.
 
 Coluna `layout` em **JSONB** em `investor_plans`, sincronizada com o
 `layout-store` do front pela `LayoutSync` (`PUT /api/plan/layout`). O formato é o
-mesmo do `localStorage` (`order`, `hidden`, `spans`, `heights`): o layout de quem
-já usava o painel sobe sem transformação no primeiro acesso.
+mesmo do `localStorage` (`order`, `hidden`, `spans`, `heights`, `columns`): o layout de quem
+já usava o painel sobe sem transformação no primeiro acesso. `columns` guarda as colunas
+livres (largura e pilha de cards `{id, h}`) e é opcional, para backups anteriores continuarem válidos;
+`order` só é lida quando não há `columns`; `spans` e `heights` são da versão antiga e não são mais lidos.

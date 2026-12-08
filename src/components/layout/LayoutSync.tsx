@@ -20,7 +20,14 @@ function hadLocalLayout(): boolean {
   }
 }
 
-const snapshot = ({ order, hidden, spans, heights }: DashboardLayout): DashboardLayout => ({ order, hidden, spans, heights });
+const snapshot = ({ order, hidden, spans, heights, columns }: DashboardLayout): DashboardLayout => ({
+  order,
+  hidden,
+  spans,
+  heights,
+  // Layout gravado antes das colunas livres não tem `columns`.
+  columns: columns ?? [],
+});
 
 /**
  * Mantém o layout do painel igual ao da conta, entre aparelhos.

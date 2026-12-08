@@ -3,14 +3,19 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import type { Column } from "@/lib/bento-resize";
-import { resolveOrder } from "@/lib/layout-order";
+import type { Board } from "@/lib/bento-grid";
 
 /** Versao na chave: mudanca de formato invalida o persistido em vez de corromper. */
 export const LAYOUT_STORAGE_KEY = "hynor:layout:v1";
 
+/** Largura das colunas do layout antigo, mantida so para ler o que ja foi salvo. */
+type LegacyColumn = "left" | "center" | "right";
+
 type LayoutState = {
-  /** Ids na ordem, nunca coordenadas. Vazio = ainda nao personalizado. */
+  /**
+   * Ordem do layout antigo, em colunas. Hoje so serve para quem ainda nao tem
+   * `items`: cada widget herda a posicao padrao da vaga que ocupava.
+   */
   order: string[];
   /**
    * **Unica funcao de escrita do layout.** A `LayoutSync` observa o store e
@@ -23,13 +28,18 @@ type LayoutState = {
    */
   hidden: string[];
   setHidden: (id: string, hidden: boolean) => void;
-  /** Largura escolhida de cada coluna, em unidades do grid. Ausente = padrao. */
-  spans: Partial<Record<Column, number>>;
-  /** Altura escolhida de cada widget, em px — vira o peso flex dele. */
+  /** Do layout antigo; nao e mais lido nem escrito. */
+  spans: Partial<Record<LegacyColumn, number>>;
   heights: Record<string, number>;
-  setSpans: (spans: Partial<Record<Column, number>>) => void;
-  setHeights: (heights: Record<string, number>) => void;
-  /** So os tamanhos voltam ao padrao; ordem e widgets ocultos ficam. */
+  /**
+   * As colunas do painel (`bento-grid.ts`): largura de cada uma e a pilha de
+   * cards, com a altura de cada card em linhas. Widget oculto continua na
+   * pilha: quem volta, volta para o mesmo lugar. Vazio = ainda nao
+   * personalizado.
+   */
+  columns: Board;
+  setColumns: (columns: Board) => void;
+  /** Posicoes e tamanhos voltam ao padrao; widgets ocultos ficam. */
   resetSizes: () => void;
   /**
    * Widget em edicao — o do lapis clicado. So ele balanca e mostra a alca.
@@ -55,18 +65,18 @@ export const useLayoutStore = create<LayoutState>()(
         })),
       spans: {},
       heights: {},
-      setSpans: (spans) => set((state) => ({ spans: { ...state.spans, ...spans } })),
-      setHeights: (heights) => set((state) => ({ heights: { ...state.heights, ...heights } })),
-      resetSizes: () => set({ spans: {}, heights: {} }),
+      columns: [],
+      setColumns: (columns) => set({ columns }),
+      resetSizes: () => set({ order: [], spans: {}, heights: {}, columns: [] }),
       editing: null,
       setEditing: (editing) => set({ editing }),
-      reset: () => set({ order: [], hidden: [], spans: {}, heights: {} }),
+      reset: () => set({ order: [], hidden: [], spans: {}, heights: {}, columns: [] }),
     }),
     {
       name: LAYOUT_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       // O modo de edicao e do momento: recarregar a pagina sai dele.
-      partialize: ({ order, hidden, spans, heights }) => ({ order, hidden, spans, heights }),
+      partialize: ({ order, hidden, spans, heights, columns }) => ({ order, hidden, spans, heights, columns }),
       /**
        * Reidratacao manual, disparada por `useHydrateStores` depois da
        * montagem. Sem isso o primeiro render do cliente ja sairia com a ordem
@@ -77,14 +87,3 @@ export const useLayoutStore = create<LayoutState>()(
     },
   ),
 );
-
-/**
- * Ordem pronta para renderizar: o persistido reconciliado com o catalogo.
- *
- * A reconciliacao fica na leitura, nao na escrita, porque o catalogo muda a
- * cada versao do app e o persistido nao muda sozinho.
- */
-export function useWidgetOrder(catalog: readonly string[]): string[] {
-  const order = useLayoutStore((state) => state.order);
-  return resolveOrder(order, catalog);
-}

@@ -23,7 +23,7 @@ depois disso o custo de troca cresce rápido.
 | Estilo | **Tailwind CSS v4** | Tokens declarados em `@theme` no CSS, não em `tailwind.config.js` |
 | Estado global | **Zustand** + `persist` | Ordem dos widgets e modo privacidade |
 | Dados | **TanStack Query v5** | API real e `src/content/` — os widgets só veem hooks |
-| Drag & drop | **dnd-kit** | Único com sensor de teclado acessível de verdade |
+| Drag & drop | Próprio (`src/lib/bento-grid.ts`) | Colunas livres que nunca deixam buraco; nenhuma biblioteca dava teclado acessível e troca de lugar juntos |
 | Animação | **Motion** (`motion/react`) | Entrada dos cards, hover dos tiles, modal |
 | Gráfico de linha | **Recharts** | Performance da carteira e sparkline do portfólio |
 | Gauge / heatmap | **SVG puro** | Recharts não entrega o arco com halo gaussiano nem o grid de 210 células |

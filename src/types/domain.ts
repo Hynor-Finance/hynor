@@ -726,6 +726,8 @@ export type DashboardLayout = {
   hidden: string[];
   spans: Partial<Record<"left" | "center" | "right", number>>;
   heights: Record<string, number>;
+  /** Colunas livres: largura e pilha de cards (altura em linhas). Ausente em layout antigo. */
+  columns?: { w: number; cards: { id: string; h: number }[] }[];
 };
 
 export type InvestorPlan = {

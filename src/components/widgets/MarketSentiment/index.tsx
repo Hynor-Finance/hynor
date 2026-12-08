@@ -103,7 +103,20 @@ export function MarketSentiment({ className }: { className?: string }) {
   return (
     // `overflow-hidden` não é decorativo: é o que corta a ponta inferior
     // esquerda do arco, exatamente como no mockup.
-    <Card className={cn("relative flex flex-col overflow-hidden", className)}>
+    /*
+      No desktop o card e um container de tamanho: o arco mede a propria
+      largura pela altura disponivel (`cqh`), e nao so pela largura. Num card
+      largo e baixo, um arco de largura total subia por cima do titulo.
+      `--gauge-w`: a largura do card, ou a que cabe na altura abaixo do titulo
+      e do numero (64px acima do conteudo, 410 x 215 do viewBox) — a menor.
+    */
+    <Card
+      className={cn(
+        "relative flex flex-col overflow-hidden",
+        "lg:[container-type:size] lg:[--gauge-w:min(calc(100cqw+2*var(--spacing-card)),calc((100cqh-64px)*1.907))]",
+        className,
+      )}
+    >
       <div className="relative z-10 flex items-center justify-between gap-3">
         <h2 className="text-16 font-medium">Sentimento do mercado</h2>
         {query.data && (
@@ -135,6 +148,7 @@ export function MarketSentiment({ className }: { className?: string }) {
             logo abaixo desenha o mesmo valor e nao borra junto.
           */}
           <p
+            data-no-overlap
             className="text-48 relative z-10 mt-3 flex items-start font-light"
             role="img"
             aria-label={`Sentimento do mercado: ${formatPercent(query.data.score)}, ${query.data.label}. ${query.data.interpretation}`}
@@ -153,10 +167,14 @@ export function MarketSentiment({ className }: { className?: string }) {
             de engolir o titulo e o numero — a linha do bento fica em torno de
             190px de altura, e um arco de 213 nao cabe ali de jeito nenhum.
           */}
-          <Gauge
-            value={query.data.score}
-            className="absolute inset-x-0 bottom-0 mx-auto w-[220px] lg:w-full"
-          />
+          {/*
+            `data-min-width`: abaixo de 250px o arco nao comporta a frase no
+            vao dele. O painel le o atributo e nao deixa o card encolher ate
+            ali (ver `fit-check.ts`).
+          */}
+          <div data-min-width="250" className="absolute inset-x-0 bottom-0 mx-auto w-[220px] lg:w-[var(--gauge-w)]">
+            <Gauge value={query.data.score} className="block w-full" />
+          </div>
 
           {/*
             A frase e absoluta sobre o arco so a partir de `lg`. Abaixo disso
@@ -164,7 +182,7 @@ export function MarketSentiment({ className }: { className?: string }) {
             espaco, mas ela e a leitura do valor — e o unico texto que diz o que
             68% significa.
           */}
-          <p className="text-13 text-text-muted relative z-10 mt-2 max-w-[170px] lg:absolute lg:bottom-[14%] lg:left-1/2 lg:mt-0 lg:w-[170px] lg:max-w-none lg:-translate-x-1/2">
+          <p data-no-overlap className="text-13 text-text-muted relative z-10 mt-2 max-w-[170px] lg:absolute lg:bottom-[calc(var(--gauge-w)*0.112)] lg:left-1/2 lg:mt-0 lg:w-[170px] lg:max-w-none lg:-translate-x-1/2">
             {query.data.interpretation}
           </p>
 
