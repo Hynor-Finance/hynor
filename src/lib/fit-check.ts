@@ -45,7 +45,11 @@ function overflowOf(element: Element): "visible" | "scroll" | "clip" {
   return "visible";
 }
 
-export function checkFit(card: HTMLElement): FitReport {
+/**
+ * `scale` is the panel's zoom on a short screen: the DOM reports zoomed
+ * sizes, and the `data-min-*` sizes are written unzoomed.
+ */
+export function checkFit(card: HTMLElement, scale = 1): FitReport {
   const box = card.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return { needY: 0, broken: false };
 
@@ -121,7 +125,7 @@ export function checkFit(card: HTMLElement): FitReport {
     const rect = element.getBoundingClientRect();
     const minWidth = Number(element.dataset.minWidth ?? 0);
     const minHeight = Number(element.dataset.minHeight ?? 0);
-    if (rect.width + TOLERANCE < minWidth || rect.height + TOLERANCE < minHeight) broken = true;
+    if (rect.width + TOLERANCE < minWidth * scale || rect.height + TOLERANCE < minHeight * scale) broken = true;
   }
 
   const solid = Array.from(card.querySelectorAll("[data-no-overlap]")).map((element) => element.getBoundingClientRect());

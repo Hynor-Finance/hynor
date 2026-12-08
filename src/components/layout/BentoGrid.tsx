@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/Card";
 import {
   GRID_COLS,
   MAX_COLUMNS,
+  GRID_ROWS,
   NOMINAL_ROW,
   handleEdges,
   insertCard,
@@ -235,6 +236,11 @@ const limitsWith =
     return { ...base, minH: need, maxH: base.maxH === undefined ? undefined : Math.max(base.maxH, need) };
   };
 
+/** Height of the panel at full size: 36 rows of 24px. */
+const PANEL_HEIGHT = GRID_ROWS * NOMINAL_ROW;
+/** Smallest zoom on a short screen (1366×768 with browser bars): below it text gets too small, and the page scrolls. */
+const MIN_SCALE = 0.65;
+
 const isDesktop = () => window.matchMedia("(min-width: 64rem)").matches;
 
 /** Where a card sits, as a destination on the board without it. */
@@ -382,21 +388,43 @@ export function BentoGrid() {
 
   useEffect(() => () => setEditing(null), [setEditing]);
 
-  /** Grid unit sizes and origin in px, measured at the start of a gesture. */
+  /**
+   * Short screens. The panel is designed for 864px of height, and its cards
+   * cannot shrink below their content. So when the window leaves less room
+   * than that between the header and the dock, the whole panel scales down,
+   * content included, with CSS `zoom` — like the browser's own zoom, but only
+   * on the panel. Its width still fills the page: under `zoom` an auto width
+   * is the container's.
+   * Below `MIN_SCALE` text would be too small to read, and the page scrolls.
+   */
+  const [scale, setScale] = useState(1);
+  const scaleRef = useRef(1);
+  useLayoutEffect(() => {
+    scaleRef.current = scale;
+  });
+  useLayoutEffect(() => {
+    const fit = () => {
+      const grid = gridRef.current;
+      if (!grid || !isDesktop()) return setScale(1);
+      const main = grid.closest("main");
+      const bottom = main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
+      const top = grid.getBoundingClientRect().top + window.scrollY;
+      const room = window.innerHeight - top - bottom;
+      const next = Math.min(1, Math.max(MIN_SCALE, room / PANEL_HEIGHT));
+      setScale(Math.round(next * 100) / 100);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  /** Grid unit sizes and origin in px, as on screen (zoom included), measured at the start of a gesture. */
   function units() {
     const grid = gridRef.current;
     if (!grid) return null;
-    const style = getComputedStyle(grid);
     const box = grid.getBoundingClientRect();
-    const inner = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const rowH = parseFloat(style.gridTemplateRows);
-    if (!inner || !Number.isFinite(rowH)) return null;
-    return {
-      colW: inner / GRID_COLS,
-      rowH,
-      left: box.left + parseFloat(style.paddingLeft),
-      top: box.top + parseFloat(style.paddingTop),
-    };
+    if (!box.width || !box.height) return null;
+    return { colW: box.width / GRID_COLS, rowH: box.height / GRID_ROWS, left: box.left, top: box.top };
   }
 
   function sizeText(source: Board, id: string, rowH: number) {
@@ -454,7 +482,7 @@ export function BentoGrid() {
     if (!isDesktop()) return out;
     cellRefs.current.forEach((cell, id) => {
       const card = id === skip ? null : cardOf(cell);
-      if (card && checkFit(card).broken) out.add(id);
+      if (card && checkFit(card, scaleRef.current).broken) out.add(id);
     });
     return out;
   }
@@ -492,7 +520,7 @@ export function BentoGrid() {
           const card = cell && cardOf(cell);
           const item = items.find((entry) => entry.id === id);
           if (!card || !item) return;
-          const { needY } = checkFit(card);
+          const { needY } = checkFit(card, scaleRef.current);
           if (needY <= 0) return;
           extra.set(id, item.h + Math.max(1, Math.ceil(needY / g.rowH)));
           grew = true;
@@ -544,7 +572,7 @@ export function BentoGrid() {
         const card = cardOf(cell);
         const item = items.find((entry) => entry.id === id);
         if (!card || !item) return;
-        const report = checkFit(card);
+        const report = checkFit(card, scaleRef.current);
         // Visible in the DOM, for debugging and for the browser tests.
         cell.toggleAttribute("data-fit-broken", report.broken);
         if (!report.broken || report.needY <= 0) return;
@@ -819,6 +847,7 @@ export function BentoGrid() {
       */}
       <div
         ref={gridRef}
+        style={scale < 1 ? ({ zoom: scale } as React.CSSProperties) : undefined}
         className={cn(
           "gap-gutter grid grid-cols-1 sm:grid-cols-2",
           "lg:-m-[calc(var(--spacing-gutter)/2)] lg:gap-0",

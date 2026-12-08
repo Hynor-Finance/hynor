@@ -167,9 +167,17 @@ direita):
 O layout de quem vinha da versão que só guardava a ordem sobe sem perda: cada
 widget vai para a coluna e a posição da vaga que ocupava.
 
-**Linhas fixas de 24px.** São sempre 36 (`grid-template-rows: repeat(36, 24px)`),
-nunca `auto-rows`. Elas não encolhem com a janela: os mínimos dos cards são medidos
-nelas, e encolher punha texto sobre texto. Numa janela baixa o painel rola um pouco.
+**Linhas de 24px e painel que cabe na tela.** São sempre 36
+(`grid-template-rows: repeat(36, 24px)`), nunca `auto-rows`, e não encolhem: os
+mínimos dos cards são medidos nelas, e encolher só as linhas punha texto sobre
+texto. Numa tela baixa, o que encolhe é o **painel inteiro, conteúdo junto**, com
+`zoom` de CSS — como o zoom do navegador, mas só no painel. O fator é o espaço
+entre o header e o rodapé dividido pelos 864px do painel, de 0,65 a 1: 0,9 em
+1440×900, 0,77 numa janela de 780px, 0,65 em 1366×650. Abaixo de 0,65 o texto
+ficaria pequeno demais, e a página rola um pouco. Com `zoom`, a largura automática
+continua sendo a do container, então o painel ocupa a página toda. As medidas do
+gesto vêm de `getBoundingClientRect` (já com o zoom), e a conferência de conteúdo
+recebe o fator para comparar `data-min-width` / `data-min-height`, escritos sem ele.
 O espaço entre cards é padding de cada célula, e não `gap`: com linhas de 24px, um
 gap de 16px entre todas as linhas comeria metade do painel.
 
