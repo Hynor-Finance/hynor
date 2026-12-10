@@ -14,7 +14,10 @@ import { TenantPool } from "./tenant.ts";
 export type Database = NodePgDatabase<typeof schema>;
 export const DB = Symbol("DB");
 
-/** `api/drizzle`, from both `src/db` (tests) and `dist/db` (runtime). */
+/**
+ * `api/drizzle`, from both `src/db` (tests) and `dist/db` (runtime). A literal
+ * on purpose: Vercel's file tracing follows it and ships the folder.
+ */
 const MIGRATIONS = fileURLToPath(new URL("../../drizzle", import.meta.url));
 
 @Injectable()

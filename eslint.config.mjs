@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The API is its own package, with its own tsconfig and toolchain.
     "api/**",
+    // `vercel build` output, generated locally when reproducing a deploy.
+    ".vercel/**",
   ]),
 ]);
 

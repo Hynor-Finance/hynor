@@ -88,7 +88,7 @@ ativar a assinatura. Quem já paga e clica em assinar vai para o portal, nunca p
 segundo Checkout.
 
 **Webhook** em `POST /api/billing/webhook`. Pública, mas a assinatura `Stripe-Signature`
-é conferida sobre o corpo cru (`rawBody: true` no `main.ts`) antes de qualquer coisa. Cada
+é conferida sobre o corpo cru (`rawBody: true` no `create-app.ts`) antes de qualquer coisa. Cada
 evento aponta para uma assinatura; a API a **relê da Stripe** e copia o estado inteiro.
 Evento atrasado ou fora de ordem não faz mal, e o mesmo evento duas vezes dá o mesmo
 resultado. A conta é achada pelo `provider_customer_id`, nunca por metadata.
@@ -180,9 +180,14 @@ Vercel. Um projeto só, com dois *services* (`vercel.json`, Services em beta):
 | Service | Raiz | O que é |
 | --- | --- | --- |
 | `web` | `.` | O painel Next.js |
-| `api` | `api/` | A API NestJS, compilada pelo `tsc` (`dist/main.js`), como uma Vercel Function |
+| `api` | `api/` | A API NestJS, compilada pelo `tsc`, como uma Vercel Function: `api/vercel.js` → `dist/vercel.js`, um handler Node comum |
 
-`/api/*` vai direto para o `api`; o resto, para o `web`. O `proxy.ts` do painel não vê
+`/api/*` vai direto para o `api`; o resto, para o `web`.
+
+A montagem da API fica em `create-app.ts`; `listen.ts` sobe numa porta (Docker,
+`npm run dev`) e `vercel.ts` exporta o handler. Os nomes evitam de propósito `main`,
+`app`, `index` e `server`: com eles a Vercel aplica o preset do NestJS, que tira o
+`dist/` do lugar e separa o código das dependências. O `proxy.ts` do painel não vê
 `/api` na Vercel. Cada deploy publica os dois juntos.
 
 ### O que muda numa função serverless

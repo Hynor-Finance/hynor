@@ -14,8 +14,7 @@
       "entrypoint": "vercel.js",
       "functions": {
         "vercel.js": {
-          "maxDuration": 300,
-          "includeFiles": "drizzle/**"
+          "maxDuration": 300
         }
       }
     }

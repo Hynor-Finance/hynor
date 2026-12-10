@@ -1,6 +1,10 @@
+/**
+ * The API, configured but not listening: `listen.ts` listens on a port (Docker,
+ * `npm run dev`), `vercel.ts` hands it requests as a Vercel Function.
+ */
+
 import "reflect-metadata";
 
-import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import cookieParser from "cookie-parser";
@@ -8,14 +12,11 @@ import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 
 import { AppModule } from "./app.module.ts";
-import { loadConfig } from "./config.ts";
+import type { Config } from "./config.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-async function bootstrap() {
-  // Fail before Nest starts, with the .env message, not a stack trace.
-  const config = loadConfig();
-
+export async function createApp(config: Config): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ["log", "warn", "error"],
     // Kept next to the parsed JSON: payment webhooks are verified over the exact bytes.
@@ -53,13 +54,5 @@ async function bootstrap() {
   app.setGlobalPrefix("api");
   app.enableShutdownHooks();
 
-  // On Vercel the runtime hands requests to whatever port it assigns.
-  const port = config.serverless && process.env.PORT ? Number(process.env.PORT) : config.API_PORT;
-  await app.listen(port, "0.0.0.0");
-  Logger.log(`API ouvindo na porta ${port}`, "Bootstrap");
+  return app;
 }
-
-bootstrap().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});

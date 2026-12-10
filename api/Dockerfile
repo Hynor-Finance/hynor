@@ -17,4 +17,4 @@ COPY --from=build /app/dist ./dist
 COPY drizzle ./drizzle
 USER node
 EXPOSE 4000
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/listen.js"]
