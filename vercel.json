@@ -11,9 +11,9 @@
     "api": {
       "root": "api",
       "buildCommand": "npm run build",
-      "entrypoint": "dist/main.js",
+      "entrypoint": "vercel.js",
       "functions": {
-        "dist/main.js": {
+        "vercel.js": {
           "maxDuration": 300,
           "includeFiles": "drizzle/**"
         }
