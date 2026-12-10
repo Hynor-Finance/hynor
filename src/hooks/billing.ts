@@ -5,8 +5,20 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchBilling, openBillingPortal, startCheckout } from "@/lib/api/billing";
 import { queryKeys } from "@/lib/query-keys";
 
-export function useBilling() {
-  return useQuery({ queryKey: queryKeys.billing, queryFn: fetchBilling, staleTime: 0 });
+/**
+ * `untilAllowed`: consulta a cada 2 s até a assinatura liberar o painel —
+ * a volta do pagamento chega antes do webhook que ativa a assinatura.
+ */
+export function useBilling({ untilAllowed = false }: { untilAllowed?: boolean } = {}) {
+  return useQuery({
+    queryKey: queryKeys.billing,
+    queryFn: fetchBilling,
+    staleTime: 0,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return untilAllowed && !(data?.edition === "cloud" && data.allowed) ? 2000 : false;
+    },
+  });
 }
 
 /** Leva o navegador ao provedor de pagamento. */

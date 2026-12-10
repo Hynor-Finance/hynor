@@ -9,10 +9,11 @@ import { Cookies, SessionGuard } from "./auth/session.guard.ts";
 import { BillingController } from "./billing/billing.controller.ts";
 import { BillingService } from "./billing/billing.service.ts";
 import { BILLING_PROVIDER, ManualBillingProvider } from "./billing/provider.ts";
+import { StripeBillingProvider } from "./billing/stripe.ts";
 import { SubscriptionGuard } from "./billing/subscription.guard.ts";
 import { AttemptLimiter } from "./common/attempt-limiter.ts";
 import { EnvelopeInterceptor, ProblemFilter } from "./common/http.ts";
-import { CONFIG, loadConfig } from "./config.ts";
+import { CONFIG, type Config, loadConfig } from "./config.ts";
 import { DatabaseModule } from "./db/database.ts";
 import { TenantInterceptor } from "./db/tenant.ts";
 import { HealthController } from "./health/health.controller.ts";
@@ -56,8 +57,19 @@ class ConfigModule {}
     PortfolioService,
     TerminalService,
     BillingService,
-    // `BILLING_PROVIDER` picks the implementation; only `manual` exists so far.
-    { provide: BILLING_PROVIDER, useFactory: () => new ManualBillingProvider() },
+    // `BILLING_PROVIDER` picks the implementation (`config.ts` requires the Stripe keys).
+    {
+      provide: BILLING_PROVIDER,
+      inject: [CONFIG],
+      useFactory: (config: Config) =>
+        config.BILLING_PROVIDER === "stripe"
+          ? new StripeBillingProvider({
+              apiKey: config.STRIPE_API_KEY!,
+              webhookSecret: config.STRIPE_WEBHOOK_SECRET!,
+              appOrigin: config.appOrigin,
+            })
+          : new ManualBillingProvider(),
+    },
     // Order matters: rate limit first, so a flood never reaches the database.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },

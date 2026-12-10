@@ -8,6 +8,9 @@
 
 import { z } from "zod";
 
+/** Compose passes an unset variable as "": treat it as absent. */
+const blankAsAbsent = (value: unknown) => (value === "" ? undefined : value);
+
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 
@@ -61,8 +64,25 @@ const schema = z.object({
    */
   HYNOR_EDITION: z.enum(["self-hosted", "cloud"], "HYNOR_EDITION deve ser self-hosted ou cloud.").default("self-hosted"),
 
-  /** Payment provider for Cloud subscriptions. Only `manual` (activated from the CLI) exists for now. */
-  BILLING_PROVIDER: z.enum(["manual"], "BILLING_PROVIDER deve ser manual.").default("manual"),
+  /**
+   * Payment provider for Cloud subscriptions: `manual` (activated from the
+   * CLI) or `stripe` (`docs/12-cloud.md`, "Stripe").
+   */
+  BILLING_PROVIDER: z.enum(["manual", "stripe"], "BILLING_PROVIDER deve ser manual ou stripe.").default("manual"),
+
+  /** Restricted key (`rk_…`) with only the permissions listed in `docs/12-cloud.md`. */
+  STRIPE_API_KEY: z.preprocess(
+    blankAsAbsent,
+    z
+      .string()
+      .regex(/^(rk|sk)_(test|live)_/, "STRIPE_API_KEY deve começar com rk_ (chave restrita) ou sk_.")
+      .optional(),
+  ),
+  /** Signing secret of the webhook endpoint (`whsec_…`). */
+  STRIPE_WEBHOOK_SECRET: z.preprocess(
+    blankAsAbsent,
+    z.string().startsWith("whsec_", "STRIPE_WEBHOOK_SECRET deve começar com whsec_.").optional(),
+  ),
 });
 
 export type Config = z.infer<typeof schema> & {
@@ -84,6 +104,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Paying customers' sessions never travel over plain http.
   if (cloud && appUrl.protocol !== "https:" && appUrl.hostname !== "localhost") {
     throw new Error("Configuração inválida no .env:\n  - APP_URL: no Cloud o endereço precisa ser https://");
+  }
+  if (parsed.data.BILLING_PROVIDER === "stripe") {
+    const missing = (["STRIPE_API_KEY", "STRIPE_WEBHOOK_SECRET"] as const).filter((key) => !parsed.data[key]);
+    if (missing.length > 0) {
+      const lines = missing.map((key) => `  - ${key}: obrigatória com BILLING_PROVIDER=stripe`);
+      throw new Error(`Configuração inválida no .env:\n${lines.join("\n")}`);
+    }
   }
   return {
     ...parsed.data,

@@ -35,6 +35,11 @@ services:
       SESSION_DAYS: ${SESSION_DAYS:-30}
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
       MARKET_DATA: ${MARKET_DATA:-on}
+      # Só no Hynor Cloud (docs/12-cloud.md). Numa instalação própria, deixe como está.
+      HYNOR_EDITION: ${HYNOR_EDITION:-self-hosted}
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-manual}
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

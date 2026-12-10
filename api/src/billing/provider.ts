@@ -9,25 +9,31 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import type { Subscription, User } from "../db/schema.ts";
 import type { Plan } from "./plans.ts";
 
-/** What a provider's webhook means for us, already verified and normalized. */
+/**
+ * What a provider's webhook means for us, already verified and normalized.
+ * The account is found through `providerCustomerId`, which `checkout` stored
+ * before sending the person to pay — never through metadata the event carries.
+ */
 export type BillingEvent = {
-  userId: string;
+  providerCustomerId: string;
+  providerSubscriptionId: string;
   plan: Plan;
   status: Subscription["status"];
   currentPeriodEnd: Date | null;
-  providerCustomerId: string | null;
-  providerSubscriptionId: string | null;
 };
 
 export interface BillingProvider {
   readonly name: string;
-  /** Where to send the person to pay for `plan`. */
-  checkout(user: User, plan: Plan): Promise<{ url: string }>;
+  /**
+   * Where to send the person to pay for `plan`. Returns the provider's id for
+   * the customer, which the service stores so the webhook can find the account.
+   */
+  checkout(user: User, plan: Plan, subscription: Subscription | null): Promise<{ url: string; providerCustomerId: string }>;
   /** Where to change the card or cancel. */
   portal(user: User, subscription: Subscription): Promise<{ url: string }>;
   /** Verifies a webhook and translates it; `null` for events we ignore. */
   parseWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<BillingEvent | null>;
-  /** Stops future charges, when the account is deleted. */
+  /** Stops future charges and forgets the customer, when the account is deleted. */
   cancel(subscription: Subscription): Promise<void>;
 }
 
@@ -40,7 +46,7 @@ const NOT_YET = "O pagamento online ainda não está disponível. Fale com o sup
 export class ManualBillingProvider implements BillingProvider {
   readonly name = "manual";
 
-  checkout(): Promise<{ url: string }> {
+  checkout(): Promise<{ url: string; providerCustomerId: string }> {
     return Promise.reject(new ServiceUnavailableException(NOT_YET));
   }
 

@@ -170,8 +170,7 @@ export class AuthController {
   async deleteAccount(@Auth() { user }: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) response: Response) {
     const { password } = parseBody(DeleteBody, body);
     this.attempts.check(`delete:${user.id}`);
-    if (this.config.cloud) await this.billing.cancelFor(user.id);
-    await this.auth.deleteAccount(user, password);
+    await this.auth.deleteAccount(user, password, () => this.billing.cancelFor(user.id));
     this.cookies.clearSession(response);
     return { status: "deleted" as const };
   }

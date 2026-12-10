@@ -18,6 +18,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ["log", "warn", "error"],
+    // Kept next to the parsed JSON: payment webhooks are verified over the exact bytes.
+    rawBody: true,
   });
 
   app.set("trust proxy", config.TRUST_PROXY_HOPS);

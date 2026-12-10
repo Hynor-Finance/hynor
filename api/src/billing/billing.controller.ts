@@ -1,7 +1,11 @@
-import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
+import type { RawBodyRequest } from "@nestjs/common";
+import { SkipThrottle } from "@nestjs/throttler";
+import type { Request } from "express";
 import { z } from "zod";
 
 import type { AuthContext } from "../auth/auth.service.ts";
+import { Public } from "../auth/public.ts";
 import { Auth } from "../auth/session.guard.ts";
 import { parseBody } from "../common/http.ts";
 import { SUBSCRIPTION_PLANS } from "../db/schema.ts";
@@ -29,5 +33,18 @@ export class BillingController {
   @Post("portal")
   portal(@Auth() { user }: AuthContext) {
     return this.billing.portal(user);
+  }
+
+  /**
+   * The payment provider's webhook. Public, but nothing happens unless the
+   * signature over the raw body checks out (`provider.parseWebhook`).
+   */
+  @Public()
+  @SkipThrottle()
+  @HttpCode(200)
+  @Post("webhook")
+  async webhook(@Req() request: RawBodyRequest<Request>) {
+    await this.billing.webhook(request.rawBody ?? Buffer.alloc(0), request.headers);
+    return { received: true };
   }
 }

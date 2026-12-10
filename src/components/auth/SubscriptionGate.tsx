@@ -36,7 +36,16 @@ function perMonth(amount: string, months: number): string {
   return formatCurrency(centsToDecimal((cents * 2n + divisor) / (2n * divisor)));
 }
 
-function headline(billing: CloudBilling): { title: string; text: string } {
+/** Quanto tempo esperar o webhook depois de voltar do pagamento, antes de mostrar os planos de novo. */
+const CONFIRM_TIMEOUT_MS = 60_000;
+
+function headline(billing: CloudBilling, confirming: boolean): { title: string; text: string } {
+  if (confirming && !billing.allowed) {
+    return {
+      title: "Confirmando o pagamento…",
+      text: "Assim que a Stripe confirmar, o painel abre. Costuma levar poucos segundos.",
+    };
+  }
   const end = billing.currentPeriodEnd ? dateFormat.format(new Date(billing.currentPeriodEnd)) : null;
   if (billing.allowed) {
     return {
@@ -65,7 +74,14 @@ function headline(billing: CloudBilling): { title: string; text: string } {
  */
 export function SubscriptionGate() {
   const router = useRouter();
-  const billing = useBilling();
+  // Volta do pagamento (`?pagamento=confirmando`): espera o webhook ativar a assinatura.
+  // No servidor é sempre false; o primeiro render dos dois lados é o esqueleto.
+  const [returning] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pagamento") === "confirmando",
+  );
+  const [timedOut, setTimedOut] = useState(false);
+  const billing = useBilling({ untilAllowed: returning && !timedOut });
+  const confirming = returning && !timedOut;
   const checkout = useCheckout();
   const logout = useLogout();
   const download = useDownloadBackup();
@@ -74,6 +90,12 @@ export function SubscriptionGate() {
   useEffect(() => {
     if (billing.data?.edition === "self-hosted") router.replace("/");
   }, [billing.data, router]);
+
+  useEffect(() => {
+    if (!returning) return;
+    const timer = window.setTimeout(() => setTimedOut(true), CONFIRM_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [returning]);
 
   if (billing.isPending || billing.data?.edition === "self-hosted") {
     return (
@@ -87,7 +109,7 @@ export function SubscriptionGate() {
   if (billing.isError) return <ErrorState className="mt-12" onRetry={() => void billing.refetch()} />;
 
   const data = billing.data;
-  const { title, text } = headline(data);
+  const { title, text } = headline(data, confirming);
 
   return (
     <div>
@@ -99,6 +121,10 @@ export function SubscriptionGate() {
           Ir para o painel
           <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
         </Link>
+      ) : confirming ? (
+        <div role="status" aria-live="polite" className="mt-8">
+          <Skeleton className="h-12 rounded-full" />
+        </div>
       ) : (
         <form
           className="mt-8 flex flex-col gap-3"

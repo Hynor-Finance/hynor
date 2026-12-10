@@ -112,11 +112,13 @@ export class AuthService {
    * password again; a stolen session cookie alone cannot do it. The caller
    * cancels future charges first.
    */
-  async deleteAccount(user: User, password: string): Promise<void> {
+  /** `beforeDelete` runs only once the password checks out (the billing cancellation). */
+  async deleteAccount(user: User, password: string, beforeDelete?: () => Promise<void>): Promise<void> {
     if (!this.config.cloud) throw new NotFoundException("Numa instalação própria, apague o banco de dados.");
     if (!(await verifyPassword(password, user.passwordHash))) {
       throw new UnauthorizedException("A senha não confere.");
     }
+    await beforeDelete?.();
     // Every owned table cascades from users.
     await this.db.delete(users).where(eq(users.id, user.id));
   }
