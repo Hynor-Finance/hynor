@@ -9,6 +9,12 @@ import { useAuthStatus, useSignup } from "@/hooks/auth";
 
 import { ACCESS_BUTTON, Field, FormError } from "./form";
 
+/** Textos legais do Hynor Cloud, publicados no site institucional. */
+const LEGAL = {
+  terms: "https://usehynor.com/termos/",
+  privacy: "https://usehynor.com/privacidade/",
+} as const;
+
 const MIN_PASSWORD = 12;
 
 /**
@@ -97,6 +103,17 @@ export function SignupForm() {
           {signup.isPending ? "Criando…" : "Criar conta"}
           <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
         </button>
+        <p className="text-12 text-text-muted">
+          Ao criar a conta, você declara ter 18 anos ou mais e concorda com os{" "}
+          <a href={LEGAL.terms} target="_blank" rel="noreferrer" className="text-text underline underline-offset-4">
+            Termos de uso
+          </a>{" "}
+          e a{" "}
+          <a href={LEGAL.privacy} target="_blank" rel="noreferrer" className="text-text underline underline-offset-4">
+            Política de privacidade
+          </a>
+          .
+        </p>
       </form>
 
       <p className="text-14 text-text-muted mt-6">
