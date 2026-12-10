@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": ".",
+      "framework": "nextjs"
+    },
+    "api": {
+      "root": "api",
+      "buildCommand": "npm run build",
+      "entrypoint": "dist/main.js",
+      "functions": {
+        "dist/main.js": {
+          "maxDuration": 300,
+          "includeFiles": "drizzle/**"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ],
+  "crons": [{ "path": "/api/market/cron", "schedule": "0 22 * * *" }]
+}

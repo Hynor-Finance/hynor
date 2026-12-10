@@ -371,3 +371,30 @@ export const marketDividends = pgTable(
   },
   (table) => [index("market_dividends_source_date").on(table.sourceKey, table.exDate)],
 );
+
+// ------------------------------------------------------------ coordination
+//
+// Shared by every API instance. Self-hosted runs one process and could keep
+// these in memory; on Vercel each request may land on a different instance,
+// so the database is the only place they all see (`docs/12-cloud.md`).
+
+/**
+ * Who ran a background job last. An instance runs a job only if it manages to
+ * move `started_at` forward past the job's interval — one atomic UPDATE, so
+ * two instances never both win.
+ */
+export const jobLeases = pgTable("job_leases", {
+  name: text("name").primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+});
+
+/** Attempts per target (e-mail, account) and fixed window, for `AttemptLimiter`. */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(1),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.windowStart] })],
+);

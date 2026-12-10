@@ -78,6 +78,12 @@ const schema = z.object({
       .regex(/^(rk|sk)_(test|live)_/, "STRIPE_API_KEY deve começar com rk_ (chave restrita) ou sk_.")
       .optional(),
   ),
+  /**
+   * Vercel Cron sends it as `Authorization: Bearer …` to `/api/market/cron`.
+   * Without it the route refuses every call.
+   */
+  CRON_SECRET: z.preprocess(blankAsAbsent, z.string().min(16, "CRON_SECRET precisa de pelo menos 16 caracteres.").optional()),
+
   /** Signing secret of the webhook endpoint (`whsec_…`). */
   STRIPE_WEBHOOK_SECRET: z.preprocess(
     blankAsAbsent,
@@ -89,10 +95,18 @@ export type Config = z.infer<typeof schema> & {
   appOrigin: string;
   secureCookies: boolean;
   cloud: boolean;
+  /**
+   * Running as a Vercel Function: no process outlives a request for long, so
+   * nothing may hang on in-process timers (`market.service.ts`).
+   */
+  serverless: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = schema.safeParse(env);
+  // Neon on Vercel sets both. The pooled one (PgBouncer, transaction mode) may
+  // run two statements of the same checkout on different server connections,
+  // which would split `app.user_id` from the query it scopes (`db/tenant.ts`).
+  const parsed = schema.safeParse({ ...env, DATABASE_URL: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL });
 
   if (!parsed.success) {
     const lines = parsed.error.issues.map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`);
@@ -104,6 +118,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Paying customers' sessions never travel over plain http.
   if (cloud && appUrl.protocol !== "https:" && appUrl.hostname !== "localhost") {
     throw new Error("Configuração inválida no .env:\n  - APP_URL: no Cloud o endereço precisa ser https://");
+  }
+  if (cloud && /-pooler\./.test(new URL(parsed.data.DATABASE_URL).hostname)) {
+    throw new Error(
+      "Configuração inválida no .env:\n  - DATABASE_URL: no Cloud use a conexão direta, não a do pooler " +
+        "(defina DATABASE_URL_UNPOOLED). Ver docs/12-cloud.md.",
+    );
   }
   if (parsed.data.BILLING_PROVIDER === "stripe") {
     const missing = (["STRIPE_API_KEY", "STRIPE_WEBHOOK_SECRET"] as const).filter((key) => !parsed.data[key]);
@@ -119,6 +139,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // Deriving the flag from the URL keeps LAN installs over http working.
     secureCookies: appUrl.protocol === "https:",
     cloud,
+    serverless: Boolean(env.VERCEL),
   };
 }
 

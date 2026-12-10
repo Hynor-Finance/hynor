@@ -30,7 +30,21 @@ function cents(amount: string): number {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
 }
 
+/**
+ * The product: the one the prices with our lookup keys already belong to (it
+ * may have been created by hand in the Stripe Dashboard), else `hynor_cloud`.
+ */
 async function product(stripe: Stripe): Promise<string> {
+  const { data } = await stripe.prices.list({ lookup_keys: Object.values(STRIPE_LOOKUP_KEYS), limit: 10 });
+  const existing = data.map((price) => (typeof price.product === "string" ? price.product : price.product.id));
+  const owner = existing[0];
+  if (owner) {
+    if (existing.some((id) => id !== owner)) {
+      fail(`Os preços ${Object.values(STRIPE_LOOKUP_KEYS).join(" e ")} estão em produtos diferentes. Deixe os dois no mesmo produto.`);
+    }
+    console.log(`✓ Produto ${owner} já existe (dos preços com as chaves de pesquisa).`);
+    return owner;
+  }
   try {
     const found = await stripe.products.retrieve(PRODUCT_ID);
     if (!found.active) await stripe.products.update(PRODUCT_ID, { active: true });

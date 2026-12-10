@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
+import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { sql } from "drizzle-orm";
@@ -22,11 +23,36 @@ class PoolHolder implements OnApplicationShutdown {
 
   constructor(@Inject(CONFIG) config: Config) {
     // TenantPool tags every connection with the request's user, for RLS (`tenant.ts`).
-    this.pool = new TenantPool({ connectionString: config.DATABASE_URL, max: config.cloud ? 20 : 10 });
+    // On Vercel many small instances share the database's connection limit.
+    const max = config.serverless ? 5 : config.cloud ? 20 : 10;
+    this.pool = new TenantPool({ connectionString: config.DATABASE_URL, max, idleTimeoutMillis: config.serverless ? 5_000 : 10_000 });
+    // Lets Vercel close idle connections before it suspends the instance.
+    if (config.serverless) attachDatabasePool(this.pool);
   }
 
   async onApplicationShutdown(): Promise<void> {
     await this.pool.end();
+  }
+}
+
+/** Any constant: identifies the migration lock among the database's advisory locks. */
+const MIGRATION_LOCK = 7_340_412_019;
+
+/**
+ * Migrations under a database-wide lock. On Vercel two instances may start at
+ * once; the second waits, then finds nothing left to apply.
+ */
+async function migrateLocked(pool: pg.Pool): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("select pg_advisory_lock($1)", [MIGRATION_LOCK]);
+    try {
+      await migrate(drizzle(client, { schema }), { migrationsFolder: MIGRATIONS });
+    } finally {
+      await client.query("select pg_advisory_unlock($1)", [MIGRATION_LOCK]);
+    }
+  } finally {
+    client.release();
   }
 }
 
@@ -58,7 +84,7 @@ async function assertRlsApplies(db: Database): Promise<void> {
         const db = drizzle(holder.pool, { schema });
         // Applied on every boot, idempotently: updating a self-hosted install
         // is "pull the new image and restart", with no manual migration step.
-        await migrate(db, { migrationsFolder: MIGRATIONS });
+        await migrateLocked(holder.pool);
         if (config.cloud) await assertRlsApplies(db);
         return db;
       },

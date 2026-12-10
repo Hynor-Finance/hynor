@@ -19,7 +19,9 @@ import { TenantInterceptor } from "./db/tenant.ts";
 import { HealthController } from "./health/health.controller.ts";
 import { LogoController } from "./logos/logo.controller.ts";
 import { LogoService } from "./logos/logo.service.ts";
+import { CronController } from "./market/cron.controller.ts";
 import { MarketService } from "./market/market.service.ts";
+import { MarketPulseInterceptor } from "./market/pulse.interceptor.ts";
 import { PortfolioController } from "./portfolio/portfolio.controller.ts";
 import { PortfolioService } from "./portfolio/portfolio.service.ts";
 import { TerminalService } from "./market/terminal.service.ts";
@@ -47,6 +49,7 @@ class ConfigModule {}
     PortfolioController,
     LogoController,
     TerminalController,
+    CronController,
   ],
   providers: [
     AuthService,
@@ -76,6 +79,8 @@ class ConfigModule {}
     // Cloud only: private routes need an active subscription (402 otherwise).
     { provide: APP_GUARD, useClass: SubscriptionGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
+    // Serverless: signed-in requests start due market syncs (`MarketService.pulse`).
+    { provide: APP_INTERCEPTOR, useClass: MarketPulseInterceptor },
     { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

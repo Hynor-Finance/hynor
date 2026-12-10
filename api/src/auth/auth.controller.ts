@@ -104,7 +104,7 @@ export class AuthController {
   async setup(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const input = parseBody(SetupBody, body);
     // One install, one owner: any number of setup attempts is suspicious.
-    this.attempts.check("setup");
+    await this.attempts.check("setup");
     this.cookies.setSession(response, await this.auth.setup(input, clientMeta(request)));
     return { status: "authenticated" as const };
   }
@@ -116,7 +116,7 @@ export class AuthController {
   async signup(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const input = parseBody(SetupBody, body);
     // Per address too: a forged IP must not let one address be hammered.
-    this.attempts.check(`signup:${input.email}`);
+    await this.attempts.check(`signup:${input.email}`);
     this.cookies.setSession(response, await this.auth.signup(input, clientMeta(request)));
     return { status: "authenticated" as const };
   }
@@ -127,7 +127,7 @@ export class AuthController {
   @Post("login")
   async login(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const { email: address, password } = parseBody(LoginBody, body);
-    this.attempts.check(`login:${address}`);
+    await this.attempts.check(`login:${address}`);
     const result = await this.auth.login(address, password, clientMeta(request));
 
     if (result.status === "mfa_required") {
@@ -169,7 +169,7 @@ export class AuthController {
   @Post("account/delete")
   async deleteAccount(@Auth() { user }: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) response: Response) {
     const { password } = parseBody(DeleteBody, body);
-    this.attempts.check(`delete:${user.id}`);
+    await this.attempts.check(`delete:${user.id}`);
     await this.auth.deleteAccount(user, password, () => this.billing.cancelFor(user.id));
     this.cookies.clearSession(response);
     return { status: "deleted" as const };
@@ -185,7 +185,7 @@ export class AuthController {
   @Post("password")
   async changePassword(@Auth() auth: AuthContext, @Body() body: unknown) {
     const { currentPassword, newPassword: next } = parseBody(PasswordBody, body);
-    this.attempts.check(`password:${auth.user.id}`);
+    await this.attempts.check(`password:${auth.user.id}`);
     await this.auth.changePassword(auth, currentPassword, next);
     return { status: "updated" as const };
   }
@@ -201,7 +201,7 @@ export class AuthController {
   @Post("mfa/enable")
   async mfaEnable(@Auth() auth: AuthContext, @Body() body: unknown) {
     const { code: value } = parseBody(CodeBody, body);
-    this.attempts.check(`mfa-enable:${auth.user.id}`);
+    await this.attempts.check(`mfa-enable:${auth.user.id}`);
     return this.auth.enableMfa(auth, value);
   }
 
@@ -210,7 +210,7 @@ export class AuthController {
   @Post("mfa/disable")
   async mfaDisable(@Auth() auth: AuthContext, @Body() body: unknown) {
     const { password, code: value } = parseBody(DisableBody, body);
-    this.attempts.check(`mfa-disable:${auth.user.id}`);
+    await this.attempts.check(`mfa-disable:${auth.user.id}`);
     await this.auth.disableMfa(auth, password, value);
     return { status: "disabled" as const };
   }

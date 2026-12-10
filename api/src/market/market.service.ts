@@ -3,7 +3,17 @@ import { and, desc, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle
 
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
-import { assets, dividendSources, entries, marketDividends, marketQuotes, marketSeries, marketSplits } from "../db/schema.ts";
+import { background } from "../common/background.ts";
+import {
+  assets,
+  dividendSources,
+  entries,
+  jobLeases,
+  marketDividends,
+  marketQuotes,
+  marketSeries,
+  marketSplits,
+} from "../db/schema.ts";
 import { withoutTenant } from "../db/tenant.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
@@ -35,6 +45,8 @@ const CLOUD_SESSION_INTERVAL_MS = 60_000;
 /** Cloud only: held crypto priced from Binance, around the clock. */
 const CRYPTO_LIVE_MS = 60_000;
 const IDLE_INTERVAL_MS = 30 * 60_000;
+/** Serverless: how often one instance asks the database whether a sync is due. */
+const PULSE_GATE_MS = 20_000;
 /** Intraday charts are fetched on demand and kept this long. */
 const INTRADAY_TTL_MS = 2 * 60_000;
 /** Days re-fetched before the last stored one: sources revise recent closes. */
@@ -108,6 +120,11 @@ const BENCHMARKS: { key: string; provider: Provider; remoteId: string }[] = [
  * container and pg-boss a dependency, both to coordinate workers that do not
  * exist. Overlapping runs are coalesced in memory (`sync` while one is
  * running schedules exactly one more).
+ *
+ * **Serverless (Vercel):** no timers — an instance lives only around requests.
+ * Signed-in traffic calls `pulse`; the instance that wins the job's lease in
+ * `job_leases` syncs after its response (`background`). With nobody using the
+ * dashboard nothing runs, except the daily Vercel Cron (`cron.controller.ts`).
  */
 @Injectable()
 export class MarketService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -119,6 +136,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   private cryptoTimer: NodeJS.Timeout | undefined;
   private running: Promise<void> | null = null;
   private rerun = false;
+  private lastPulse = 0;
   private readonly intradayCache = new Map<string, { expires: number; data: Promise<Intraday | null> }>();
   private readonly searchCache = new Ttl<TickerSuggestion[]>(10 * 60_000);
   private readonly priceCache = new Ttl<PriceOn>(10 * 60_000);
@@ -147,6 +165,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
       this.logger.log("Cotações desligadas (MARKET_DATA=off).");
       return;
     }
+    if (this.config.serverless) return;
     this.schedule(5_000);
     if (this.config.cloud) {
       this.cryptoTimer = setInterval(() => void withoutTenant(() => this.syncCryptoLive()), CRYPTO_LIVE_MS);
@@ -210,9 +229,48 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
   /** A new asset or a manual refresh: sync shortly, coalescing bursts. */
   refreshSoon(): void {
     if (!this.enabled) return;
+    if (this.config.serverless) {
+      background(this.sync());
+      return;
+    }
     clearTimeout(this.soon);
     this.soon = setTimeout(() => void this.sync(), 1_500);
     this.soon.unref?.();
+  }
+
+  /**
+   * Serverless: a signed-in request went by. At most every `PULSE_GATE_MS` per
+   * instance, asks the database whether the sync (and, in the Cloud, the live
+   * crypto prices) are due, and runs whichever this instance wins.
+   */
+  pulse(): void {
+    if (!this.enabled || !this.config.serverless) return;
+    const now = Date.now();
+    if (now - this.lastPulse < PULSE_GATE_MS) return;
+    this.lastPulse = now;
+    background(
+      withoutTenant(async () => {
+        if (await this.claim("market-sync", this.nextDelay())) await this.sync();
+        if (this.config.cloud && (await this.claim("crypto-live", CRYPTO_LIVE_MS))) await this.syncCryptoLive();
+      }).catch((error: unknown) => this.logger.warn(`Pulso falhou: ${error instanceof Error ? error.message : error}`)),
+    );
+  }
+
+  /**
+   * Takes the job if its last run started more than `intervalMs` ago. One
+   * statement: of two instances asking at once, exactly one gets the row back.
+   */
+  private async claim(name: string, intervalMs: number): Promise<boolean> {
+    const rows = await this.db
+      .insert(jobLeases)
+      .values({ name, startedAt: new Date() })
+      .onConflictDoUpdate({
+        target: jobLeases.name,
+        set: { startedAt: sql`now()` },
+        setWhere: sql`${jobLeases.startedAt} < now() - make_interval(secs => ${intervalMs / 1000})`,
+      })
+      .returning({ name: jobLeases.name });
+    return rows.length > 0;
   }
 
   sync(): Promise<void> {

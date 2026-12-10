@@ -174,10 +174,57 @@ Faça tudo primeiro numa *sandbox* (chaves `_test_`), com o cartão de teste
 
 ## Operação do Cloud
 
-Fora deste repositório, num repositório privado de infraestrutura (`Hynor-Finance/cloud-infra`):
-servidor, domínio, HTTPS, `pg_dump` diário cifrado fora do servidor, monitoramento e os
-segredos (`APP_SECRET`, chaves do provedor de pagamento). Aqui fica só o que o produto
-precisa para rodar nos dois modos.
+O Cloud roda na **Vercel**, com o Postgres da **Neon** contratado pelo Marketplace da
+Vercel. Um projeto só, com dois *services* (`vercel.json`, Services em beta):
+
+| Service | Raiz | O que é |
+| --- | --- | --- |
+| `web` | `.` | O painel Next.js |
+| `api` | `api/` | A API NestJS, compilada pelo `tsc` (`dist/main.js`), como uma Vercel Function |
+
+`/api/*` vai direto para o `api`; o resto, para o `web`. O `proxy.ts` do painel não vê
+`/api` na Vercel. Cada deploy publica os dois juntos.
+
+### O que muda numa função serverless
+
+A API sabe que está na Vercel pela variável `VERCEL` (`config.serverless`):
+
+- **Cotações sem relógio.** Uma instância só vive em volta das requisições. Cada
+  requisição de alguém logado chama `MarketService.pulse`; a instância que ganha a vez
+  em `job_leases` (um UPDATE atômico) sincroniza depois de responder (`waitUntil`).
+  Ninguém usando, nada roda — fora o Cron diário, `GET /api/market/cron` às 22h UTC,
+  autenticado por `CRON_SECRET`, que garante o histórico. O plano Hobby só permite Cron
+  diário; com o painel aberto, as cotações seguem o intervalo de sempre.
+- **Tentativas de login no banco** (`auth_attempts`): em memória, cada instância teria a
+  sua contagem.
+- **Migrations com trava** (`pg_advisory_lock`): duas instâncias subindo juntas não
+  aplicam a mesma migration duas vezes.
+- **Pool pequeno** (5 conexões) e `attachDatabasePool`, para não esgotar a Neon.
+- **Conexão direta, nunca o pooler.** O PgBouncer da Neon (modo transação) pode rodar
+  duas consultas da mesma conexão em servidores diferentes e separar o `app.user_id` da
+  consulta que ele protege. A API usa `DATABASE_URL_UNPOOLED` quando existe e, no Cloud,
+  recusa subir com um endereço `-pooler`.
+
+O limite por IP (`@nestjs/throttler`) continua em memória, por instância: é só um freio.
+A proteção que importa, por e-mail e por conta, é a do banco.
+
+### Variáveis na Vercel
+
+| Variável | Valor |
+| --- | --- |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | Postas pela integração da Neon |
+| `APP_SECRET` | `openssl rand -hex 32`. Guardar fora da Vercel também |
+| `APP_URL` | `https://app.usehynor.com` |
+| `HYNOR_EDITION` | `cloud` |
+| `BILLING_PROVIDER` | `stripe` |
+| `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | Ver "Stripe" |
+| `CRON_SECRET` | `openssl rand -hex 32` |
+| `TRUST_PROXY_HOPS` | `1` (o padrão) |
+
+### Plano
+
+Hobby (grátis) enquanto ninguém paga: **ele proíbe uso comercial**. Antes da primeira
+assinatura, passar para o Pro.
 
 Pendências antes de cobrar de alguém: termos de uso, política de privacidade (LGPD),
-emissão de nota fiscal e a conta Stripe ativada para produção.
+emissão de nota fiscal e plano Pro na Vercel.

@@ -53,8 +53,10 @@ async function bootstrap() {
   app.setGlobalPrefix("api");
   app.enableShutdownHooks();
 
-  await app.listen(config.API_PORT, "0.0.0.0");
-  Logger.log(`API ouvindo na porta ${config.API_PORT}`, "Bootstrap");
+  // On Vercel the runtime hands requests to whatever port it assigns.
+  const port = config.serverless && process.env.PORT ? Number(process.env.PORT) : config.API_PORT;
+  await app.listen(port, "0.0.0.0");
+  Logger.log(`API ouvindo na porta ${port}`, "Bootstrap");
 }
 
 bootstrap().catch((error: unknown) => {
