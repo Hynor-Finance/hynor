@@ -19,6 +19,7 @@
   <img src="https://img.shields.io/badge/NestJS-12-002E36?logo=nestjs&logoColor=white" alt="NestJS 12" />
   <img src="https://img.shields.io/badge/PostgreSQL-17-002E36?logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
   <img src="https://img.shields.io/badge/idioma-pt--BR-4FD76A" alt="Interface em português" />
+  <a href="https://buymeacoffee.com/usehynor"><img src="https://img.shields.io/badge/apoie-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Apoie no Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
@@ -149,6 +150,17 @@ Antes de dar qualquer tarefa por concluída: `npm run check` (typecheck, lint, t
 | API | NestJS 12 + Drizzle ORM, em `api/` |
 | Banco | PostgreSQL 17 |
 | Distribuição | Docker Compose |
+
+## Apoie o projeto
+
+O Hynor é grátis e de código aberto, sem anúncios e sem venda de dados. Se ele te ajuda a
+organizar a carteira, um café ajuda a pagar hospedagem, fontes de dados e as horas de
+desenvolvimento.
+
+<a href="https://buymeacoffee.com/usehynor"><img src="https://img.buymeacoffee.com/button-api/?text=Apoie%20com%20um%20caf%C3%A9&emoji=%E2%98%95&slug=usehynor&button_colour=B6F23C&font_colour=002E36&font_family=Inter&outline_colour=002E36&coffee_colour=002E36" alt="Apoie com um café no Buy Me a Coffee" height="48" /></a>
+
+Outras formas de ajudar: dar uma estrela no repositório, abrir issues com bugs e ideias,
+ou assinar o [Hynor Cloud](https://usehynor.com/precos/).
 
 ## Licença
 
