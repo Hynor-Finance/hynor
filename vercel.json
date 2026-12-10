@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "gru1"
+  ],
   "services": {
     "web": {
       "root": ".",
@@ -18,8 +21,23 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ],
-  "crons": [{ "path": "/api/market/cron", "schedule": "0 22 * * *" }]
+  "crons": [
+    {
+      "path": "/api/market/cron",
+      "schedule": "0 22 * * *"
+    }
+  ]
 }

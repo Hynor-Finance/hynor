@@ -103,10 +103,13 @@ export type Config = z.infer<typeof schema> & {
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  // Neon on Vercel sets both. The pooled one (PgBouncer, transaction mode) may
-  // run two statements of the same checkout on different server connections,
-  // which would split `app.user_id` from the query it scopes (`db/tenant.ts`).
-  const parsed = schema.safeParse({ ...env, DATABASE_URL: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL });
+  // `HYNOR_DATABASE_URL` first: on Neon the integration's own role has
+  // BYPASSRLS, so the Cloud connects as a role of its own (`docs/12-cloud.md`).
+  // Then the direct connection the integration sets: the pooled one (PgBouncer,
+  // transaction mode) may run two statements of the same checkout on different
+  // server connections, splitting `app.user_id` from the query it scopes.
+  const databaseUrl = env.HYNOR_DATABASE_URL || env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
+  const parsed = schema.safeParse({ ...env, DATABASE_URL: databaseUrl });
 
   if (!parsed.success) {
     const lines = parsed.error.issues.map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`);
