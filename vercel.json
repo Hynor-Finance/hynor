@@ -10,7 +10,7 @@
     },
     "api": {
       "root": "api",
-      "buildCommand": "npm run build",
+      "buildCommand": "npm run build:vercel",
       "entrypoint": "vercel.js",
       "functions": {
         "vercel.js": {

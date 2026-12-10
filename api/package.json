@@ -13,7 +13,8 @@
     "start": "node dist/listen.js",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "build:vercel": "npm run build && node scripts/bundle-vercel.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -38,6 +39,7 @@
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "typescript": "~5.9"
   }
 }
