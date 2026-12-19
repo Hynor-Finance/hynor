@@ -34,6 +34,8 @@ services:
       APP_SECRET: ${APP_SECRET:?Defina APP_SECRET no .env}
       APP_URL: ${APP_URL:-http://localhost:3000}
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       MARKET_DATA: ${MARKET_DATA:-on}
       # Edição local: sem planos nem cobrança, tudo liberado.
       BILLING_PROVIDER: none

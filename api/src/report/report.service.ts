@@ -9,6 +9,7 @@ import { ConferenceService } from "../conference/conference.service.ts";
 import { ConsentService } from "../consent/consent.service.ts";
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
+import { withoutTenant } from "../db/tenant.ts";
 import {
   accounts,
   authorizations,
@@ -55,6 +56,7 @@ function bounds(period: string) {
 @Injectable()
 export class ReportService {
   private readonly logger = new Logger("Relatório");
+  private timer?: NodeJS.Timeout;
 
   constructor(
     @Inject(DB) private readonly db: Database,
@@ -66,6 +68,26 @@ export class ReportService {
     @Inject(PortfolioService) private readonly portfolio: PortfolioService,
     @Inject(InvestimentosConferencia) private readonly investimentos: InvestimentosConferencia,
   ) {}
+
+  /**
+   * Outside Vercel (the local edition) nobody calls `/reports/cron`, so the
+   * API runs the same task itself, hourly. It is idempotent: one delivery per
+   * person and month, retried with the same idempotency key.
+   */
+  onApplicationBootstrap(): void {
+    if (this.config.serverless || !this.config.RESEND_API_KEY || !this.config.MAIL_FROM) return;
+    const run = () =>
+      void withoutTenant(() => this.cron()).catch((error: unknown) =>
+        this.logger.warn(`Rotina do relatório falhou: ${error instanceof Error ? error.message : String(error)}`),
+      );
+    this.timer = setInterval(run, 60 * 60_000);
+    this.timer.unref?.();
+    setTimeout(run, 60_000).unref?.();
+  }
+
+  onApplicationShutdown(): void {
+    clearInterval(this.timer);
+  }
 
   private async inputs(userId: string, period: string): Promise<ReportInput> {
     const today = this.portfolio.today();
