@@ -69,6 +69,11 @@ docker compose up -d
 
 Abra <http://localhost:3000> e crie a sua conta. Finanças e Investimentos vêm liberados, sem assinatura.
 
+Ou peça para a sua IA: um assistente com acesso ao terminal, como o [Claude Code](https://claude.com/claude-code), faz os
+passos acima por você.
+
+> Instale a Hynor no meu computador: https://github.com/Hynor-Finance/hynor
+
 Opcionais, no `.env`:
 
 - `ANTHROPIC_API_KEY`: liga o assistente, que explica em texto os números já conferidos. Sem chave, a Hynor mostra os mesmos

@@ -117,7 +117,7 @@ function AccountModal({ onClose, initial }: { onClose: () => void; initial?: Ban
         <MoneyInput label="Limite do cheque especial" value={overdraft} onChange={setOverdraft} hint="Mostrado, nunca somado ao disponível." />
         <div className="flex flex-col gap-3 sm:col-span-2">
           <Check label="Participa do orçamento" checked={inBudget} onChange={setInBudget} />
-          <Check label="Participa da previsão de saldo e do livre para investir" checked={inProjection} onChange={setInProjection} />
+          <Check label="Participa da previsão de saldo e da margem" checked={inProjection} onChange={setInProjection} />
           <Check label="Participa do patrimônio" checked={inNetWorth} onChange={setInNetWorth} />
         </div>
         <div className="sm:col-span-2">

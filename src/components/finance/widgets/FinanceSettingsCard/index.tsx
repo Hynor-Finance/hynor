@@ -29,7 +29,7 @@ function Form({ initial }: { initial: FinanceSettings }) {
         label="Saldo mínimo protegido"
         value={minimum}
         onChange={setMinimum}
-        hint="O que precisa ficar nas contas em qualquer dia. O “livre para investir” e o “livre para gastar” descontam este valor."
+        hint="O que precisa ficar nas contas em qualquer dia. A margem desconta este valor."
       />
       <Select label="Meses para o custo de vida médio" value={window} onChange={setWindow} hint="Usado na reserva de emergência e nos indicadores.">
         {[1, 2, 3, 6, 12].map((n) => (

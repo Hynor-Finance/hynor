@@ -128,7 +128,7 @@ export function CashflowView() {
 
       <Card className="flex flex-col gap-4 lg:col-span-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-16 font-medium">Livre para investir</h2>
+          <h2 className="text-16 font-medium">Margem</h2>
           <Badge>{income ? "com receitas" : "sem novas entradas"}</Badge>
         </div>
         {data ? (

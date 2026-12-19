@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { FlowHistoryChart } from "@/components/finance/charts";
-import { Badge, Bar, KindIcon, Money, PRIMARY, Swatch, brDate, centsOf, decimalOf, directionOf, monthLabel, monthShort, monthStartOf, percentOf, shortDate, today } from "@/components/finance/kit";
+import { Badge, Bar, KindIcon, Money, PRIMARY, Swatch, centsOf, decimalOf, directionOf, monthLabel, monthShort, monthStartOf, percentOf, shortDate, today } from "@/components/finance/kit";
 import { TransactionModal } from "@/components/finance/TransactionModal";
 import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -95,57 +95,6 @@ export function CapacityTable({ data }: { data: CapacityBreakdown }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-export function CapacityCard({ className }: { className?: string }) {
-  const query = useOverview();
-  const [scenario, setScenario] = useState<"without" | "with">("without");
-  return (
-    <Widget title="Livre para investir" query={query} className={className} skeleton={<Lines count={6} />} action={<WidgetLink href="/financas/fluxo">Detalhes</WidgetLink>}>
-      {(data) => {
-        const cap = scenario === "with" ? data.capacity.withIncome : data.capacity.withoutIncome;
-        return (
-          <div className="flex flex-1 flex-col gap-4">
-            <SegmentedControl
-              label="Cenário"
-              options={[
-                { value: "without", label: "Sem novas entradas" },
-                { value: "with", label: "Com receitas previstas" },
-              ]}
-              value={scenario}
-              onChange={setScenario}
-            />
-            <div>
-              <p className="text-34 font-semibold">
-                <Money value={cap.capacity} />
-              </p>
-              <p className="text-13 text-text-muted mt-1">
-                até {brDate(cap.horizon)}, sem deixar nenhum dia abaixo do mínimo protegido.
-              </p>
-              {cap.deficit && (
-                <p className="text-13 text-down mt-2" data-sensitive>
-                  Faltam <Money value={cap.deficit.amount} tone={false} /> em {brDate(cap.deficit.date)}.
-                </p>
-              )}
-            </div>
-            <CapacityTable data={cap} />
-            <div className="border-border mt-auto flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
-              <span className="text-13 text-text-muted">Livre para gastar</span>
-              <span className="text-14 font-medium">
-                <Money value={data.spending.free} />
-                {data.spending.dailyAllowance && (
-                  <span className="text-12 text-text-muted ms-2 font-normal">
-                    · <Money value={data.spending.dailyAllowance} tone={false} />/dia por {data.spending.daysLeft} dias
-                  </span>
-                )}
-              </span>
-              <p className="text-12 text-text-muted basis-full">Gastar e investir saem da mesma base: um aporte reduz o que sobra para gastar.</p>
-            </div>
-          </div>
-        );
-      }}
-    </Widget>
   );
 }
 
@@ -406,7 +355,7 @@ export function Onboarding() {
         <h2 className="text-18 font-medium">Comece cadastrando suas contas</h2>
         <p className="text-14 text-text-muted mt-1 max-w-[60ch]">
           Conta corrente, poupança, carteira digital ou dinheiro, com o saldo de hoje. Depois, cartões de crédito, contas fixas e
-          o salário: a previsão e o “livre para investir” passam a funcionar.
+          o salário: a previsão e a margem passam a funcionar.
         </p>
       </div>
       <Link href="/financas/contas" className={PRIMARY}>
