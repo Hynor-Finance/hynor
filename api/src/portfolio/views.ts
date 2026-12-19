@@ -9,7 +9,7 @@
  */
 
 import { CLASS_AVATAR, CLASS_LABEL, ASSET_CLASSES, type AssetClass } from "./asset-classes.ts";
-import { amount, formatFixed, formatTrimmed, MONEY, percent, PRICE, QTY } from "./decimal.ts";
+import { amount, formatFixed, formatTrimmed, MONEY, percent, PRICE, QTY } from "../common/decimal.ts";
 import { averagePrice, chronological, replay, valueOf, valueSeries, type Holding, type LedgerEntry } from "./ledger.ts";
 import { openLots, redemptionTax, TAX_EXEMPT, type Terms } from "./fixed-income.ts";
 import { addDays as addCalendarDays, markPrice, type Mark, type PriceBook } from "./performance.ts";

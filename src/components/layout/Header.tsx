@@ -1,6 +1,6 @@
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { Logo } from "@/components/layout/Logo";
-import { Notifications } from "@/components/layout/Notifications";
+import { ProductNotifications } from "@/components/layout/ProductNotifications";
 import { PrivacyToggle } from "@/components/layout/PrivacyToggle";
 import { cn } from "@/lib/cn";
 
@@ -87,7 +87,7 @@ export function Header({
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3 xl:justify-self-end">
         {action}
 
-        <Notifications className={ICON_BUTTON} />
+        <ProductNotifications className={ICON_BUTTON} />
 
         <CommandPalette className={ICON_BUTTON} />
 

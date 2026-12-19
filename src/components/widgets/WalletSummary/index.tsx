@@ -46,7 +46,7 @@ function PriceNote({ wallet }: { wallet: Wallet }) {
 
   let text: string;
   if (status.data && !status.data.enabled) {
-    text = "Cotações desligadas nesta instalação: cada ativo vale o último preço lançado.";
+    text = "Cotações desligadas: cada ativo vale o último preço lançado.";
   } else if (wallet.priceSource === "last-trade") {
     text = "Avaliado pelo último preço lançado de cada ativo. As cotações aparecem após a próxima atualização.";
   } else {

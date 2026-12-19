@@ -10,6 +10,14 @@ import { MODEL_PORTFOLIOS } from "@/content/model-portfolios";
 import { put, remove, request, send } from "@/lib/api/transport";
 import type {
   AssetClass,
+  InvestConferencia,
+  StatementPreview,
+  Vinculo,
+  VinculoSimulation,
+  AssistantAnswer,
+  Authorization,
+  MonthlyReport,
+  ReportOverview,
   PriceOnDate,
   FundLookup,
   GoalProgress,
@@ -143,6 +151,37 @@ export function restoreBackup(password: string, backup: unknown): Promise<Restor
   return send<RestoreResult>("/wallet/backup/restore", { password, backup });
 }
 
+export function fetchInvestConferencia(): Promise<InvestConferencia> {
+  return request<InvestConferencia>("/investments/conferencia");
+}
+export function previewStatement(body: { broker: string; fileName: string; encoding: "text" | "base64"; content: string }): Promise<StatementPreview> {
+  return send<StatementPreview>("/investments/statements/preview", body);
+}
+export function importStatement(body: { broker: string; fileName: string; encoding: "text" | "base64"; content: string }) {
+  return send<{ importId: string | null; created: number; repeated: boolean; period: { start: string; end: string } }>("/investments/statements", body);
+}
+export function undoStatement(id: string) {
+  return remove<{ ok: true }>(`/investments/statements/${id}`);
+}
+export function confirmCredit(body: { eventId: string; amount: string; date: string; note?: string | null }) {
+  return send<{ ok: true }>("/investments/proventos/confirm", body);
+}
+export function unconfirmCredit(eventId: string) {
+  return send<{ ok: true }>("/investments/proventos/unconfirm", { eventId });
+}
+export function acceptInvestIssue(id: string, lineId?: string) {
+  return send<{ ok: true }>(`/investments/conferencia/issues/${id}/accept`, { lineId: lineId ?? null });
+}
+export function decideInvestIssue(id: string, action: "resolve" | "dismiss" | "defer", body: { until?: string } = {}) {
+  return send<unknown>(`/conference/issues/${id}/${action}`, body);
+}
+export function undoInvestLink(id: string) {
+  return send<unknown>(`/conference/links/${id}/undo`, {});
+}
+export function saveTolerance(tolerance: number): Promise<InvestorPlan> {
+  return put<InvestorPlan>("/plan/tolerance", { tolerance });
+}
+
 export function saveTargets(targets: TargetSliceInput[]): Promise<InvestorPlan> {
   return put<InvestorPlan>("/plan/targets", { targets });
 }
@@ -270,4 +309,39 @@ export function fetchTerminalAssets(universe: TerminalUniverse): Promise<Termina
 
 export function fetchTerminalPerformance(symbol: string, assetClass: TerminalClass): Promise<TerminalPerformance | null> {
   return request<TerminalPerformance | null>(`/terminal/performance?${query({ symbol, assetClass })}`);
+}
+
+export function fetchVinculo(): Promise<Vinculo> {
+  return request<Vinculo>("/vinculo");
+}
+export function enableVinculo(): Promise<Vinculo> {
+  return send<Vinculo>("/vinculo/enable", {});
+}
+export function disableVinculo() {
+  return send<{ enabled: boolean; kept: number; closed: number }>("/vinculo/disable", {});
+}
+export function simulateAporte(body: { amount: string; date: string }): Promise<VinculoSimulation> {
+  return send<VinculoSimulation>("/vinculo/simulate", body);
+}
+export function acceptVinculoIssue(id: string, depositId?: string) {
+  return send<Vinculo>(`/vinculo/issues/${id}/accept`, { depositId: depositId ?? null });
+}
+
+export function fetchReports(): Promise<ReportOverview> {
+  return request<ReportOverview>("/reports");
+}
+export function fetchReport(id: string): Promise<MonthlyReport> {
+  return request<MonthlyReport>(`/reports/${id}`);
+}
+export function fetchAuthorizations(): Promise<Authorization[]> {
+  return request<Authorization[]>("/authorizations");
+}
+export function grantAuthorization(kind: "assistant" | "email-summary"): Promise<Authorization[]> {
+  return send<Authorization[]>(`/authorizations/${kind}/grant`, {});
+}
+export function revokeAuthorization(kind: "assistant" | "email-summary") {
+  return send<{ list: Authorization[]; canceled: number }>(`/authorizations/${kind}/revoke`, {});
+}
+export function askAssistant(question: string): Promise<AssistantAnswer> {
+  return send<AssistantAnswer>("/assistant/ask", { question });
 }

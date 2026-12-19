@@ -10,7 +10,7 @@
  * literals.
  */
 
-import { amount, divRound, MONEY, PRICE, QTY, rescale } from "./decimal.ts";
+import { amount, divRound, MONEY, PRICE, QTY, rescale } from "../common/decimal.ts";
 
 /**
  * Internal scale for cost and result: quantity × price, exact. Rounding the

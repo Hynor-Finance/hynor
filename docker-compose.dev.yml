@@ -1,9 +1,36 @@
-# Desenvolvimento: só o Postgres, exposto em 127.0.0.1:5432, para rodar
-# `npm run dev` (dashboard) e `npm run dev --prefix api` fora do Docker.
+# Desenvolvimento: só o Postgres, em 127.0.0.1:5434.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+#   docker compose -f docker-compose.dev.yml up -d
+#   cp .env.dev.example .env    # e preencha APP_SECRET
+#   npm run dev --prefix api   # API em :4000
+#   npm run dev                # painel em :3000
+#
+# Nome de projeto e volume próprios: nunca abre o volume de outro Hynor desta
+# máquina (o projeto `hynor` antigo usa `hynor_pgdata`).
+#
+# A API recusa conectar como superusuário (RLS não valeria). O script de
+# init cria o papel `app`, dono do banco, sem SUPERUSER e sem BYPASSRLS.
+
+name: hynor-platform-dev
 
 services:
   postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-dev
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - platform_pgdata:/var/lib/postgresql/data
+      - ./scripts/dev/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  platform_pgdata:
+    name: hynor-platform-dev-pgdata

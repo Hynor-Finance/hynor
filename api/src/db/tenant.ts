@@ -1,7 +1,7 @@
 /**
  * Whose data the current request may touch, for Row-Level Security.
  *
- * `TenantInterceptor` runs each authenticated request inside `tenantScope`.
+ * `TenantInterceptor` (`tenant.interceptor.ts`) runs each authenticated request inside `tenantScope`.
  * `TenantPool` reads the scope when a query or transaction asks for a
  * connection — in the caller's own async context, never in pg-pool's — and
  * writes it to the Postgres session as `app.user_id` before anything else runs
@@ -14,17 +14,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import {
-  type CallHandler,
-  type ExecutionContext,
-  Injectable,
-  type NestInterceptor,
-} from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
 import pg from "pg";
-import { Observable } from "rxjs";
 
-import { IS_PUBLIC } from "../auth/public.ts";
 
 const storage = new AsyncLocalStorage<string>();
 
@@ -77,24 +68,5 @@ export class TenantPool extends pg.Pool {
       return client;
     };
     return run() as never;
-  }
-}
-
-type AuthedRequest = { auth?: { user: { id: string } } };
-
-/**
- * Scopes every private request to its user. Registered globally in
- * `app.module.ts`. Public routes (login, sign-up) stay unscoped even with a
- * session cookie: signing in to another account must still find it.
- */
-@Injectable()
-export class TenantInterceptor implements NestInterceptor {
-  constructor(private readonly reflector: Reflector) {}
-
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()]);
-    const userId = context.switchToHttp().getRequest<AuthedRequest>().auth?.user.id;
-    if (isPublic || !userId) return next.handle();
-    return new Observable((subscriber) => tenantScope(userId, () => next.handle().subscribe(subscriber)));
   }
 }

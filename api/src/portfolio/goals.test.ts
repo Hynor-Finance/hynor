@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { MONEY, parseFixed, PRICE, QTY } from "./decimal.ts";
+import { MONEY, parseFixed, PRICE, QTY } from "../common/decimal.ts";
 import { buildGoalProgress, monthsUntil, netFlows } from "./goals.ts";
 import type { LedgerEntry } from "./ledger.ts";
 

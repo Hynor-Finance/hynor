@@ -29,7 +29,7 @@
 
 import { parseTitle, titleName } from "../common/tesouro-titles.ts";
 import { CLASS_LABEL, type AssetClass } from "./asset-classes.ts";
-import { amount, divRound, formatFixed, formatTrimmed, MONEY, PRICE, QTY } from "./decimal.ts";
+import { amount, divRound, formatFixed, formatTrimmed, MONEY, PRICE, QTY } from "../common/decimal.ts";
 import { chronological, type LedgerEntry } from "./ledger.ts";
 import type { AssetRow } from "./views.ts";
 

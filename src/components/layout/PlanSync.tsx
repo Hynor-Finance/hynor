@@ -73,7 +73,11 @@ export function PlanSync() {
       timer = setTimeout(() => {
         lastSaved.current = json;
         saveTargets(state.targets)
-          .then((saved) => client.setQueryData(queryKeys.plan, saved))
+          .then((saved) => {
+            client.setQueryData(queryKeys.plan, saved);
+            // A meta gravada é meta confirmada: a conferência passa a comparar.
+            void client.invalidateQueries({ queryKey: queryKeys.conferencia });
+          })
           .catch(() => {
             // Fica no dispositivo; a próxima mudança tenta de novo.
             lastSaved.current = null;

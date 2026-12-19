@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { GridSlot } from "@/components/layout/GridSlot";
 import { ResizeHandle } from "@/components/layout/ResizeHandle";
-import { DividendsSummary } from "@/components/widgets/DividendsSummary";
+import { InvestConferenceCard } from "@/components/investimentos/conferencia";
 import { MarketHighlights } from "@/components/widgets/MarketHighlights";
 import { MarketSentiment } from "@/components/widgets/MarketSentiment";
 import { PortfolioCard } from "@/components/widgets/PortfolioCard";
@@ -110,7 +110,8 @@ export const CATALOG: WidgetEntry[] = [
     minSpan: 3,
   },
   // No lugar do antigo "Proteja seu patrimônio", que era só um enfeite.
-  { id: "dividends", title: "Proventos", render: DividendsSummary, minHeight: 200, maxHeight: 420 },
+  // A conferência dos proventos (REV05 p. 19): previsto, conferido no extrato e o que falta.
+  { id: "dividends", title: "Conferência", render: InvestConferenceCard, minHeight: 240, maxHeight: 560 },
   {
     id: "trading-activity",
     title: "Atividade de negociação",

@@ -10,7 +10,7 @@ import { useHydrateStores } from "@/stores/hydrate";
 import "@/hooks/install-app";
 
 /** Telas que existem justamente para quem não tem sessão. */
-const ACCESS_PAGES = new Set(["/entrar", "/configurar", "/criar-conta", "/assinatura"]);
+const ACCESS_PAGES = new Set(["/entrar", "/criar-conta", "/assinatura"]);
 
 /**
  * Sessão expirada ou revogada em outro aparelho: qualquer leitura que volte
@@ -21,7 +21,7 @@ function redirectOnUnauthorized(error: unknown) {
   if (!isApiError(error) || (error.status !== 401 && error.status !== 402)) return;
   if (typeof window === "undefined" || ACCESS_PAGES.has(window.location.pathname)) return;
 
-  // Hynor Cloud sem assinatura ativa: a conta e os dados seguem lá, só o painel espera.
+  // Sem assinatura ativa: a conta e os dados seguem lá, só o painel espera.
   if (error.status === 402) {
     // Full reload, like the 401 below: the page underneath was reading data.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

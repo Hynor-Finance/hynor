@@ -5,12 +5,14 @@ import { z } from "zod";
 
 import { ASSET_CLASSES } from "../portfolio/asset-classes.ts";
 import { LogoService } from "./logo.service.ts";
+import { RequiresModule } from "../billing/subscription.guard.ts";
 
 const Params = z.object({
   assetClass: z.enum(ASSET_CLASSES),
   symbol: z.string().trim().min(1).max(30),
 });
 
+@RequiresModule("investimentos")
 @Controller("logos")
 export class LogoController {
   constructor(private readonly logos: LogoService) {}

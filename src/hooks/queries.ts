@@ -53,9 +53,21 @@ import {
   fetchRecommendedPortfolios,
   fetchTradingActivity,
   fetchWallet,
+  fetchInvestConferencia,
+  fetchVinculo,
+  fetchReports,
+  fetchReport,
+  fetchAuthorizations,
+  askAssistant,
 } from "@/lib/api/resources";
+import { queryKeys as financeKeys } from "@/lib/finance-query-keys";
 import { queryKeys } from "@/lib/query-keys";
 import type {
+  InvestConferencia,
+  Vinculo,
+  Authorization,
+  MonthlyReport,
+  ReportOverview,
   BackupFile,
   RestoreResult,
   IncomeTaxReport,
@@ -271,6 +283,7 @@ function useInvalidateLedger() {
         queryKeys.performance.all,
         queryKeys.benchmarks.all,
         queryKeys.market.status,
+        queryKeys.conferencia,
       ].map((queryKey) => client.invalidateQueries({ queryKey })),
     );
 }
@@ -403,6 +416,43 @@ export function useHistory(): UseQueryResult<HistorySummary> {
 }
 
 /** Proventos fecham no mês: revalidar de minuto em minuto não muda nada. */
+/**
+ * Conferência de Investimentos. Roda a rotina no servidor; só uma mutação
+ * (extrato, confirmação, decisão) ou um lançamento muda o resultado.
+ */
+export function useInvestConferencia(): UseQueryResult<InvestConferencia> {
+  return useQuery({ queryKey: queryKeys.conferencia, queryFn: fetchInvestConferencia, staleTime: 5 * 60_000 });
+}
+
+/** Mutação da conferência: derruba conferência, proventos e plano juntos. */
+export function useConferenciaMutation<TVariables, TResult>(fn: (variables: TVariables) => Promise<TResult>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () =>
+      Promise.all(
+        [queryKeys.conferencia, queryKeys.dividends, queryKeys.plan, queryKeys.vinculo, financeKeys.finance.all].map((queryKey) => client.invalidateQueries({ queryKey })),
+      ),
+  });
+}
+
+/** O vínculo só existe no plano Conjunto: sem os dois produtos, nem busca. */
+export function useVinculo(enabled: boolean): UseQueryResult<Vinculo> {
+  return useQuery({ queryKey: queryKeys.vinculo, queryFn: fetchVinculo, staleTime: 5 * 60_000, enabled });
+}
+
+/** Mutação do vínculo: mexe nos dois produtos, então derruba os dois caches. */
+export function useVinculoMutation<TVariables, TResult>(fn: (variables: TVariables) => Promise<TResult>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () =>
+      Promise.all(
+        [queryKeys.vinculo, queryKeys.conferencia, financeKeys.finance.all].map((queryKey) => client.invalidateQueries({ queryKey })),
+      ),
+  });
+}
+
 export function useDividends(): UseQueryResult<DividendsReport> {
   return useQuery({
     queryKey: queryKeys.dividends,
@@ -558,4 +608,32 @@ export function useTerminalPerformance(symbol: string, assetClass: TerminalClass
     queryFn: () => fetchTerminalPerformance(symbol, assetClass),
     staleTime: 10 * 60_000,
   });
+}
+
+/** Relatório do mês e do anterior; montar é caro, então vale por alguns minutos. */
+export function useReports(): UseQueryResult<ReportOverview> {
+  return useQuery({ queryKey: queryKeys.reports, queryFn: fetchReports, staleTime: 5 * 60_000 });
+}
+
+export function useReport(id: string | null): UseQueryResult<MonthlyReport> {
+  return useQuery({ queryKey: queryKeys.report(id ?? ""), queryFn: () => fetchReport(id!), enabled: Boolean(id), staleTime: Infinity });
+}
+
+export function useAuthorizations(): UseQueryResult<Authorization[]> {
+  return useQuery({ queryKey: queryKeys.authorizations, queryFn: fetchAuthorizations, staleTime: 5 * 60_000 });
+}
+
+/** Conceder ou revogar mexe no relatório (envio) e no vínculo. */
+export function useAuthorizationMutation<TVariables, TResult>(fn: (variables: TVariables) => Promise<TResult>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () =>
+      Promise.all([queryKeys.authorizations, queryKeys.reports, queryKeys.vinculo].map((queryKey) => client.invalidateQueries({ queryKey }))),
+  });
+}
+
+/** Pergunta ao assistente: não fica em cache, cada pergunta é uma chamada. */
+export function useAskAssistant() {
+  return useMutation({ mutationFn: askAssistant });
 }

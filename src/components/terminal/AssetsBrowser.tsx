@@ -704,7 +704,7 @@ export function AssetsBrowser() {
     <div className="gap-gutter grid grid-cols-1 xl:grid-cols-12">
       <Card className="min-w-0 xl:col-span-9">
         <Link
-          href="/terminal"
+          href="/investimentos/terminal"
           className="text-13 text-text-muted hover:text-text mb-2 inline-flex items-center gap-1.5"
         >
           <ArrowLeft className="size-3.5" aria-hidden />

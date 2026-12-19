@@ -292,7 +292,7 @@ export function AssetPanel({
         <EmptyState
           icon={LineChart}
           title={`Sem cotação para ${selection.symbol}`}
-          description="A fonte não reconheceu o ativo, ou as cotações estão desligadas nesta instalação."
+          description="A fonte não reconheceu o ativo, ou as cotações estão fora do ar."
         />
       ) : (
         <>

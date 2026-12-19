@@ -160,7 +160,7 @@ export function assetMenuItems(
     {
       label: "Ver lançamentos",
       icon: List,
-      onSelect: () => navigate(`/historico?ativo=${encodeURIComponent(symbol)}`),
+      onSelect: () => navigate(`/investimentos/historico?ativo=${encodeURIComponent(symbol)}`),
     },
   ];
 }

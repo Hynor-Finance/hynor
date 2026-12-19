@@ -150,7 +150,7 @@ export function BenchmarkComparison({ className }: { className?: string }) {
           <EmptyState
             icon={CloudOff}
             title="Cotações desligadas"
-            description="Esta instalação roda com MARKET_DATA=off: sem cotações, não há CDI nem Ibovespa para comparar."
+            description="Cotações desligadas (MARKET_DATA=off): sem CDI nem Ibovespa para comparar."
           />
         ) : (
           <EmptyState

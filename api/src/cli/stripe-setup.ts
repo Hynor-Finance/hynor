@@ -1,10 +1,10 @@
 /**
- * Prepares a Stripe account for Hynor Cloud. Safe to run again: it finds what
+ * Prepares a Stripe account for the Hynor subscriptions. Safe to run again: it finds what
  * already exists and only creates or fixes what is missing.
  *
  *   STRIPE_API_KEY=sk_test_… node dist/cli/stripe-setup.js [--webhook https://app.usehynor.com/api/billing/webhook]
  *
- * Creates the "Hynor Cloud" product, the monthly and yearly prices in BRL
+ * Creates one product per offer (Finanças, Investimentos, Conjunto), the monthly and yearly prices in BRL
  * (lookup keys in `billing/stripe.ts`), the Customer Portal configuration and,
  * with `--webhook`, the webhook endpoint with exactly the events the API reads.
  *
@@ -14,10 +14,8 @@
 
 import Stripe from "stripe";
 
-import { PLANS, type Plan } from "../billing/plans.ts";
-import { STRIPE_LOOKUP_KEYS, STRIPE_PORTAL_METADATA, STRIPE_WEBHOOK_EVENTS } from "../billing/stripe.ts";
-
-const PRODUCT_ID = "hynor_cloud";
+import { OFFERS, OFFER_INFO, PLANS, SUBSCRIPTION_PLANS, type Offer, type Plan } from "../billing/plans.ts";
+import { STRIPE_LOOKUP_KEYS, STRIPE_PORTAL_METADATA, STRIPE_PRODUCT_IDS, STRIPE_WEBHOOK_EVENTS } from "../billing/stripe.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -30,35 +28,21 @@ function cents(amount: string): number {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
 }
 
-/**
- * The product: the one the prices with our lookup keys already belong to (it
- * may have been created by hand in the Stripe Dashboard), else `hynor_cloud`.
- */
-async function product(stripe: Stripe): Promise<string> {
-  const { data } = await stripe.prices.list({ lookup_keys: Object.values(STRIPE_LOOKUP_KEYS), limit: 10 });
-  const existing = data.map((price) => (typeof price.product === "string" ? price.product : price.product.id));
-  const owner = existing[0];
-  if (owner) {
-    if (existing.some((id) => id !== owner)) {
-      fail(`Os preços ${Object.values(STRIPE_LOOKUP_KEYS).join(" e ")} estão em produtos diferentes. Deixe os dois no mesmo produto.`);
-    }
-    console.log(`✓ Produto ${owner} já existe (dos preços com as chaves de pesquisa).`);
-    return owner;
-  }
+/** The offer's product (`hynor_financas`…), created or reactivated if needed. */
+async function product(stripe: Stripe, offer: Offer): Promise<string> {
+  const id = STRIPE_PRODUCT_IDS[offer];
+  const { label, description } = OFFER_INFO[offer];
+  const name = `Hynor ${label}`;
   try {
-    const found = await stripe.products.retrieve(PRODUCT_ID);
-    if (!found.active) await stripe.products.update(PRODUCT_ID, { active: true });
-    console.log(`✓ Produto ${PRODUCT_ID} já existe.`);
+    const found = await stripe.products.retrieve(id);
+    if (!found.active || found.name !== name) await stripe.products.update(id, { active: true, name, description });
+    console.log(`✓ Produto ${id} já existe.`);
   } catch (error) {
     if (!(error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing")) throw error;
-    await stripe.products.create({
-      id: PRODUCT_ID,
-      name: "Hynor Cloud",
-      description: "Painel de investimentos Hynor, hospedado e atualizado pela Hynor.",
-    });
-    console.log(`+ Produto ${PRODUCT_ID} criado.`);
+    await stripe.products.create({ id, name, description });
+    console.log(`+ Produto ${id} criado.`);
   }
-  return PRODUCT_ID;
+  return id;
 }
 
 /** One price per plan. Prices never change in place: a new amount is a new price that takes over the lookup key. */
@@ -83,14 +67,14 @@ async function price(stripe: Stripe, productId: string, plan: Plan): Promise<str
     recurring: { interval },
     lookup_key: lookupKey,
     transfer_lookup_key: true,
-    nickname: `Hynor Cloud ${label}`,
+    nickname: `Hynor ${label}`,
   });
   if (current?.active) await stripe.prices.update(current.id, { active: false });
   console.log(`+ Preço ${lookupKey} criado: R$ ${amount}/${interval === "year" ? "ano" : "mês"}.`);
   return created.id;
 }
 
-async function portal(stripe: Stripe, productId: string, prices: string[], appUrl: string): Promise<void> {
+async function portal(stripe: Stripe, products: { product: string; prices: string[] }[], appUrl: string): Promise<void> {
   const features: Stripe.BillingPortal.ConfigurationCreateParams.Features = {
     customer_update: { enabled: true, allowed_updates: ["email", "name"] },
     invoice_history: { enabled: true },
@@ -107,11 +91,12 @@ async function portal(stripe: Stripe, productId: string, prices: string[], appUr
     subscription_update: {
       enabled: true,
       default_allowed_updates: ["price"],
-      products: [{ product: productId, prices }],
+      // Switching between Finanças, Investimentos and Conjunto is a plan change.
+      products,
       proration_behavior: "create_prorations",
     },
   };
-  const business_profile = { headline: "Hynor Cloud — gerencie a sua assinatura" };
+  const business_profile = { headline: "Hynor — gerencie a sua assinatura" };
   const default_return_url = `${appUrl}/perfil`;
 
   const { data } = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
@@ -122,7 +107,7 @@ async function portal(stripe: Stripe, productId: string, prices: string[], appUr
     return;
   }
   const created = await stripe.billingPortal.configurations.create({
-    name: "Hynor Cloud",
+    name: "Hynor",
     features,
     business_profile,
     default_return_url,
@@ -151,7 +136,7 @@ async function webhook(stripe: Stripe, url: string): Promise<void> {
     enabled_events,
     // Payloads in the shape the SDK's types describe, whatever the account default is.
     api_version: Stripe.API_VERSION,
-    description: "Hynor Cloud",
+    description: "Hynor",
   });
   console.log(`+ Webhook criado: ${url}`);
   console.log(`\n  STRIPE_WEBHOOK_SECRET=${created.secret}\n`);
@@ -170,9 +155,15 @@ async function main() {
   const stripe = new Stripe(key, { maxNetworkRetries: 2, appInfo: { name: "Hynor setup" } });
   console.log(`Conta Stripe em modo ${key.includes("_live_") ? "PRODUÇÃO" : "teste"}.\n`);
 
-  const productId = await product(stripe);
-  const prices = [await price(stripe, productId, "cloud-monthly"), await price(stripe, productId, "cloud-yearly")];
-  await portal(stripe, productId, prices, appUrl);
+  const products: { product: string; prices: string[] }[] = [];
+  for (const offer of OFFERS) {
+    const productId = await product(stripe, offer);
+    const plans = SUBSCRIPTION_PLANS.filter((plan) => PLANS[plan].offer === offer);
+    const prices: string[] = [];
+    for (const plan of plans) prices.push(await price(stripe, productId, plan));
+    products.push({ product: productId, prices });
+  }
+  await portal(stripe, products, appUrl);
   if (webhookUrl) await webhook(stripe, webhookUrl);
   else console.log("\nSem --webhook: em desenvolvimento use `stripe listen --forward-to localhost:3000/api/billing/webhook`.");
 }

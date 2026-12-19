@@ -23,15 +23,13 @@ export function LoginForm() {
   const loginWithCode = useLoginWithCode();
 
   const [step, setStep] = useState<"credentials" | "code">("credentials");
-  const cloud = status.data?.edition === "cloud";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
 
-  // Instalacao nova vai para a configuracao; quem ja esta logado, para o painel.
+  // Quem ja esta logado vai para o painel.
   useEffect(() => {
-    if (status.data?.needsSetup) router.replace("/configurar");
-    else if (status.data?.authenticated) router.replace("/");
+    if (status.data?.authenticated) router.replace("/");
   }, [status.data, router]);
 
   function proceed(outcome: LoginOutcome) {
@@ -128,30 +126,19 @@ export function LoginForm() {
         </button>
       </form>
 
-      {cloud ? (
-        <p className="text-14 text-text-muted mt-6">
-          Ainda não tem conta?{" "}
-          <Link href="/criar-conta" className="text-text font-medium underline-offset-4 hover:underline">
-            Criar conta
-          </Link>
-        </p>
-      ) : null}
+      <p className="text-14 text-text-muted mt-6">
+        Ainda não tem conta?{" "}
+        <Link href="/criar-conta" className="text-text font-medium underline-offset-4 hover:underline">
+          Criar conta
+        </Link>
+      </p>
 
-      {/* Sem e-mail para mandar link: na instalação própria a troca é feita no servidor (docs/10). */}
+      {/* Ainda sem e-mail para mandar link: o suporte confirma a conta e libera uma senha nova. */}
       <details className="group mt-6">
         <summary className="text-14 text-text-muted hover:text-text w-fit cursor-pointer list-none transition-colors">
           Esqueceu a senha?
         </summary>
-        {cloud ? (
-          <p className="text-13 text-text-muted mt-3">Fale com o suporte do Hynor Cloud: confirmamos que a conta é sua e liberamos uma senha nova.</p>
-        ) : (
-          <div className="text-13 text-text-muted mt-3">
-            <p>Troque pelo servidor onde o Hynor está instalado, na pasta da instalação:</p>
-            <code className="border-border bg-surface-sunken text-text text-12 mt-2 block rounded-field border px-3 py-2.5 break-words">
-              docker compose exec api node dist/cli/reset-password.js
-            </code>
-          </div>
-        )}
+        <p className="text-13 text-text-muted mt-3">Fale com o suporte do Hynor: confirmamos que a conta é sua e liberamos uma senha nova.</p>
       </details>
     </div>
   );

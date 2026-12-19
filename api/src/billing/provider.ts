@@ -44,7 +44,7 @@ const NOT_YET = "O pagamento online ainda não está disponível. Fale com o sup
  * `node dist/cli/subscription.js`. The interim until a provider is chosen.
  */
 export class ManualBillingProvider implements BillingProvider {
-  readonly name = "manual";
+  readonly name: string = "manual";
 
   checkout(): Promise<{ url: string; providerCustomerId: string }> {
     return Promise.reject(new ServiceUnavailableException(NOT_YET));
@@ -61,6 +61,14 @@ export class ManualBillingProvider implements BillingProvider {
   cancel(): Promise<void> {
     return Promise.resolve();
   }
+}
+
+/**
+ * The local edition (self-hosted): no plans, no payment, every module open.
+ * `BillingService` checks `name === "none"` and skips the subscription row.
+ */
+export class NoBillingProvider extends ManualBillingProvider {
+  override readonly name = "none";
 }
 
 export const BILLING_PROVIDER = Symbol("BILLING_PROVIDER");

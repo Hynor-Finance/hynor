@@ -16,7 +16,7 @@ import {
 } from "../db/schema.ts";
 import { withoutTenant } from "../db/tenant.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
-import { divRound, formatTrimmed, parseFixed, PRICE } from "../portfolio/decimal.ts";
+import { divRound, formatTrimmed, parseFixed, PRICE } from "../common/decimal.ts";
 import { addDays, PriceBook, toSeries, type SeriesPoints } from "../portfolio/performance.ts";
 import { MarketClient } from "./client.ts";
 import { coupons, parseTesouro, parseTitle, TESOURO_URL } from "./tesouro.ts";
@@ -39,10 +39,9 @@ import {
   type YahooQuote,
 } from "./sources.ts";
 
-/** How often to sync: during the B3 session (Cloud: every minute), and outside it. */
-const SESSION_INTERVAL_MS = 2 * 60_000;
-const CLOUD_SESSION_INTERVAL_MS = 60_000;
-/** Cloud only: held crypto priced from Binance, around the clock. */
+/** How often to sync: every minute during the B3 session, and outside it. */
+const SESSION_INTERVAL_MS = 60_000;
+/** Held crypto priced from Binance, around the clock. */
 const CRYPTO_LIVE_MS = 60_000;
 const IDLE_INTERVAL_MS = 30 * 60_000;
 /** Serverless: how often one instance asks the database whether a sync is due. */
@@ -167,10 +166,8 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     }
     if (this.config.serverless) return;
     this.schedule(5_000);
-    if (this.config.cloud) {
-      this.cryptoTimer = setInterval(() => void withoutTenant(() => this.syncCryptoLive()), CRYPTO_LIVE_MS);
-      this.cryptoTimer.unref?.();
-    }
+    this.cryptoTimer = setInterval(() => void withoutTenant(() => this.syncCryptoLive()), CRYPTO_LIVE_MS);
+    this.cryptoTimer.unref?.();
   }
 
   onApplicationShutdown(): void {
@@ -215,7 +212,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     const now = this.saoPauloNow();
     const inSession = now.weekday >= 1 && now.weekday <= 5 && now.minutes >= 9 * 60 + 45 && now.minutes <= 18 * 60 + 45;
     if (!inSession) return IDLE_INTERVAL_MS;
-    return this.config.cloud ? CLOUD_SESSION_INTERVAL_MS : SESSION_INTERVAL_MS;
+    return SESSION_INTERVAL_MS;
   }
 
   private schedule(delay: number): void {
@@ -251,7 +248,7 @@ export class MarketService implements OnApplicationBootstrap, OnApplicationShutd
     background(
       withoutTenant(async () => {
         if (await this.claim("market-sync", this.nextDelay())) await this.sync();
-        if (this.config.cloud && (await this.claim("crypto-live", CRYPTO_LIVE_MS))) await this.syncCryptoLive();
+        if (await this.claim("crypto-live", CRYPTO_LIVE_MS)) await this.syncCryptoLive();
       }).catch((error: unknown) => this.logger.warn(`Pulso falhou: ${error instanceof Error ? error.message : error}`)),
     );
   }

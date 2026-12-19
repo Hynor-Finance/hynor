@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { MONEY, parseFixed, QTY } from "./decimal.ts";
+import { MONEY, parseFixed, QTY } from "../common/decimal.ts";
 import {
   canPrice,
   cashTerms,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { formatFixed, MONEY, parseFixed, PRICE, QTY } from "./decimal.ts";
+import { formatFixed, MONEY, parseFixed, PRICE, QTY } from "../common/decimal.ts";
 import type { LedgerEntry } from "./ledger.ts";
 import {
   cdiFactorSeries,

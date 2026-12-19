@@ -14,7 +14,7 @@ import {
 } from "@/components/widgets/PositionsTable/AddEntryModal";
 import { AssetsTable } from "@/components/widgets/PositionsTable/AssetsTable";
 import { ShareVsTarget } from "@/components/widgets/PositionsTable/ShareVsTarget";
-import { useWallet } from "@/hooks/queries";
+import { usePlan, useWallet } from "@/hooks/queries";
 import { ASSET_CLASS_ORDER, labelOf } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatShare } from "@/lib/format";
@@ -74,7 +74,10 @@ export function PositionsTable({ className }: { className?: string }) {
    * configuracao — e e o que traz para a lista a classe que tem meta e ainda
    * nao tem posicao nenhuma.
    */
-  const targets = useTargetAllocationStore((state) => state.targets);
+  const storeTargets = useTargetAllocationStore((state) => state.targets);
+  // Só a meta que a pessoa gravou é meta (REV05 I02). Sem ela, a lista é a composição.
+  const confirmed = Boolean(usePlan().data?.targetsConfirmedAt);
+  const targets = confirmed ? storeTargets : [];
 
   /** Todos fechados na abertura: a lista abre como a composicao da carteira. */
   const [open, setOpen] = useState<ReadonlySet<AssetClass>>(new Set());
@@ -99,7 +102,7 @@ export function PositionsTable({ className }: { className?: string }) {
   return (
     <Widget<Wallet>
       title={count === undefined ? "Meus ativos" : `Meus ativos (${count})`}
-      action={<WidgetLink href="/historico">Ver histórico</WidgetLink>}
+      action={<WidgetLink href="/investimentos/historico">Ver histórico</WidgetLink>}
       query={query}
       skeleton={<PositionsSkeleton />}
       className={className}

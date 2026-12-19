@@ -1,4 +1,4 @@
-/** Assinatura do Hynor Cloud. Numa instalação própria, `/billing` só diz a edição. */
+/** A assinatura da conta: plano, acesso e produtos liberados. */
 
 import { http } from "@/lib/api/http";
 import type { Billing, CloudPlan } from "@/types/domain";

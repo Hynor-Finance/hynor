@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import Stripe from "stripe";
 
-import { eventFromSubscription, PAST_DUE_GRACE_DAYS, StripeBillingProvider } from "./stripe.ts";
+import { eventFromSubscription, PAST_DUE_GRACE_DAYS, planOfPrice, STRIPE_LOOKUP_KEYS, StripeBillingProvider } from "./stripe.ts";
 
 const start = Date.UTC(2026, 11, 1) / 1000;
 const end = Date.UTC(2027, 0, 1) / 1000;
@@ -23,12 +23,12 @@ function subscription(overrides: Partial<Stripe.Subscription> = {}, interval: "m
   } as unknown as Stripe.Subscription;
 }
 
-test("active pays until the end of the period, plan from the interval", () => {
+test("active pays until the end of the period; a price without our key counts as Conjunto", () => {
   const event = eventFromSubscription(subscription({}, "year"));
   assert.deepEqual(event, {
     providerCustomerId: "cus_1",
     providerSubscriptionId: "sub_1",
-    plan: "cloud-yearly",
+    plan: "personal-yearly",
     status: "active",
     currentPeriodEnd: new Date(end * 1000),
   });
@@ -114,3 +114,11 @@ test("one-time checkouts and risk alerts change nothing", async () => {
   const dispute = await signed(client, { id: "evt_4", type: "charge.dispute.created", data: { object: { id: "dp_1" } } });
   assert.equal(await stripe.parseWebhook(dispute.body, dispute.headers), null);
 });
+
+test("the plan comes from the price's lookup key", () => {
+  assert.equal(planOfPrice({ lookup_key: "hynor_financas_monthly", recurring: null }), "financas-monthly");
+  assert.equal(planOfPrice({ lookup_key: "hynor_investimentos_yearly", recurring: null }), "investimentos-yearly");
+  assert.equal(planOfPrice({ lookup_key: "hynor_personal_monthly", recurring: null }), "personal-monthly");
+  assert.equal(STRIPE_LOOKUP_KEYS["personal-yearly"], "hynor_personal_yearly");
+});
+

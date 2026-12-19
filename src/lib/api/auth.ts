@@ -14,10 +14,6 @@ export function fetchAccount(): Promise<Account> {
   return http<Account>("/auth/me");
 }
 
-export function setupOwner(input: { name: string; email: string; password: string }): Promise<LoginOutcome> {
-  return http<LoginOutcome>("/auth/setup", { body: input });
-}
-
 export function login(input: { email: string; password: string }): Promise<LoginOutcome> {
   return http<LoginOutcome>("/auth/login", { body: input });
 }
@@ -46,12 +42,12 @@ export function disableMfa(input: { password: string; code: string }): Promise<u
   return http("/auth/mfa/disable", { body: input });
 }
 
-/** Hynor Cloud: cria a conta com a assinatura pendente. */
+/** Cria a conta com a assinatura pendente. */
 export function signup(input: { name: string; email: string; password: string }): Promise<LoginOutcome> {
   return http<LoginOutcome>("/auth/signup", { body: input });
 }
 
-/** Hynor Cloud: apaga a conta e tudo nela. Pede a senha de novo. */
+/** Apaga a conta e tudo nela. Pede a senha de novo. */
 export function deleteAccount(password: string): Promise<unknown> {
   return http("/auth/account/delete", { body: { password } });
 }

@@ -1,8 +1,7 @@
 /**
  * Environment, validated once at boot.
  *
- * A self-hosted install is configured by someone editing `.env` by hand, so a
- * bad value has to stop the process with a message that says which line to
+ * A bad value stops the process with a message that says which variable to
  * fix — not surface later as a 500 on the login screen.
  */
 
@@ -52,23 +51,19 @@ const schema = z.object({
 
   /**
    * Quotes and benchmarks from the free sources (Yahoo Finance, CoinGecko,
-   * Banco Central). `off` makes the install fully offline: positions keep the
+   * Banco Central). `off` is for development offline: positions keep the
    * last price entered, and CDI/Ibovespa comparisons are unavailable.
    */
   MARKET_DATA: z.enum(["on", "off"], "MARKET_DATA deve ser on ou off.").default("on"),
 
   /**
-   * `self-hosted`: one owner per install, created at `/configurar`.
-   * `cloud`: open sign-up, one subscription per account, tenant isolation
-   * enforced by the database too (`docs/12-cloud.md`).
-   */
-  HYNOR_EDITION: z.enum(["self-hosted", "cloud"], "HYNOR_EDITION deve ser self-hosted ou cloud.").default("self-hosted"),
-
-  /**
-   * Payment provider for Cloud subscriptions: `manual` (activated from the
+   * `none` is the local edition: no plans, every module open (the default, so
+   * a fresh install just works). The Cloud sets `manual` (activated from the
    * CLI) or `stripe` (`docs/12-cloud.md`, "Stripe").
    */
-  BILLING_PROVIDER: z.enum(["manual", "stripe"], "BILLING_PROVIDER deve ser manual ou stripe.").default("manual"),
+  BILLING_PROVIDER: z.enum(["none", "manual", "stripe"], "BILLING_PROVIDER deve ser none, manual ou stripe.")
+    // On Vercel (the Cloud) an unset value must never open everything.
+    .default(process.env.VERCEL ? "manual" : "none"),
 
   /** Restricted key (`rk_…`) with only the permissions listed in `docs/12-cloud.md`. */
   STRIPE_API_KEY: z.preprocess(
@@ -84,6 +79,18 @@ const schema = z.object({
    */
   CRON_SECRET: z.preprocess(blankAsAbsent, z.string().min(16, "CRON_SECRET precisa de pelo menos 16 caracteres.").optional()),
 
+  /**
+   * The assistant (F6). Without a key it still answers, with the standard
+   * message built from the validated numbers (`assistant/guard.ts`).
+   */
+  ANTHROPIC_API_KEY: z.preprocess(blankAsAbsent, z.string().min(20).optional()),
+  ASSISTANT_MODEL: z.string().default("claude-opus-5-5"),
+  /** Monthly summary by e-mail (Resend). Without both, reports stay in the app and deliveries wait. */
+  RESEND_API_KEY: z.preprocess(blankAsAbsent, z.string().startsWith("re_", "RESEND_API_KEY deve começar com re_.").optional()),
+  MAIL_FROM: z.preprocess(blankAsAbsent, z.string().min(3).optional()),
+  /** Only for tests against a local fake; production uses Resend's own address. */
+  MAIL_API_URL: z.url().default("https://api.resend.com"),
+
   /** Signing secret of the webhook endpoint (`whsec_…`). */
   STRIPE_WEBHOOK_SECRET: z.preprocess(
     blankAsAbsent,
@@ -94,7 +101,6 @@ const schema = z.object({
 export type Config = z.infer<typeof schema> & {
   appOrigin: string;
   secureCookies: boolean;
-  cloud: boolean;
   /**
    * Running as a Vercel Function: no process outlives a request for long, so
    * nothing may hang on in-process timers (`market.service.ts`).
@@ -117,14 +123,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const appUrl = new URL(parsed.data.APP_URL);
-  const cloud = parsed.data.HYNOR_EDITION === "cloud";
-  // Paying customers' sessions never travel over plain http.
-  if (cloud && appUrl.protocol !== "https:" && appUrl.hostname !== "localhost") {
-    throw new Error("Configuração inválida no .env:\n  - APP_URL: no Cloud o endereço precisa ser https://");
+  // Sessions never travel over plain http, except in development on localhost.
+  if (appUrl.protocol !== "https:" && appUrl.hostname !== "localhost") {
+    throw new Error("Configuração inválida no .env:\n  - APP_URL: o endereço precisa ser https:// (http só em localhost)");
   }
-  if (cloud && /-pooler\./.test(new URL(parsed.data.DATABASE_URL).hostname)) {
+  if (/-pooler\./.test(new URL(parsed.data.DATABASE_URL).hostname)) {
     throw new Error(
-      "Configuração inválida no .env:\n  - DATABASE_URL: no Cloud use a conexão direta, não a do pooler " +
+      "Configuração inválida no .env:\n  - DATABASE_URL: use a conexão direta, não a do pooler " +
         "(defina DATABASE_URL_UNPOOLED). Ver docs/12-cloud.md.",
     );
   }
@@ -139,9 +144,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...parsed.data,
     appOrigin: appUrl.origin,
     // Browsers drop `Secure` cookies on plain http — except on localhost.
-    // Deriving the flag from the URL keeps LAN installs over http working.
     secureCookies: appUrl.protocol === "https:",
-    cloud,
     serverless: Boolean(env.VERCEL),
   };
 }

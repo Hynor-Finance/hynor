@@ -1,8 +1,9 @@
+import { createHmac } from "node:crypto";
+
 import {
   ConflictException,
   Inject,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -10,7 +11,7 @@ import QRCode from "qrcode";
 
 import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
-import { loginChallenges, recoveryCodes, sessions, subscriptions, users, type User } from "../db/schema.ts";
+import { accountDeletions, loginChallenges, recoveryCodes, sessions, subscriptions, users, type User } from "../db/schema.ts";
 import { Cipher } from "./cipher.ts";
 import { decoyHash, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import {
@@ -21,6 +22,7 @@ import {
   RECOVERY_CODE_COUNT,
 } from "./tokens.ts";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp.ts";
+import { createPersonalWorkspace } from "../workspaces/personal.ts";
 
 const ISSUER = "Hynor";
 const CHALLENGE_MINUTES = 5;
@@ -50,47 +52,11 @@ export class AuthService {
     this.totpCipher = new Cipher(config.APP_SECRET, "totp-secret");
   }
 
-  // ------------------------------------------------------------- first run
-
-  async needsSetup(): Promise<boolean> {
-    // The Cloud has no install owner: everybody signs up.
-    if (this.config.cloud) return false;
-    const [row] = await this.db.select({ id: users.id }).from(users).limit(1);
-    return !row;
-  }
-
   /**
-   * Creates the owner account — only while there is no account at all.
-   *
-   * The advisory lock serializes concurrent attempts: two browsers racing on
-   * a fresh install would otherwise both see an empty table and both become
-   * owner.
-   */
-  async setup(input: { name: string; email: string; password: string }, meta: ClientMeta): Promise<IssuedSession> {
-    if (this.config.cloud) throw new NotFoundException("No Hynor Cloud a conta é criada em /criar-conta.");
-    const passwordHash = await hashPassword(input.password);
-
-    const user = await this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hynor:setup'))`);
-      const [existing] = await tx.select({ id: users.id }).from(users).limit(1);
-      if (existing) throw new ConflictException("A conta principal já foi criada. Entre com ela.");
-
-      const [created] = await tx
-        .insert(users)
-        .values({ name: input.name, email: input.email, passwordHash, role: "owner" })
-        .returning();
-      return created!;
-    });
-
-    return this.createSession(user.id, meta);
-  }
-
-  /**
-   * Cloud sign-up: a member account with a pending subscription. The unique
+   * Sign-up: a member account with a pending subscription. The unique
    * index on `users.email` settles two sign-ups racing for the same address.
    */
   async signup(input: { name: string; email: string; password: string }, meta: ClientMeta): Promise<IssuedSession> {
-    if (!this.config.cloud) throw new NotFoundException("Esta instalação não aceita cadastro.");
     const passwordHash = await hashPassword(input.password);
 
     const user = await this.db.transaction(async (tx) => {
@@ -101,6 +67,7 @@ export class AuthService {
         .returning();
       if (!created) throw new ConflictException("Já existe uma conta com este e-mail. Entre com ela.");
       await tx.insert(subscriptions).values({ userId: created.id });
+      await createPersonalWorkspace(tx, created.id);
       return created;
     });
 
@@ -114,13 +81,26 @@ export class AuthService {
    */
   /** `beforeDelete` runs only once the password checks out (the billing cancellation). */
   async deleteAccount(user: User, password: string, beforeDelete?: () => Promise<void>): Promise<void> {
-    if (!this.config.cloud) throw new NotFoundException("Numa instalação própria, apague o banco de dados.");
     if (!(await verifyPassword(password, user.passwordHash))) {
       throw new UnauthorizedException("A senha não confere.");
     }
     await beforeDelete?.();
-    // Every owned table cascades from users.
-    await this.db.delete(users).where(eq(users.id, user.id));
+    // The request and its fulfilment are recorded (p. 29) with no copy of the
+    // data: an HMAC of the id, so a repeated request is recognisable, and
+    // what stays elsewhere and why.
+    // One transaction: the record says "completed" only if the delete happened.
+    // Insert only, no RETURNING: the table is unreadable from a user session.
+    const requestedAt = new Date();
+    await this.db.transaction(async (tx) => {
+      // Every owned table cascades from users.
+      await tx.delete(users).where(eq(users.id, user.id));
+      await tx.insert(accountDeletions).values({
+        subjectHash: createHmac("sha256", this.config.APP_SECRET).update(`account-deletion:${user.id}`).digest("hex"),
+        requestedAt,
+        completedAt: new Date(),
+        retained: [{ what: "Registros de cobrança da assinatura", where: "Stripe", why: "Obrigação fiscal e contábil do pagamento já feito" }],
+      });
+    });
   }
 
   // ----------------------------------------------------------------- login

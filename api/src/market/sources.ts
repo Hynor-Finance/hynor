@@ -12,7 +12,7 @@
  * float arithmetic again.
  */
 
-import { divRound, formatFixed, parseFixed, rescale } from "../portfolio/decimal.ts";
+import { divRound, formatFixed, parseFixed, rescale } from "../common/decimal.ts";
 import type { AssetClass } from "../portfolio/asset-classes.ts";
 import { guessAssetClass } from "../portfolio/csv.ts";
 import { parseTitle, titleKey } from "../common/tesouro-titles.ts";

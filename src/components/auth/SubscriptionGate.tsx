@@ -2,32 +2,31 @@
 
 import { ArrowRight, Check, Download, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/StatusState";
 import { save, stamp } from "@/components/widgets/BackupCard";
 import { useLogout } from "@/hooks/auth";
-import { useBilling, useCheckout } from "@/hooks/billing";
+import { useBilling, useBillingPortal, useCheckout } from "@/hooks/billing";
 import { useDownloadBackup } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
 import { centsToDecimal, formatCurrency, toCents } from "@/lib/format";
-import type { Billing, CloudPlan } from "@/types/domain";
+import type { Billing, CloudPlan, Offer } from "@/types/domain";
 
 import { ACCESS_BUTTON, FormError, GHOST_BUTTON } from "./form";
 
 const INCLUDED = [
-  "Hospedagem, atualizações e HTTPS por nossa conta",
-  "Backup diário do banco, fora do servidor",
-  "Cotações a cada minuto no pregão (B3 com o atraso das fontes públicas)",
-  "Cripto pela Binance a cada minuto, 24 horas",
+  "Um login para os produtos do seu plano; troque de plano quando quiser",
+  "Hospedagem, atualizações, backup e HTTPS por nossa conta",
   "Conta isolada no banco de dados; baixe ou apague tudo quando quiser",
+  "Sem anúncios e sem venda de dados",
 ];
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
-type CloudBilling = Extract<Billing, { edition: "cloud" }>;
+type CloudBilling = Billing;
 
 /** Preço por mês do plano anual, em centavos inteiros: 129,90 / 12 → R$ 10,83. */
 function perMonth(amount: string, months: number): string {
@@ -61,19 +60,18 @@ function headline(billing: CloudBilling, confirming: boolean): { title: string; 
   if (billing.access === "expired") {
     return {
       title: "Sua assinatura terminou",
-      text: `${end ? `O acesso terminou em ${end}. ` : ""}Sua carteira continua guardada: assine de novo para voltar ao painel, ou baixe o backup.`,
+      text: `${end ? `O acesso terminou em ${end}. ` : ""}Seus dados continuam guardados: assine de novo para voltar ao painel, ou baixe o backup.`,
     };
   }
   return { title: "Escolha o seu plano", text: "Falta pouco. O painel abre assim que a assinatura estiver ativa." };
 }
 
 /**
- * `/assinatura`, Hynor Cloud. Para onde o painel manda quando a API responde
+ * `/assinatura`, serviço hospedado. Para onde o painel manda quando a API responde
  * 402. A conta e os dados seguem intactos: daqui dá para assinar, baixar o
- * backup ou sair. Numa instalação própria a tela não existe.
+ * backup ou sair.
  */
 export function SubscriptionGate() {
-  const router = useRouter();
   // Volta do pagamento (`?pagamento=confirmando`): espera o webhook ativar a assinatura.
   // No servidor é sempre false; o primeiro render dos dois lados é o esqueleto.
   const [returning] = useState(
@@ -83,13 +81,12 @@ export function SubscriptionGate() {
   const billing = useBilling({ untilAllowed: returning && !timedOut });
   const confirming = returning && !timedOut;
   const checkout = useCheckout();
+  const portal = useBillingPortal();
   const logout = useLogout();
   const download = useDownloadBackup();
-  const [plan, setPlan] = useState<CloudPlan>("cloud-yearly");
-
-  useEffect(() => {
-    if (billing.data?.edition === "self-hosted") router.replace("/");
-  }, [billing.data, router]);
+  const [offer, setOffer] = useState<Offer>("personal");
+  const [interval, setInterval] = useState<"monthly" | "yearly">("yearly");
+  const plan: CloudPlan = `${offer}-${interval}`;
 
   useEffect(() => {
     if (!returning) return;
@@ -97,7 +94,7 @@ export function SubscriptionGate() {
     return () => window.clearTimeout(timer);
   }, [returning]);
 
-  if (billing.isPending || billing.data?.edition === "self-hosted") {
+  if (billing.isPending) {
     return (
       <div role="status" aria-busy aria-label="Carregando assinatura" className="mt-12 space-y-4">
         <Skeleton className="h-10 w-2/3 rounded-full" />
@@ -117,10 +114,23 @@ export function SubscriptionGate() {
       <p className="text-14 text-text-muted mt-2">{text}</p>
 
       {data.allowed ? (
-        <Link href="/" className={`${ACCESS_BUTTON} mt-8`}>
-          Ir para o painel
-          <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
-        </Link>
+        <div className="mt-8 flex flex-col gap-3">
+          <Link href="/" className={ACCESS_BUTTON}>
+            Ir para o painel
+            <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
+          </Link>
+          {data.provider === "stripe" ? (
+            <button
+              type="button"
+              className={GHOST_BUTTON}
+              disabled={portal.isPending}
+              onClick={() => portal.mutate()}
+            >
+              {portal.isPending ? "Abrindo…" : "Trocar de plano ou forma de pagamento"}
+            </button>
+          ) : null}
+          <FormError error={portal.error} />
+        </div>
       ) : confirming ? (
         <div role="status" aria-live="polite" className="mt-8">
           <Skeleton className="h-12 rounded-full" />
@@ -133,11 +143,21 @@ export function SubscriptionGate() {
             checkout.mutate(plan);
           }}
         >
+          <SegmentedControl
+            label="Cobrança"
+            value={interval}
+            onChange={setInterval}
+            options={[
+              { value: "yearly", label: "Anual · 2 meses grátis" },
+              { value: "monthly", label: "Mensal" },
+            ]}
+          />
           <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">Plano</legend>
-            {(["cloud-yearly", "cloud-monthly"] as const).map((id) => {
-              const option = data.plans[id];
-              const selected = plan === id;
+            <legend className="sr-only">Produto</legend>
+            {(["personal", "financas", "investimentos"] as const).map((id) => {
+              const info = data.offers[id];
+              const option = data.plans[`${id}-${interval}`];
+              const selected = offer === id;
               return (
                 <label
                   key={id}
@@ -148,26 +168,27 @@ export function SubscriptionGate() {
                 >
                   <input
                     type="radio"
-                    name="plan"
+                    name="offer"
                     value={id}
                     checked={selected}
-                    onChange={() => setPlan(id)}
+                    onChange={() => setOffer(id)}
                     className="accent-[var(--color-text)] size-4"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="text-14 flex items-center gap-2 font-medium">
-                      {option.label}
-                      {option.interval === "year" ? (
-                        <span className="text-11 text-up bg-up/10 rounded-full px-2 py-0.5">2 meses grátis</span>
+                      {info.label}
+                      {id === "personal" ? (
+                        <span className="text-11 text-up bg-up/10 rounded-full px-2 py-0.5">os dois produtos</span>
                       ) : null}
                     </span>
+                    <span className="text-12 text-text-muted block">{info.description}</span>
                     <span className="text-12 text-text-muted block">
                       {option.interval === "year"
                         ? `${perMonth(option.amount, option.months)} por mês, cobrado uma vez por ano`
                         : "Cobrado todo mês, cancele quando quiser"}
                     </span>
                   </span>
-                  <span className="text-16 font-semibold tabular-nums">
+                  <span className="text-16 font-semibold whitespace-nowrap tabular-nums">
                     {formatCurrency(option.amount)}
                     <span className="text-12 text-text-muted font-normal">/{option.interval === "year" ? "ano" : "mês"}</span>
                   </span>
@@ -183,7 +204,7 @@ export function SubscriptionGate() {
         </form>
       )}
 
-      <ul className="mt-8 space-y-2" aria-label="O que o Hynor Cloud inclui">
+      <ul className="mt-8 space-y-2" aria-label="O que a assinatura inclui">
         {INCLUDED.map((item) => (
           <li key={item} className="text-13 text-text-muted flex gap-2">
             <Check size={16} strokeWidth={2} aria-hidden className="text-up mt-px shrink-0" />

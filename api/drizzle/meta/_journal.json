@@ -85,6 +85,62 @@
       "when": 1796930186311,
       "tag": "0011_coordination",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797694037286,
+      "tag": "0012_financas",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797695980084,
+      "tag": "0013_planos_por_produto",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797696070261,
+      "tag": "0014_espacos",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797697835950,
+      "tag": "0015_conferencia",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797700239335,
+      "tag": "0016_investimentos_conferido",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797701480646,
+      "tag": "0017_vinculo",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797702734336,
+      "tag": "0018_relatorio_assistente",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797704082243,
+      "tag": "0019_interesse",
+      "breakpoints": true
     }
   ]
 }

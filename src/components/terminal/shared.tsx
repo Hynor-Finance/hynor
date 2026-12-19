@@ -275,7 +275,7 @@ export function MiniTabs<T extends string>({
 
 /** Página própria do ativo. O símbolo vai codificado: "S&P 500" e "DÓLAR" também abrem. */
 export function assetHref(selection: Selection): string {
-  return `/terminal/ativo/${encodeURIComponent(selection.symbol)}?classe=${selection.assetClass}`;
+  return `/investimentos/terminal/ativo/${encodeURIComponent(selection.symbol)}?classe=${selection.assetClass}`;
 }
 
 /** Minilinha das tabelas: verde se o período subiu, vermelha se caiu. */

@@ -16,7 +16,7 @@ export function useBilling({ untilAllowed = false }: { untilAllowed?: boolean } 
     staleTime: 0,
     refetchInterval: (query) => {
       const data = query.state.data;
-      return untilAllowed && !(data?.edition === "cloud" && data.allowed) ? 2000 : false;
+      return untilAllowed && !data?.allowed ? 2000 : false;
     },
   });
 }

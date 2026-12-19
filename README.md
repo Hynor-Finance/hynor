@@ -5,11 +5,11 @@
   </picture>
 </p>
 
-<h3 align="center">Seu patrimônio, no seu servidor.</h3>
+<h3 align="center">Suas contas e seus investimentos, com o mês explicado.</h3>
 
 <p align="center">
-  Painel de investimentos <b>self-hosted</b> e de <b>código aberto</b>, feito para quem investe no Brasil.<br />
-  Carteira, proventos, imposto de renda e um terminal de mercado num lugar só, com dados públicos e sem mensalidade.
+  Finanças pessoais e investimentos num painel só, com cada número <b>conferido</b> no extrato.<br />
+  <b>Código aberto</b> e grátis no seu servidor, ou no <a href="https://usehynor.com/precos/">Hynor Cloud</a>, sem instalar nada.
 </p>
 
 <p align="center">
@@ -19,30 +19,40 @@
   <img src="https://img.shields.io/badge/NestJS-12-002E36?logo=nestjs&logoColor=white" alt="NestJS 12" />
   <img src="https://img.shields.io/badge/PostgreSQL-17-002E36?logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
   <img src="https://img.shields.io/badge/idioma-pt--BR-4FD76A" alt="Interface em português" />
-  <a href="https://buymeacoffee.com/usehynor"><img src="https://img.shields.io/badge/apoie-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Apoie no Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
   <a href="#instalação">Instalação</a> ·
-  <a href="#recursos">Recursos</a> ·
-  <a href="#privacidade-e-segurança">Privacidade</a> ·
-  <a href="./docs/10-self-hosting.md">Guia de self-hosting</a> ·
-  <a href="./docs">Documentação</a>
+  <a href="#o-que-ela-faz">O que ela faz</a> ·
+  <a href="./docs/edicao-local.md">Guia da edição local</a> ·
+  <a href="#já-usa-a-versão-anterior">Versão anterior</a> ·
+  <a href="https://usehynor.com">usehynor.com</a>
 </p>
 
 <p align="center">
-  <img src="docs/readme/inicio-light.webp" width="900" alt="Início do Hynor: performance da carteira, proventos, destaques do mercado e últimas atividades" />
+  <img src="docs/readme/financas-light.webp" width="900" alt="Início do Hynor Finanças: margem até o fim do mês seguinte, dia crítico, pendências e o aporte do mês" />
   <br />
-  <sub>Carteira de demonstração. Nenhum dado real.</sub>
+  <sub>Conta de demonstração. Nenhum dado real.</sub>
 </p>
 
-## Por que Hynor
+## O que ela faz
 
-Apps de finanças querem seus dados. Este não.
+**Finanças.** Quanto você pode gastar sem comprometer as contas: a margem até o fim do mês seguinte, o dia em que o saldo fica
+mais apertado e quais contas pesam nesse cálculo. Importe o extrato (OFX, CSV ou planilha) e a Hynor liga cada conta prevista ao
+que apareceu no banco, com a data até onde foi conferido.
 
-Não existe servidor do Hynor: existe o seu. Você roda o painel no seu computador ou
-servidor, e lançamentos, valores e quantidades nunca saem de lá. Para buscar cotações,
-a instalação envia só o código do ativo e datas, nunca nome, e-mail, quantidade ou valor.
+**Investimentos.** Carteira, rentabilidade, metas por classe, imposto de renda e um terminal de mercado com dados públicos. Os
+proventos previstos são comparados com o que entrou de fato no extrato da corretora.
+
+**Os dois juntos.** Com o vínculo ligado, a transferência do banco para a corretora é conferida nas duas pontas e conta uma vez
+só, como aporte, comparada com a sua meta e com a margem do mês.
+
+**Conferência.** O que não bate vira pendência, com uma ação sugerida. Nada muda sem você, tudo pode ser desfeito, e cada decisão
+fica registrada. No fim do mês, o relatório sai com data de corte e versão.
+
+<p align="center">
+  <img src="docs/readme/proventos-light.webp" width="900" alt="Proventos e aporte do mês: R$ 350,00 confirmados na corretora de uma meta de R$ 500,00" />
+</p>
 
 ## Instalação
 
@@ -51,121 +61,66 @@ Precisa só do [Docker](https://docs.docker.com/get-docker/).
 ```bash
 git clone https://github.com/Hynor-Finance/hynor.git
 cd hynor
-cp .env.example .env     # preencha POSTGRES_PASSWORD e APP_SECRET (openssl rand -hex 32)
+cp .env.example .env
+# preencha POSTGRES_PASSWORD, APP_DB_PASSWORD (openssl rand -hex 24) e APP_SECRET (openssl rand -hex 32)
 docker compose up -d
 ```
 
-Abra **http://localhost:3000** e crie a conta principal. Pronto.
+Abra <http://localhost:3000> e crie a sua conta. Finanças e Investimentos vêm liberados, sem assinatura.
 
-Para atualizar: `git pull && docker compose up -d --build`. Backup, acesso de outro
-aparelho e o modelo de segurança estão no [guia de self-hosting](./docs/10-self-hosting.md).
+Opcionais, no `.env`:
 
-### Ou peça para a sua IA
+- `ANTHROPIC_API_KEY`: liga o assistente, que explica em texto os números já conferidos. Sem chave, a Hynor mostra os mesmos
+  números, sem o texto.
+- `RESEND_API_KEY` e `MAIL_FROM`: liga o resumo mensal por e-mail.
+- `MARKET_DATA=off`: nada sai da instalação, nem para buscar cotações.
 
-Um assistente com acesso ao terminal, como o [Claude Code](https://claude.com/claude-code),
-faz os passos acima por você:
+Atualizar, fazer backup, abrir na rede local, redefinir senha: [guia da edição local](./docs/edicao-local.md).
 
-> Instale o Hynor no meu computador: https://github.com/Hynor-Finance/hynor
+## Grátis ou Cloud
 
-## Recursos
+|                                   | No seu servidor                      | [Hynor Cloud](https://usehynor.com/precos/) |
+| --------------------------------- | ------------------------------------ | ------------------------------------------- |
+| Finanças e Investimentos          | Completos                            | Por produto ou os dois juntos               |
+| Conferência, vínculo e relatório  | Incluídos                            | Incluídos                                   |
+| Assistente e resumo por e-mail    | Opcionais, com as suas chaves        | Incluídos                                   |
+| Hospedagem, backup e atualizações | Por sua conta                        | Por nossa conta, em São Paulo               |
+| Preço                             | R$ 0, sob AGPL-3.0                   | Assinatura (preços no lançamento)           |
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <b>Carteira</b><br />
-      Ações, FIIs, ETFs, BDRs, ações e REITs dos EUA, cripto, Tesouro Direto, CDB, LCI, LCA, fundos, previdência e caixa. Resultado realizado e não realizado, alocação por classe, rentabilidade contra CDI e Ibovespa (TWR e TIR).
-    </td>
-    <td width="50%" valign="top">
-      <b>Proventos</b><br />
-      Dividendos, JCP e rendimentos buscados na B3, com data-com, agenda do que vai cair, líquido de IR e histórico por ativo.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <b>Imposto de renda</b><br />
-      Apuração mensal de ações, FIIs e cripto, isenção dos R$ 20 mil, prejuízo a compensar, DARF e bens e direitos para a declaração anual.
-    </td>
-    <td valign="top">
-      <b>Terminal de mercado</b><br />
-      Screener e lista completa (IBOV, IBrA, SMLL, FIIs, ETFs, BDRs, ações e REITs dos EUA, cripto, índices), página de cada ativo, lista de acompanhamento e calendário econômico com Copom, IPCA, PIB e FOMC.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <b>Metas</b><br />
-      Distribuição-alvo por classe, renda passiva desejada e patrimônio por data, com o quanto falta.
-    </td>
-    <td valign="top">
-      <b>Do seu jeito</b><br />
-      Widgets arrastáveis, tema claro e escuro, modo privacidade que esconde os valores, importação por CSV e backup em um arquivo.
-    </td>
-  </tr>
-</table>
+## Privacidade
 
-<p align="center">
-  <img src="docs/readme/carteira-light.webp" width="49%" alt="Carteira" />
-  <img src="docs/readme/proventos-light.webp" width="49%" alt="Proventos" />
-  <img src="docs/readme/terminal-light.webp" width="49%" alt="Terminal de mercado" />
-  <img src="docs/readme/relatorios-light.webp" width="49%" alt="Imposto de renda" />
-</p>
+Na sua instalação, lançamentos, extratos e valores nunca saem do seu servidor. Para buscar cotações, sai só o código do ativo e
+datas. O assistente, se você ligar, recebe só totais já calculados, nunca extratos ou descrições. Sem telemetria, sem anúncios.
 
-## Dados de mercado
+## Já usa a versão anterior?
 
-Só fontes públicas e gratuitas, sem chave nem conta: **B3, Banco Central, Tesouro
-Transparente, CVM, IBGE, Yahoo Finance, Binance, CoinGecko e Federal Reserve**.
+Até a v0.4.1 a Hynor era um painel só de investimentos. Aquelas versões continuam publicadas nas
+[tags do repositório](https://github.com/Hynor-Finance/hynor/tags), com a mesma licença, e seguem funcionando.
 
-Quer zero tráfego externo? `MARKET_DATA=off` no `.env`: cada ativo passa a valer o
-último preço lançado e nenhum byte sai da instalação.
-
-## Privacidade e segurança
-
-| | |
-| --- | --- |
-| **2FA** | TOTP com qualquer app autenticador e 10 códigos de recuperação |
-| **Senhas** | scrypt (N=2¹⁷); sessões e códigos guardados só como SHA-256 |
-| **Chave do 2FA** | Cifrada com AES-256-GCM |
-| **Força bruta** | 10 tentativas por minuto por conta e por IP |
-| **Rede** | Só o painel publica porta, e só em `127.0.0.1`; API e banco na rede interna |
-| **Terceiros** | Só tickers e datas saem; logos passam pela API, nunca direto do navegador |
-
-Detalhes no [modelo de segurança](./docs/10-self-hosting.md#modelo-de-segurança).
+A versão nova é uma instalação separada (projeto `hynor-local` no Docker), então não mexe no banco da anterior. Para levar a
+carteira: na versão antiga, baixe o backup em **Perfil → Backup**; na nova, restaure o arquivo em **Perfil**. Mantenha uma cópia
+dos seus dados antes de qualquer mudança. Detalhes no [guia](./docs/edicao-local.md#vindo-da-versão-anterior).
 
 ## Desenvolvimento
 
 ```bash
-npm install && npm install --prefix api
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
-npm run dev --prefix api   # API em :4000 (lê o .env da raiz)
-npm run dev                # painel em http://localhost:3000
+npm install && (cd api && npm install)
+cp .env.dev.example .env                          # e preencha APP_SECRET
+docker compose -f docker-compose.dev.yml up -d    # Postgres local em 127.0.0.1:5434
+(cd api && npm run dev)                           # API em :4000
+npm run dev                                       # painel em :3000
+npm run check && (cd api && npm run typecheck && npm test)
 ```
 
-No `.env`, descomente `DATABASE_URL` e `API_INTERNAL_URL` da seção de desenvolvimento.
-Antes de dar qualquer tarefa por concluída: `npm run check` (typecheck, lint, testes e build).
+Web (Next.js) na raiz, API (NestJS, Drizzle, Postgres com RLS por conta) em `api/`. A conferência está descrita em
+[`docs/conferencia.md`](./docs/conferencia.md).
 
-| Camada | Escolha |
-| --- | --- |
-| Front | Next.js 16 (App Router), TypeScript estrito, Tailwind CSS v4 |
-| Dados no front | TanStack Query v5, Zustand |
-| Gráficos | Recharts e SVG |
-| API | NestJS 12 + Drizzle ORM, em `api/` |
-| Banco | PostgreSQL 17 |
-| Distribuição | Docker Compose |
+## Segurança e suporte
 
-## Apoie o projeto
-
-O Hynor é grátis e de código aberto, sem anúncios e sem venda de dados. Se ele te ajuda a
-organizar a carteira, um café ajuda a pagar hospedagem, fontes de dados e as horas de
-desenvolvimento.
-
-<a href="https://buymeacoffee.com/usehynor"><img src="https://img.buymeacoffee.com/button-api/?text=Apoie%20com%20um%20caf%C3%A9&emoji=%E2%98%95&slug=usehynor&button_colour=B6F23C&font_colour=002E36&font_family=Inter&outline_colour=002E36&coffee_colour=002E36" alt="Apoie com um café no Buy Me a Coffee" height="48" /></a>
-
-Outras formas de ajudar: dar uma estrela no repositório, abrir issues com bugs e ideias,
-ou assinar o [Hynor Cloud](https://usehynor.com/precos/).
+Encontrou uma falha de segurança? Escreva para usehynor@gmail.com com o assunto “Segurança”, sem abrir issue pública. Dúvidas e
+bugs da edição local: [issues](https://github.com/Hynor-Finance/hynor/issues). Suporte do Cloud: por e-mail.
 
 ## Licença
 
-[GNU Affero General Public License v3.0](./LICENSE). Pode usar, estudar, modificar e
-redistribuir. Quem oferecer uma versão modificada como serviço pela rede precisa
-disponibilizar o código-fonte dela aos usuários, sob a mesma licença.
-
-<p align="center"><sub>O Hynor não é recomendação de investimento. Cotações podem ter atraso.</sub></p>
+[AGPL-3.0](./LICENSE). Você pode usar, estudar, modificar e redistribuir; quem oferecer uma versão modificada como serviço precisa
+publicar o código dessa versão.

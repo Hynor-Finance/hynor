@@ -18,7 +18,7 @@ import { buildBackup, type Backup, type DashboardLayout } from "./backup.ts";
 import { buildGoalProgress } from "./goals.ts";
 import type { AssetClass } from "./asset-classes.ts";
 import { guessAssetClass, normalizeSymbol, parseTradesCsv, type CsvRow } from "./csv.ts";
-import { amount, divRound, formatFixed, formatTrimmed, MONEY, parseFixed, PRICE, QTY, rescale } from "./decimal.ts";
+import { amount, divRound, formatFixed, formatTrimmed, MONEY, parseFixed, PRICE, QTY, rescale } from "../common/decimal.ts";
 import {
   canPrice,
   cashTerms,
@@ -179,6 +179,9 @@ function brDate(date: string): string {
   return `${day}/${month}/${year}`;
 }
 
+/** Points a class may drift from its target before the deviation is shown, when the person never chose. */
+export const DEFAULT_TOLERANCE = 5;
+
 @Injectable()
 export class PortfolioService {
   constructor(
@@ -197,7 +200,7 @@ export class PortfolioService {
     }).format(new Date());
   }
 
-  private async load(userId: string, executor: Executor = this.db) {
+  async load(userId: string, executor: Executor = this.db) {
     const [assetRows, entryRows, termRows] = await Promise.all([
       executor.select().from(assets).where(eq(assets.userId, userId)),
       executor.select().from(entries).where(eq(entries.userId, userId)),
@@ -257,7 +260,7 @@ export class PortfolioService {
    * fixed-income application. `undefined` when there is nothing to price —
    * market data off and no curve — and the wallet stays on the last trade.
    */
-  private async prices(data: { assets: AssetRow[]; entries: EntryRow[] }): Promise<Market | undefined> {
+  async prices(data: { assets: AssetRow[]; entries: EntryRow[] }): Promise<Market | undefined> {
     if (data.entries.length === 0) return undefined;
     const today = this.today();
     const curves = await this.curves(data.assets, today);
@@ -847,6 +850,8 @@ export class PortfolioService {
     const [row] = await this.db.select().from(investorPlans).where(eq(investorPlans.userId, userId));
     return {
       targets: row?.targets ?? null,
+      targetsConfirmedAt: row?.targetsConfirmedAt?.toISOString() ?? null,
+      tolerance: row?.tolerance ?? DEFAULT_TOLERANCE,
       goals: {
         passiveIncome: row?.passiveIncome ?? null,
         wealth: row?.wealthTarget && row.wealthDate ? { amount: row.wealthTarget, date: row.wealthDate } : null,
@@ -954,7 +959,7 @@ export class PortfolioService {
       }
 
       await tx.delete(investorPlans).where(eq(investorPlans.userId, userId));
-      if (backup.plan) await tx.insert(investorPlans).values({ userId, ...backup.plan });
+      if (backup.plan) await tx.insert(investorPlans).values({ userId, ...backup.plan, targetsConfirmedAt: backup.plan.targets ? new Date() : null });
     });
     return { assets: backup.assets.length, entries: backup.entries.length };
   }
@@ -962,8 +967,17 @@ export class PortfolioService {
   async saveTargets(userId: string, targets: TargetsInput) {
     await this.db
       .insert(investorPlans)
-      .values({ userId, targets })
-      .onConflictDoUpdate({ target: investorPlans.userId, set: { targets, updatedAt: new Date() } });
+      .values({ userId, targets, targetsConfirmedAt: new Date() })
+      .onConflictDoUpdate({ target: investorPlans.userId, set: { targets, targetsConfirmedAt: new Date(), updatedAt: new Date() } });
+    return this.investorPlan(userId);
+  }
+
+  /** Percentage points a class may drift from its target before it is shown. */
+  async saveTolerance(userId: string, tolerance: number) {
+    await this.db
+      .insert(investorPlans)
+      .values({ userId, tolerance })
+      .onConflictDoUpdate({ target: investorPlans.userId, set: { tolerance, updatedAt: new Date() } });
     return this.investorPlan(userId);
   }
 

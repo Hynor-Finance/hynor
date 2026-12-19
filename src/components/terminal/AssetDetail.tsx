@@ -75,7 +75,7 @@ function Header({
 
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={`/terminal?${new URLSearchParams({ ativo: selection.symbol, classe: selection.assetClass })}`}
+          href={`/investimentos/terminal?${new URLSearchParams({ ativo: selection.symbol, classe: selection.assetClass })}`}
           className="border-border bg-surface hover:border-focus text-14 press flex h-11 items-center gap-2 rounded-full border px-4 font-medium"
         >
           <ArrowLeft className="size-4" aria-hidden />

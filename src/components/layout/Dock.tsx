@@ -1,12 +1,19 @@
 "use client";
 
 import {
+  ArrowLeftRight,
+  CalendarDays,
+  ChartColumn,
+  ChartCandlestick,
   CircleUser,
   Clock,
-  ChartCandlestick,
-  LayoutGrid,
   HandCoins,
+  LayoutGrid,
   PieChart,
+  ReceiptText,
+  Target,
+  TrendingUp,
+  Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -24,26 +31,51 @@ type NavItem = {
   compactHidden?: boolean;
 };
 
-const ITEMS: NavItem[] = [
-  { label: "Início", href: "/", icon: LayoutGrid },
-  { label: "Carteira", href: "/carteira", icon: PieChart },
-  { label: "Histórico", href: "/historico", icon: Clock, compactHidden: true },
-  { label: "Proventos", href: "/proventos", icon: HandCoins },
-  { label: "Relatórios", href: "/relatorios", icon: Zap, compactHidden: true },
-  { label: "Terminal", href: "/terminal", icon: ChartCandlestick },
-  { label: "Perfil", href: "/perfil", icon: CircleUser },
-];
+export type Product = "financas" | "investimentos";
+
+/** Produto da rota atual. Fora dos dois (Perfil, por exemplo), vale o Finanças. */
+export function productOf(pathname: string): Product {
+  return pathname === "/investimentos" || pathname.startsWith("/investimentos/") ? "investimentos" : "financas";
+}
+
+const PROFILE: NavItem = { label: "Perfil", href: "/perfil", icon: CircleUser };
+
+const ITEMS: Record<Product, NavItem[]> = {
+  financas: [
+    { label: "Início", href: "/financas", icon: LayoutGrid },
+    { label: "Despesas", href: "/financas/despesas", icon: ReceiptText },
+    { label: "Receitas", href: "/financas/receitas", icon: HandCoins },
+    { label: "Contas", href: "/financas/contas", icon: Wallet },
+    { label: "Agenda", href: "/financas/agenda", icon: CalendarDays, compactHidden: true },
+    { label: "Fluxo de caixa", href: "/financas/fluxo", icon: TrendingUp },
+    { label: "Planejamento", href: "/financas/planejamento", icon: Target, compactHidden: true },
+    { label: "Relatórios", href: "/financas/relatorios", icon: ChartColumn, compactHidden: true },
+    { label: "Investimentos", href: "/investimentos", icon: ArrowLeftRight, compactHidden: true },
+    PROFILE,
+  ],
+  investimentos: [
+    { label: "Início", href: "/investimentos", icon: LayoutGrid },
+    { label: "Carteira", href: "/investimentos/carteira", icon: PieChart },
+    { label: "Histórico", href: "/investimentos/historico", icon: Clock, compactHidden: true },
+    { label: "Proventos", href: "/investimentos/proventos", icon: HandCoins },
+    { label: "Relatórios", href: "/investimentos/relatorios", icon: Zap, compactHidden: true },
+    { label: "Terminal", href: "/investimentos/terminal", icon: ChartCandlestick },
+    { label: "Finanças", href: "/financas", icon: ArrowLeftRight, compactHidden: true },
+    PROFILE,
+  ],
+};
 
 /**
- * `startsWith` para as rotas internas — `/carteira/distribuicao` mantém
- * Carteira acesa. `/` só casa exato, senão acenderia em tudo.
+ * O item mais específico que contém a rota: `/investimentos/carteira/distribuicao`
+ * acende Carteira, e o Início do produto só acende na própria raiz.
  */
-function hrefFor(pathname: string): string | null {
-  const item = ITEMS.find(
-    (entry) => entry.href !== "/" && (pathname === entry.href || pathname.startsWith(`${entry.href}/`)),
+function hrefFor(items: NavItem[], pathname: string): string | null {
+  const home = items[0].href;
+  const item = items.find(
+    (entry) => entry.href !== home && (pathname === entry.href || pathname.startsWith(`${entry.href}/`)),
   );
   if (item) return item.href;
-  return pathname === "/" ? "/" : null;
+  return pathname === home ? home : null;
 }
 
 const EASE = "duration-[var(--duration-nav)] ease-[var(--ease-out-expressive)] motion-reduce:transition-none";
@@ -113,7 +145,8 @@ export function Dock() {
     setPending(null);
   }
 
-  const activeHref = pending ?? hrefFor(pathname);
+  const items = ITEMS[productOf(pathname)];
+  const activeHref = pending ?? hrefFor(items, pathname);
 
   return (
     <>
@@ -134,7 +167,7 @@ export function Dock() {
         )}
       >
         <ul className="flex items-center gap-1.5">
-          {ITEMS.map((item) => (
+          {items.map((item) => (
             <NavLink
               key={item.href}
               item={item}

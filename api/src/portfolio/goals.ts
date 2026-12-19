@@ -15,7 +15,7 @@
  * Pure: values in, view out. Money is scale-2 bigint.
  */
 
-import { divRound, formatFixed, MONEY, percent } from "./decimal.ts";
+import { divRound, formatFixed, MONEY, percent } from "../common/decimal.ts";
 import { lastTwelveMonths } from "./dividends.ts";
 import type { LedgerEntry } from "./ledger.ts";
 import { entryTotal } from "./views.ts";

@@ -12,7 +12,6 @@ import {
   login,
   loginWithCode,
   logout,
-  setupOwner,
   signup,
   startMfaEnrollment,
 } from "@/lib/api/auth";
@@ -34,10 +33,6 @@ export function useAccount() {
 function useResetOnSuccess<A, R>(fn: (arg: A) => Promise<R>) {
   const client = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => client.clear() });
-}
-
-export function useSetupOwner() {
-  return useResetOnSuccess(setupOwner);
 }
 
 export function useSignup() {

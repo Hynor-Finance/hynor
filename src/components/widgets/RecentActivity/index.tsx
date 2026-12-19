@@ -53,7 +53,7 @@ export function RecentActivity({ className }: { className?: string }) {
   return (
     <Widget
       title="Últimas atividades"
-      action={<WidgetLink href="/historico">Ver todas</WidgetLink>}
+      action={<WidgetLink href="/investimentos/historico">Ver todas</WidgetLink>}
       query={query}
       skeleton={<ActivitySkeleton />}
       className={className}

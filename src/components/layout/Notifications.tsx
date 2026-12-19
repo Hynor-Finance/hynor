@@ -79,7 +79,7 @@ export function Notifications({ className }: { className: string }) {
               {announced.slice(0, 8).map((payment) => (
                 <li key={payment.id}>
                   <Link
-                    href="/proventos"
+                    href="/investimentos/proventos"
                     onClick={close}
                     className="hover:bg-surface flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors"
                   >
@@ -102,7 +102,7 @@ export function Notifications({ className }: { className: string }) {
           )}
 
           <Link
-            href="/proventos"
+            href="/investimentos/proventos"
             onClick={close}
             className="text-13 text-text-muted hover:text-text hover:bg-surface mt-1 flex h-10 items-center justify-center rounded-full transition-colors"
           >

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { amount, divRound, formatFixed, formatTrimmed, parseFixed, percent, PRICE, QTY, MONEY } from "./decimal.ts";
+import { amount, divRound, formatFixed, formatTrimmed, parseFixed, percent, PRICE, QTY, MONEY } from "../common/decimal.ts";
 import { averagePrice, LedgerError, replay, valueOf, valueSeries, type LedgerEntry } from "./ledger.ts";
 
 const q = (value: string) => parseFixed(value, QTY);

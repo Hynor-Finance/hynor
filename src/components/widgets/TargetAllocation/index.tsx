@@ -4,6 +4,7 @@ import { Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 
 import { AssetIcon } from "@/components/ui/AssetIcon";
 import { Card } from "@/components/ui/Card";
+import { TargetDriftPanel } from "@/components/investimentos/conferencia";
 import { AllocationDonut } from "@/components/widgets/AllocationBreakdown/Donut";
 import { ASSET_CLASS_LABEL, labelOf } from "@/lib/asset-classes";
 import { cn } from "@/lib/cn";
@@ -186,6 +187,7 @@ export function TargetAllocation({ className }: { className?: string }) {
           )}
         </div>
       </div>
+      <TargetDriftPanel />
     </Card>
   );
 }

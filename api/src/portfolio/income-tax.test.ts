@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseFixed, PRICE, QTY } from "./decimal.ts";
+import { parseFixed, PRICE, QTY } from "../common/decimal.ts";
 import { darfDueDate, incomeTaxReport, taxCategory } from "./income-tax.ts";
 import type { LedgerEntry } from "./ledger.ts";
 import type { AssetRow } from "./views.ts";

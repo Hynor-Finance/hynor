@@ -50,7 +50,7 @@ const ACTIONS: QuickAction[] = [
   },
   {
     label: "Relatórios",
-    target: { href: "/relatorios" },
+    target: { href: "/investimentos/relatorios" },
     icon: FileText,
     tile: "bg-asset-fixed/10 border-asset-fixed/20",
     disc: "bg-asset-fixed/20",
@@ -58,7 +58,7 @@ const ACTIONS: QuickAction[] = [
   },
   {
     label: "Proventos",
-    target: { href: "/proventos" },
+    target: { href: "/investimentos/proventos" },
     icon: HandCoins,
     tile: "bg-asset-reit/10 border-asset-reit/20",
     disc: "bg-asset-reit/15",

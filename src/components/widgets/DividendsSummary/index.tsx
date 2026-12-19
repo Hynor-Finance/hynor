@@ -115,7 +115,7 @@ export function DividendsSummary({ className }: { className?: string }) {
           >
             {query.data.available
               ? "Líquido de IR (15% no JCP). Fonte: B3 e Yahoo."
-              : "Cotações desligadas nesta instalação (MARKET_DATA=off): sem fonte de proventos."}
+              : "Cotações desligadas (MARKET_DATA=off): sem fonte de proventos."}
           </p>
         </>
       )}

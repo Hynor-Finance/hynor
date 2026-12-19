@@ -1,4 +1,4 @@
-# Dashboard (Next.js, saída standalone).
+# Painel (Next.js, saída standalone). Edição local: `docker compose up -d`.
 
 FROM node:24-alpine AS build
 WORKDIR /app

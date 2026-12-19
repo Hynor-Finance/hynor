@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
+import { FinanceSettingsCard } from "@/components/finance/widgets/FinanceSettingsCard";
+import { ModuleOnly } from "@/components/layout/ProductGate";
 import { Shell } from "@/components/layout/Shell";
+import { AuthorizationsCard } from "@/components/widgets/AuthorizationsCard";
 import { BackupCard } from "@/components/widgets/BackupCard";
 import { CloudAccountCard } from "@/components/widgets/CloudAccountCard";
 import { PreferencesCard } from "@/components/widgets/PreferencesCard";
@@ -10,7 +13,7 @@ import { SecurityCard } from "@/components/widgets/SecurityCard";
 
 export const metadata: Metadata = {
   title: "Perfil · Hynor",
-  description: "Sua conta, segurança, backup e preferências do dispositivo.",
+  description: "Sua conta, segurança, premissas das finanças, backup e preferências do dispositivo.",
 };
 
 /**
@@ -27,14 +30,24 @@ export default function ProfilePage() {
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
           <ProfileCard />
           <SecurityCard />
-          <CloudAccountCard />
-          <div id="backup" className="scroll-mt-24">
-            <BackupCard />
+          <div id="autorizacoes" className="scroll-mt-24">
+            <AuthorizationsCard />
           </div>
+          <CloudAccountCard />
+          <ModuleOnly module="investimentos">
+            <div id="backup" className="scroll-mt-24">
+              <BackupCard />
+            </div>
+          </ModuleOnly>
         </div>
         <div className="gap-gutter flex flex-col sm:col-span-2 lg:col-span-5">
+          <ModuleOnly module="financas">
+            <FinanceSettingsCard />
+          </ModuleOnly>
           <PreferencesCard />
-          <RecentActivity className="min-h-[240px] flex-1" />
+          <ModuleOnly module="investimentos">
+            <RecentActivity className="min-h-[240px] flex-1" />
+          </ModuleOnly>
         </div>
       </div>
     </Shell>

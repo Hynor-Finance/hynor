@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseFixed, PRICE, QTY } from "./decimal.ts";
+import { parseFixed, PRICE, QTY } from "../common/decimal.ts";
 import { buildDividends, type DividendRow } from "./dividends.ts";
 import { toSeries } from "./performance.ts";
 import type { AssetRow, EntryRow } from "./views.ts";

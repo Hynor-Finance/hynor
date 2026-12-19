@@ -1,11 +1,10 @@
 /**
- * Password reset from the server, for whoever forgot it.
+ * Password reset by support, after confirming the account belongs to the
+ * person (there is no reset e-mail yet).
  *
- *   docker compose exec api node dist/cli/reset-password.js [email] [--sem-2fa]
+ *   DATABASE_URL=… APP_SECRET=… node dist/cli/reset-password.js [email] [--sem-2fa]
  *
- * A self-hosted install has no e-mail to send a reset link through, and the
- * person with a shell on the server already owns the data. So the reset lives
- * here, never behind an HTTP route. The new password is typed at a hidden
+ * It lives here, never behind an HTTP route. The new password is typed at a hidden
  * prompt (never an argument, which would land in the shell history). Every
  * session of the account ends. `--sem-2fa` also turns 2FA off, for whoever lost
  * the phone and the recovery codes.

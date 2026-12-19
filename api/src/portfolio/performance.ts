@@ -10,7 +10,7 @@
  * same way the UI's percentages are (docs/04-dados.md, "Métricas").
  */
 
-import { amount, divRound, PRICE, rescale } from "./decimal.ts";
+import { amount, divRound, PRICE, rescale } from "../common/decimal.ts";
 import { apply, chronological, type Holding, type LedgerEntry } from "./ledger.ts";
 
 /** Scale of stored market values (`market/sources.ts` → `MARKET`). */

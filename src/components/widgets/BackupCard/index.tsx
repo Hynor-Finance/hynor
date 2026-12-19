@@ -86,7 +86,7 @@ export function BackupCard() {
           }
           // Recarga completa de propósito: cache, stores e sincronizações começam do zero com a carteira nova.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign("/carteira");
+          window.location.assign("/investimentos/carteira");
         },
       },
     );
@@ -96,9 +96,9 @@ export function BackupCard() {
 
   return (
     <Card className="flex flex-col">
-      <h2 className="text-16 font-medium">Backup dos dados</h2>
+      <h2 className="text-16 font-medium">Backup da carteira</h2>
       <p className="text-13 text-text-muted mt-1">
-        Ativos, lançamentos, renda fixa, metas e o layout do painel num arquivo JSON. Guarde fora deste servidor.
+        Ativos, lançamentos, renda fixa, metas e o layout do painel num arquivo JSON. Também traz a carteira da edição local do Hynor.
       </p>
 
       <div className="mt-5 flex flex-wrap gap-3">

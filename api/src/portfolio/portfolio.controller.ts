@@ -6,7 +6,7 @@ import type { AuthContext } from "../auth/auth.service.ts";
 import { Auth } from "../auth/session.guard.ts";
 import { verifyPassword } from "../auth/password.ts";
 import { parseBody } from "../common/http.ts";
-import { WithoutSubscription } from "../billing/subscription.guard.ts";
+import { RequiresModule, WithoutSubscription } from "../billing/subscription.guard.ts";
 import { BackupSchema, LayoutSchema } from "./backup.ts";
 import { ASSET_CLASSES } from "./asset-classes.ts";
 
@@ -148,6 +148,7 @@ const RANGES = ["1d", "7d", "1m", "1y", "all"] as const;
 
 const PriceQuery = z.object({ symbol: base.symbol, assetClass: base.assetClass, date: isoDate });
 
+@RequiresModule("investimentos")
 @Controller()
 export class PortfolioController {
   constructor(private readonly portfolio: PortfolioService) {}
@@ -262,6 +263,11 @@ export class PortfolioController {
   @Put("plan/targets")
   saveTargets(@Auth() { user }: AuthContext, @Body() body: unknown) {
     return this.portfolio.saveTargets(user.id, parseBody(TargetsBody, body).targets);
+  }
+
+  @Put("plan/tolerance")
+  saveTolerance(@Auth() { user }: AuthContext, @Body() body: unknown) {
+    return this.portfolio.saveTolerance(user.id, parseBody(z.object({ tolerance: z.number().int().min(1).max(50) }), body).tolerance);
   }
 
   @Put("plan/goals")

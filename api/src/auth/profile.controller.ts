@@ -5,7 +5,7 @@ import type { AuthContext } from "./auth.service.ts";
 import { WithoutSubscription } from "../billing/subscription.guard.ts";
 import { Auth } from "./session.guard.ts";
 
-const ROLE_LABEL = { owner: "Proprietário da instalação", member: "Hynor Cloud" } as const;
+const ROLE_LABEL = { owner: "Administrador", member: "Conta pessoal" } as const;
 
 /**
  * `/profile`, in the exact shape of the dashboard's `Profile` type, so the

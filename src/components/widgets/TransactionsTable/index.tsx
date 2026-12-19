@@ -109,7 +109,7 @@ export function TransactionsTable({ className, symbol }: { className?: string; s
         <div className="flex flex-wrap items-center gap-2">
           {symbol && (
             <Link
-              href="/historico"
+              href="/investimentos/historico"
               scroll={false}
               aria-label={`Remover filtro ${symbol}`}
               className="text-13 border-border bg-surface-sunken hover:border-focus press flex h-9 items-center gap-1.5 rounded-full border ps-3.5 pe-2.5 font-medium"

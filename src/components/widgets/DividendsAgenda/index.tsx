@@ -7,7 +7,8 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/StatusState";
 import { Widget } from "@/components/ui/Widget";
-import { useDividends } from "@/hooks/queries";
+import { CreditChip, ManualConfirm } from "@/components/investimentos/conferencia";
+import { useDividends, useInvestConferencia } from "@/hooks/queries";
 import { creditDate } from "@/lib/dividends";
 import { cn } from "@/lib/cn";
 import { centsToDecimal, formatCurrency, formatPerShare, formatQuantity, multiplyToCents } from "@/lib/format";
@@ -16,7 +17,7 @@ import type { DividendKind, DividendsReport } from "@/types/domain";
 const FILTERS = [
   { value: "all", label: "Tudo" },
   { value: "announced", label: "A receber" },
-  { value: "paid", label: "Recebidos" },
+  { value: "paid", label: "Data passou" },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["value"];
@@ -105,6 +106,7 @@ export function DividendsAgenda({
   onClearMonth?: () => void;
 }) {
   const query = useDividends();
+  const credits = useInvestConferencia().data?.credits;
   const [filter, setFilter] = useState<Filter>("all");
   const [expanded, setExpanded] = useState(false);
 
@@ -239,6 +241,10 @@ export function DividendsAgenda({
                               <span className="sr-only">{paid ? ", recebido" : ", a receber"}</span>
                             </span>
                           </p>
+                          <p className="mt-1">
+                            <CreditChip status={credits?.[payment.id]} total={payment.total} />
+                          </p>
+                          <ManualConfirm eventId={payment.id} total={payment.total} payDate={payment.payDate} status={credits?.[payment.id]} />
                           <p data-sensitive className="text-12 text-text-muted mt-1">
                             Data-com {dayMonth(payment.exDate)} · {formatQuantity(payment.quantity, 0)} ×{" "}
                             {formatPerShare(payment.perShare)}

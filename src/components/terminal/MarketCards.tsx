@@ -290,7 +290,7 @@ export function ScreenerCard({
           Screener — {SCREENER_TITLE[universe]}
         </h2>
         <Link
-          href={`/terminal/ativos?aba=${universe}`}
+          href={`/investimentos/terminal/ativos?aba=${universe}`}
           className="text-13 text-text-muted hover:text-text inline-flex shrink-0 items-center gap-1 transition-colors"
         >
           Ver todas

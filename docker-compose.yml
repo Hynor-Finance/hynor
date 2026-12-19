@@ -1,26 +1,27 @@
-# Hynor — instalação self-hosted.
+# Hynor — edição local (no seu servidor, grátis).
 #
-#   cp .env.example .env      # e preencha os dois segredos
+#   cp .env.example .env     # e preencha os três segredos
 #   docker compose up -d
-#   # abra http://localhost:3000
+#   # abra http://localhost:3000 e crie a sua conta
 #
-# Só o dashboard publica porta, e por padrão apenas em 127.0.0.1: API e banco
-# ficam na rede interna do Compose, inalcançáveis de fora da máquina.
+# Só o painel publica porta, e por padrão apenas em 127.0.0.1: API e banco
+# ficam na rede interna do Compose.
 
-name: hynor
+name: hynor-local
 
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: hynor
-      POSTGRES_DB: hynor
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD no .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./scripts/docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hynor -d hynor"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hynor"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -29,17 +30,17 @@ services:
     build: ./api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://hynor:${POSTGRES_PASSWORD}@postgres:5432/hynor
+      DATABASE_URL: postgres://app:${APP_DB_PASSWORD}@postgres:5432/hynor
       APP_SECRET: ${APP_SECRET:?Defina APP_SECRET no .env}
       APP_URL: ${APP_URL:-http://localhost:3000}
-      SESSION_DAYS: ${SESSION_DAYS:-30}
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
       MARKET_DATA: ${MARKET_DATA:-on}
-      # Só no Hynor Cloud (docs/12-cloud.md). Numa instalação própria, deixe como está.
-      HYNOR_EDITION: ${HYNOR_EDITION:-self-hosted}
-      BILLING_PROVIDER: ${BILLING_PROVIDER:-manual}
-      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Edição local: sem planos nem cobrança, tudo liberado.
+      BILLING_PROVIDER: none
+      # Opcionais (veja .env.example).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,8 +63,5 @@ services:
         condition: service_healthy
 
 volumes:
-  # Sem nome fixo: com o projeto "hynor" o volume já se chama `hynor_pgdata`, e
-  # uma segunda instalação na mesma máquina (`docker compose -p outro up`) ganha
-  # um banco próprio. Com nome fixo, as duas abririam o mesmo diretório de
-  # dados ao mesmo tempo — e o Postgres não sobrevive a isso.
+  # Sem nome fixo: cada projeto do Compose ganha o próprio banco.
   pgdata:

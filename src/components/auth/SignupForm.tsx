@@ -9,7 +9,7 @@ import { useAuthStatus, useSignup } from "@/hooks/auth";
 
 import { ACCESS_BUTTON, Field, FormError } from "./form";
 
-/** Textos legais do Hynor Cloud, publicados no site institucional. */
+/** Textos legais do Hynor, publicados no site institucional. */
 const LEGAL = {
   terms: "https://usehynor.com/termos/",
   privacy: "https://usehynor.com/privacidade/",
@@ -18,9 +18,8 @@ const LEGAL = {
 const MIN_PASSWORD = 12;
 
 /**
- * Hynor Cloud: cadastro aberto. A conta nasce com a assinatura pendente e
- * segue para `/assinatura`. Numa instalação própria esta tela não existe —
- * manda para o login (ou para a configuração, se ainda não houver dono).
+ * Cadastro aberto. A conta nasce com a assinatura pendente e o espaço
+ * pessoal, e segue para `/assinatura`.
  */
 export function SignupForm() {
   const router = useRouter();
@@ -34,8 +33,7 @@ export function SignupForm() {
 
   useEffect(() => {
     if (!status.data || !signup.isIdle) return;
-    if (status.data.edition !== "cloud") router.replace(status.data.needsSetup ? "/configurar" : "/entrar");
-    else if (status.data.authenticated) router.replace("/");
+    if (status.data.authenticated) router.replace("/");
   }, [status.data, router, signup.isIdle]);
 
   const mismatch = confirmation.length > 0 && confirmation !== password;
@@ -51,7 +49,7 @@ export function SignupForm() {
     <div>
       <h1 className="text-34 mt-12 font-semibold">Criar a sua conta</h1>
       <p className="text-14 text-text-muted mt-2">
-        Hynor Cloud: o painel completo, hospedado por nós. Você escolhe o plano no próximo passo.
+        Finanças e Investimentos com um login só. Você escolhe o plano no próximo passo.
       </p>
 
       <form onSubmit={submit} className="mt-8 flex flex-col gap-6">

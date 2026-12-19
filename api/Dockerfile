@@ -1,4 +1,4 @@
-# API (NestJS). Migrations in `drizzle/` run at boot.
+# API (NestJS). As migrações em `drizzle/` rodam ao iniciar.
 
 FROM node:24-alpine AS build
 WORKDIR /app

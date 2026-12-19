@@ -1,5 +1,5 @@
 /**
- * Stripe behind Hynor Cloud subscriptions (`docs/12-cloud.md`, "Stripe").
+ * Stripe behind the Hynor subscriptions (`docs/12-cloud.md`, "Stripe").
  *
  * - Checkout Session in `subscription` mode to pay, Customer Portal to change
  *   the card, switch plans or cancel. Payment methods come from the Stripe
@@ -15,13 +15,32 @@ import { BadRequestException, Logger } from "@nestjs/common";
 import Stripe from "stripe";
 
 import type { Subscription, User } from "../db/schema.ts";
-import type { Plan } from "./plans.ts";
+import { SUBSCRIPTION_PLANS, planFor, type Offer, type Plan } from "./plans.ts";
 import type { BillingEvent, BillingProvider } from "./provider.ts";
 
-export const STRIPE_LOOKUP_KEYS: Record<Plan, string> = {
-  "cloud-monthly": "hynor_cloud_monthly",
-  "cloud-yearly": "hynor_cloud_yearly",
+/** `financas-monthly` → `hynor_financas_monthly`. One Stripe price per plan. */
+export const STRIPE_LOOKUP_KEYS = Object.fromEntries(
+  SUBSCRIPTION_PLANS.map((plan) => [plan, `hynor_${plan.replace("-", "_")}`]),
+) as Record<Plan, string>;
+
+/** One Stripe product per offer, so the portal can switch between them. */
+export const STRIPE_PRODUCT_IDS: Record<Offer, string> = {
+  financas: "hynor_financas",
+  investimentos: "hynor_investimentos",
+  personal: "hynor_personal",
 };
+
+const PLAN_BY_LOOKUP_KEY = new Map(Object.entries(STRIPE_LOOKUP_KEYS).map(([plan, key]) => [key, plan as Plan]));
+
+/**
+ * The plan a Stripe price stands for: its lookup key. A price without one of
+ * ours (made by hand in the Dashboard) counts as Conjunto at its interval, the
+ * plan that opens everything, so a paying customer is never locked out.
+ */
+export function planOfPrice(price: Pick<Stripe.Price, "lookup_key" | "recurring">): Plan {
+  const known = price.lookup_key ? PLAN_BY_LOOKUP_KEY.get(price.lookup_key) : undefined;
+  return known ?? planFor("personal", price.recurring?.interval === "year" ? "year" : "month");
+}
 
 /**
  * The events the endpoint must be subscribed to, and nothing else. The setup
@@ -70,7 +89,7 @@ export function eventFromSubscription(subscription: Stripe.Subscription): Billin
   if (!item) throw new Error(`Assinatura ${subscription.id} sem item.`);
   const periodStart = new Date(item.current_period_start * 1000);
   const periodEnd = new Date(item.current_period_end * 1000);
-  const plan: Plan = item.price.recurring?.interval === "year" ? "cloud-yearly" : "cloud-monthly";
+  const plan = planOfPrice(item.price);
 
   let status: Subscription["status"];
   let currentPeriodEnd: Date | null;

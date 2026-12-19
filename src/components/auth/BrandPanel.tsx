@@ -1,45 +1,24 @@
 "use client";
 
-import { Database, KeyRound, LockKeyhole, Server, ShieldCheck } from "lucide-react";
+import { Database, KeyRound, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { Logo } from "@/components/layout/Logo";
-import { useAuthStatus } from "@/hooks/auth";
 import { cn } from "@/lib/cn";
-import type { Edition } from "@/types/domain";
 
 /** Raio das curvas do recorte no cartão de baixo. */
 const NOTCH_CURVE = "28px";
 
-/**
- * O que o painel promete, por edição. No Cloud os dados ficam no nosso
- * servidor: "no seu servidor" seria mentira lá (`docs/12-cloud.md`).
- * Enquanto a edição não chega, só o que vale para as duas.
- */
-const COPY: Record<Edition | "unknown", { tagline: string; title: string; text: string; first: { icon: typeof Server; label: string } }> = {
-  "self-hosted": {
-    tagline: "Seu patrimônio, no seu servidor.",
-    title: "Seus dados ficam com você",
-    text: "Nada de nuvem de terceiros nem anúncios. Só os tickers saem da instalação, para buscar cotações.",
-    first: { icon: Server, label: "No seu servidor" },
-  },
-  cloud: {
-    tagline: "Seu patrimônio, num painel só.",
-    title: "Seus dados, só seus",
-    text: "Cada conta isolada no banco de dados, sem anúncios e sem venda de dados. Baixe tudo ou apague a conta quando quiser.",
-    first: { icon: Database, label: "Conta isolada no banco" },
-  },
-  unknown: {
-    tagline: "Seu patrimônio, num painel só.",
-    title: "Seus dados, sob seu controle",
-    text: "Sem anúncios e sem venda de dados. Código aberto, para qualquer um conferir.",
-    first: { icon: Database, label: "Dados protegidos" },
-  },
+const COPY = {
+  tagline: "Suas finanças e seus investimentos, conferidos.",
+  title: "Seus dados, só seus",
+  text: "Cada conta isolada no banco de dados, sem anúncios e sem venda de dados. Baixe tudo ou apague a conta quando quiser.",
 };
 
-const BASE_PROMISES = [
+const PROMISES = [
+  { icon: Database, label: "Conta isolada no banco" },
   { icon: LockKeyhole, label: "Senha com scrypt" },
   { icon: KeyRound, label: "Verificação em duas etapas" },
-  { icon: ShieldCheck, label: "Código aberto" },
+  { icon: ShieldCheck, label: "Sem anúncios" },
 ];
 
 /**
@@ -47,11 +26,11 @@ const BASE_PROMISES = [
  *
  * O símbolo grande em degradê sobre o petróleo das peças oficiais, dois feixes
  * de luz na diagonal e um cartão com recorte no canto. Só diz o que é verdade
- * sobre esta instalação: nada de contador de usuários nem depoimentos.
+ * sobre o Hynor: nada de contador de usuários nem depoimentos.
  */
 export function BrandPanel({ className }: { className?: string }) {
-  const copy = COPY[useAuthStatus().data?.edition ?? "unknown"];
-  const promises = [copy.first, ...BASE_PROMISES];
+  const copy = COPY;
+  const promises = PROMISES;
   return (
     // Peça da marca: escura nos dois temas, com o degradê original do símbolo.
     <aside

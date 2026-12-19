@@ -7,7 +7,6 @@ import { BillingService } from "../billing/billing.service.ts";
 import { WithoutSubscription } from "../billing/subscription.guard.ts";
 import { AttemptLimiter } from "../common/attempt-limiter.ts";
 import { parseBody } from "../common/http.ts";
-import { CONFIG, type Config } from "../config.ts";
 import type { User } from "../db/schema.ts";
 import { AuthService, type AuthContext } from "./auth.service.ts";
 import { Auth, CHALLENGE_COOKIE, clientMeta, Cookies, Public } from "./session.guard.ts";
@@ -35,7 +34,7 @@ const newPassword = z
 
 const code = z.string().trim().min(6, "Informe o código.").max(20);
 
-const SetupBody = z.object({
+const SignupBody = z.object({
   name: z.string().trim().min(1, "Informe seu nome.").max(80),
   email,
   password: newPassword,
@@ -69,7 +68,6 @@ export function initialsOf(name: string): string {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
-    @Inject(CONFIG) private readonly config: Config,
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(Cookies) private readonly cookies: Cookies,
     @Inject(AttemptLimiter) private readonly attempts: AttemptLimiter,
@@ -92,29 +90,16 @@ export class AuthController {
   @Get("status")
   async status(@Req() request: Request & { auth?: AuthContext }) {
     return {
-      edition: this.config.HYNOR_EDITION,
-      needsSetup: await this.auth.needsSetup(),
       authenticated: Boolean(request.auth),
     };
   }
 
-  @Public()
-  @Throttle(STRICT)
-  @Post("setup")
-  async setup(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    const input = parseBody(SetupBody, body);
-    // One install, one owner: any number of setup attempts is suspicious.
-    await this.attempts.check("setup");
-    this.cookies.setSession(response, await this.auth.setup(input, clientMeta(request)));
-    return { status: "authenticated" as const };
-  }
-
-  /** Cloud only (404 in a self-hosted install). Creates the account with a pending subscription. */
+  /** Creates the account with a pending subscription and its personal workspace. */
   @Public()
   @Throttle(STRICT)
   @Post("signup")
   async signup(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    const input = parseBody(SetupBody, body);
+    const input = parseBody(SignupBody, body);
     // Per address too: a forged IP must not let one address be hammered.
     await this.attempts.check(`signup:${input.email}`);
     this.cookies.setSession(response, await this.auth.signup(input, clientMeta(request)));

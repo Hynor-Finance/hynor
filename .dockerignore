@@ -1,13 +1,8 @@
 node_modules
 .next
-.git
+api
 .env
 .env.*
-!.env.example
-api
+.vercel
+.git
 docs
-*.tsbuildinfo
-.DS_Store
-.claude
-public/fonts/Satoshi-*
-scripts/atalho

@@ -5,7 +5,7 @@
  * Shapes match the dashboard's `PerformanceSeries` and `BenchmarkComparison`.
  */
 
-import { amount, formatFixed, MONEY, PRICE, rescale } from "./decimal.ts";
+import { amount, formatFixed, MONEY, PRICE, rescale } from "../common/decimal.ts";
 import { replay, type Holding } from "./ledger.ts";
 import { addDays, downsample, markPrice, periodResult, type Day, type Period, type PriceBook, type SeriesPoints } from "./performance.ts";
 import type { EntryRow } from "./views.ts";

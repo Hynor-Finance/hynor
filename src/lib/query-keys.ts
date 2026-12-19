@@ -9,6 +9,14 @@ import type { BenchmarkPeriod, PerformanceRange } from "@/types/domain";
  */
 export const queryKeys = {
   plan: ["plan"] as const,
+  /** Conferência de Investimentos: proventos conferidos, metas e variação. */
+  conferencia: ["conferencia"] as const,
+  /** Vínculo Finanças ↔ Investimentos (F5). */
+  vinculo: ["vinculo"] as const,
+  /** Relatório mensal e autorizações (F6). */
+  reports: ["reports"] as const,
+  report: (id: string) => ["reports", id] as const,
+  authorizations: ["authorizations"] as const,
   treasuryTax: (symbol: string, date: string, quantity: string, price: string) =>
     ["wallet", "treasury-tax", symbol, date, quantity, price] as const,
   /** Sob `wallet`: lançamento novo muda o progresso, e a invalidação da carteira já o alcança. */

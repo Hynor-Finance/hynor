@@ -616,33 +616,31 @@ export type Profile = {
 
 // ------------------------------------------------------------------------- acesso
 
-/** Estado da instalação, antes de qualquer login. */
-export type Edition = "self-hosted" | "cloud";
-
+/** Antes de qualquer login: há sessão neste navegador? */
 export type AuthStatus = {
-  /** `self-hosted`: um dono por instalação. `cloud`: cadastro aberto e assinatura (`docs/12-cloud.md`). */
-  edition: Edition;
-  /** Nenhuma conta ainda: a primeira tela é a de configuração. Sempre falso no Cloud. */
-  needsSetup: boolean;
   authenticated: boolean;
 };
 
-export type CloudPlan = "cloud-monthly" | "cloud-yearly";
+/** Produtos que um plano libera (`api/src/billing/plans.ts`). */
+export type Module = "financas" | "investimentos";
+/** O que se compra: Finanças, Investimentos ou os dois (`personal`, o Conjunto). */
+export type Offer = "financas" | "investimentos" | "personal";
+export type CloudPlan = `${Offer}-${"monthly" | "yearly"}`;
 
-/** Assinatura do Hynor Cloud, como `/billing` devolve. */
-export type Billing =
-  | { edition: "self-hosted" }
-  | {
-      edition: "cloud";
-      plan: CloudPlan;
-      status: "pending" | "active" | "past_due" | "canceled";
-      /** ISO. Até quando está pago; `null` enquanto pendente. */
-      currentPeriodEnd: string | null;
-      access: "active" | "grace" | "pending" | "expired";
-      allowed: boolean;
-      provider: string;
-      plans: Record<CloudPlan, { label: string; amount: Decimal; interval: "month" | "year"; months: number }>;
-    };
+/** A assinatura da conta, como `/billing` devolve. */
+export type Billing = {
+  plan: CloudPlan;
+  status: "pending" | "active" | "past_due" | "canceled";
+  /** ISO. Até quando está pago; `null` enquanto pendente. */
+  currentPeriodEnd: string | null;
+  access: "active" | "grace" | "pending" | "expired";
+  allowed: boolean;
+  /** Produtos liberados agora: vazio sem acesso. */
+  modules: Module[];
+  provider: string;
+  plans: Record<CloudPlan, { offer: Offer; label: string; amount: Decimal; interval: "month" | "year"; months: number }>;
+  offers: Record<Offer, { label: string; modules: Module[]; description: string }>;
+};
 
 /** A conta logada, como `/auth/me` a devolve. Nunca carrega hash nem segredo. */
 export type Account = {
@@ -732,6 +730,10 @@ export type DashboardLayout = {
 
 export type InvestorPlan = {
   targets: TargetSliceInput[] | null;
+  /** Quando a pessoa gravou a meta. Nulo = nunca confirmou: só a composição aparece. */
+  targetsConfirmedAt: string | null;
+  /** Distância permitida da meta, em pontos percentuais. */
+  tolerance: number;
   goals: InvestorGoals;
   layout: DashboardLayout | null;
 };
@@ -977,4 +979,151 @@ export type TerminalPerformance = {
   periods: ReturnPeriod[];
   /** Ibovespa para a B3, S&P 500 para os EUA; `null` para cripto e índices. */
   benchmark: { name: string; periods: ReturnPeriod[] } | null;
+};
+
+// ------------------------------------------------- conferência (investimentos)
+
+/** O estado de um provento: o calendário diz o previsto; só extrato ou confirmação manual dizem o recebido. */
+export type CreditStatus =
+  | { status: "announced" }
+  | { status: "no-date" }
+  | { status: "confirmed"; source: "statement" | "manual"; amount: string; date: string; difference: string; lineId?: string; note?: string | null }
+  | { status: "difference"; amount: string; lineId: string }
+  | { status: "missing" }
+  | { status: "awaiting-statement" };
+
+export type CashStatement = { id: string; broker: string; filename: string; periodStart: string; periodEnd: string; lineCount: number; createdAt: string };
+
+export type StatementLineKind = "deposit" | "withdrawal" | "trade" | "cost" | "income" | "other";
+
+export type StatementPreview = {
+  broker: string;
+  period: { start: string; end: string };
+  errors: string[];
+  rows: { date: string; description: string; amount: string; externalId: string; kind: StatementLineKind; duplicate: boolean }[];
+};
+
+export type PortfolioVariation = {
+  month: string;
+  from: string;
+  to: string;
+  start: string;
+  end: string;
+  bought: string;
+  sold: string;
+  newMoney: string;
+  newMoneySource: "statement" | "trades";
+  toCash: string;
+  proventos: string;
+  market: string;
+  result: string;
+  twr: number | null;
+  partial: boolean;
+};
+
+export type TargetDrift = {
+  status: "no-target" | "suspended" | "inside" | "outside";
+  tolerance: number;
+  asOf: string | null;
+  confirmedAt: string | null;
+  rows: { assetClass: string; label: string; share: number; target: number | null; deviation: number | null; outside: boolean }[];
+};
+
+export type InvestConferencia = {
+  summary: { linked: number; opened: number; resolved: number } | null;
+  issues: import("@/types/finance").ConferenceIssue[];
+  statements: CashStatement[];
+  links: (import("@/types/finance").ConferenceLink & { title: string })[];
+  credits: Record<string, CreditStatus>;
+  month: { month: string; expected: string; confirmed: string; toCheck: string; upcoming: string; upcomingDays: string[] };
+  targets: TargetDrift;
+  variation: PortfolioVariation[];
+};
+
+/** O vínculo opcional entre Finanças e Investimentos (F5, plano Conjunto). */
+export type VinculoTransfer = {
+  id: string;
+  kind: "investment" | "expense";
+  date: string;
+  amount: string;
+  description: string;
+  accountName: string;
+  status: "confirmed" | "in-transit" | "missing" | "ambiguous";
+  deposit: { id: string; broker: string; date: string; amount: string; description: string } | null;
+  linkId: string | null;
+  origin: "automatic" | "user" | null;
+};
+
+export type VinculoGoal =
+  | { status: "no-goal" }
+  | { status: "met"; goal: string; confirmed: string; inTransit: string; remaining: string }
+  | { status: "awaiting"; goal: string; confirmed: string; inTransit: string; remaining: string; sentence: string }
+  | { status: "fits"; goal: string; confirmed: string; inTransit: string; remaining: string; margin: string; lowestAfter: string; sentence: string }
+  | {
+      status: "short";
+      goal: string;
+      confirmed: string;
+      inTransit: string;
+      remaining: string;
+      margin: string;
+      lowestAfter: string;
+      below: string;
+      criticalDay: string;
+      sentence: string;
+    };
+
+export type Vinculo = {
+  enabled: boolean;
+  enabledAt: string | null;
+  disabledAt: string | null;
+  joint: {
+    month: { month: string; confirmed: string; inTransit: string };
+    goal: VinculoGoal;
+    margin: { margin: string; floor: string; lowest: { date: string; balance: string } };
+    transfers: VinculoTransfer[];
+    issues: import("./finance").ConferenceIssue[];
+  } | null;
+};
+
+export type VinculoSimulation = { date: string; amount: string; lowest: { date: string; balance: string }; floor: string; below: string | null };
+
+/** Relatório mensal (REV05 p. 27): só números já conferidos. */
+export type MonthlyReport = {
+  id: string;
+  version: number;
+  createdAt: string;
+  period: string;
+  status: "preview" | "closed";
+  title: string;
+  cutoff: string;
+  scope: string;
+  pending: string | null;
+  figures: { label: string; value: string; unit: "brl" | "percent" }[];
+  work: { title: string; text: string }[];
+  nextAction: { title: string; detail: string } | null;
+  note: string;
+};
+
+export type ReportOverview = {
+  current: MonthlyReport;
+  previous: MonthlyReport;
+  history: { id: string; period: string; version: number; status: "preview" | "closed"; createdAt: string }[];
+  deliveries: { period: string; status: "queued" | "sending" | "sent" | "canceled" | "failed"; sentAt: string | null; error: string | null }[];
+  email: { granted: boolean; configured: boolean };
+};
+
+export type Authorization = {
+  kind: "assistant" | "email-summary" | "vinculo";
+  label: string;
+  purpose: string;
+  data: string;
+  granted: boolean;
+  grantedAt: string | null;
+  revokedAt: string | null;
+};
+
+export type AssistantAnswer = {
+  text: string;
+  source: "model" | "standard";
+  reason: "no-model" | "blocked" | "refused" | "error" | null;
 };

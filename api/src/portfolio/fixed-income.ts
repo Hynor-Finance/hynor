@@ -15,7 +15,7 @@
  * returns in `performance.ts`); the PU that comes out is fixed point.
  */
 
-import { divRound, MONEY, PRICE, QTY } from "./decimal.ts";
+import { divRound, MONEY, PRICE, QTY } from "../common/decimal.ts";
 import { addDays, lastIndexOnOrBefore, type SeriesPoints } from "./performance.ts";
 
 /** Bank titles: one application each, class Renda Fixa. */

@@ -135,7 +135,7 @@ export function PortfolioCard({ className }: { className?: string }) {
           </ul>
 
           <Link
-            href="/carteira"
+            href="/investimentos/carteira"
             className="text-13 bg-surface-sunken hover:text-text text-text-muted press group/all mt-5 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full font-medium"
           >
             Ver todos os ativos

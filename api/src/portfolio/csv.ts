@@ -13,7 +13,7 @@
 
 import { parseTitle, titleSymbol } from "../common/tesouro-titles.ts";
 import { formatCnpj, normalizeCnpj } from "../common/cnpj.ts";
-import { MONEY, PRICE, QTY } from "./decimal.ts";
+import { MONEY, PRICE, QTY } from "../common/decimal.ts";
 
 export const ASSET_CLASSES = [
   "stocks",

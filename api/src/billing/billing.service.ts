@@ -1,24 +1,23 @@
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 
-import { CONFIG, type Config } from "../config.ts";
 import { DB, type Database } from "../db/database.ts";
 import { subscriptions, type Subscription, type User } from "../db/schema.ts";
 import { accessOf, allows, type Access } from "./access.ts";
-import { PLANS, type Plan } from "./plans.ts";
+import { DEFAULT_PLAN, MODULES, OFFER_INFO, PLANS, modulesOf, type Module, type Plan } from "./plans.ts";
 import { BILLING_PROVIDER, type BillingEvent, type BillingProvider } from "./provider.ts";
 
-export type BillingView =
-  | { edition: "self-hosted" }
-  | {
-      edition: "cloud";
+export type BillingView = {
       plan: Plan;
       status: Subscription["status"];
       currentPeriodEnd: string | null;
       access: Access;
       allowed: boolean;
+      /** What the account may open right now: empty unless `allowed`. */
+      modules: readonly Module[];
       provider: string;
       plans: typeof PLANS;
+      offers: typeof OFFER_INFO;
     };
 
 @Injectable()
@@ -27,7 +26,6 @@ export class BillingService {
 
   constructor(
     @Inject(DB) private readonly db: Database,
-    @Inject(CONFIG) private readonly config: Config,
     @Inject(BILLING_PROVIDER) private readonly provider: BillingProvider,
   ) {}
 
@@ -36,28 +34,41 @@ export class BillingService {
     return row ?? null;
   }
 
+  /** The local edition: no subscription, everything open. */
+  get selfHosted(): boolean {
+    return this.provider.name === "none";
+  }
+
   async access(userId: string): Promise<Access> {
+    if (this.selfHosted) return "active";
     return accessOf(await this.get(userId), new Date());
   }
 
-  async view(userId: string): Promise<BillingView> {
-    if (!this.config.cloud) return { edition: "self-hosted" };
+  /**
+   * The modules the account may use now: the plan's, while access is allowed.
+   * Self-hosted has no subscription and opens everything.
+   */
+  async modules(userId: string): Promise<readonly Module[]> {
+    if (this.selfHosted) return MODULES;
     const subscription = await this.get(userId);
-    const access = accessOf(subscription, new Date());
+    return subscription && allows(accessOf(subscription, new Date())) ? modulesOf(subscription.plan) : [];
+  }
+
+  async view(userId: string): Promise<BillingView> {
+    const subscription = await this.get(userId);
+    const access = this.selfHosted ? "active" : accessOf(subscription, new Date());
+    const plan = this.selfHosted ? "personal-monthly" : (subscription?.plan ?? DEFAULT_PLAN);
     return {
-      edition: "cloud",
-      plan: subscription?.plan ?? "cloud-monthly",
-      status: subscription?.status ?? "pending",
+      plan,
+      status: this.selfHosted ? "active" : (subscription?.status ?? "pending"),
       currentPeriodEnd: subscription?.currentPeriodEnd?.toISOString() ?? null,
       access,
       allowed: allows(access),
+      modules: allows(access) ? modulesOf(plan) : [],
       provider: this.provider.name,
       plans: PLANS,
+      offers: OFFER_INFO,
     };
-  }
-
-  private requireCloud(): void {
-    if (!this.config.cloud) throw new NotFoundException("Assinatura só existe no Hynor Cloud.");
   }
 
   /**
@@ -65,7 +76,6 @@ export class BillingService {
    * mean a second subscription, charged twice.
    */
   async checkout(user: User, plan: Plan) {
-    this.requireCloud();
     const subscription = await this.get(user.id);
     if (
       subscription?.provider === this.provider.name &&
@@ -85,15 +95,13 @@ export class BillingService {
   }
 
   async portal(user: User) {
-    this.requireCloud();
     const subscription = await this.get(user.id);
-    if (!subscription?.providerCustomerId) return this.checkout(user, subscription?.plan ?? "cloud-monthly");
+    if (!subscription?.providerCustomerId) return this.checkout(user, subscription?.plan ?? DEFAULT_PLAN);
     return this.provider.portal(user, subscription);
   }
 
   /** A provider webhook: verified, translated, applied. Unscoped: no session, no tenant. */
   async webhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<void> {
-    if (!this.config.cloud) throw new NotFoundException();
     const event = await this.provider.parseWebhook(rawBody, headers);
     if (event) await this.apply(event);
   }

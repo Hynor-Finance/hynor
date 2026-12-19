@@ -19,6 +19,7 @@ import {
   UNIVERSES,
 } from "../market/terminal.ts";
 import { CHART_RANGES, TerminalService } from "../market/terminal.service.ts";
+import { RequiresModule } from "../billing/subscription.guard.ts";
 
 const symbol = z
   .string()
@@ -63,6 +64,7 @@ const pick = <T extends readonly string[]>(
  * market layer) plus the account's watchlist. Logged-in only, like the rest:
  * an open install should not be a free proxy to the sources.
  */
+@RequiresModule("investimentos")
 @Controller("terminal")
 @Throttle({ default: { limit: 120, ttl: 60_000 } })
 export class TerminalController {

@@ -1,9 +1,9 @@
 /**
- * Hynor Cloud subscriptions by hand, while no payment provider is plugged in
+ * Subscriptions by hand, while no payment provider is plugged in
  * (`docs/12-cloud.md`, "Provedor de pagamento").
  *
  *   node dist/cli/subscription.js ver      email@x.com
- *   node dist/cli/subscription.js ativar   email@x.com --plano mensal|anual [--ate AAAA-MM-DD]
+ *   node dist/cli/subscription.js ativar   email@x.com [--oferta financas|investimentos|conjunto] [--plano mensal|anual] [--ate AAAA-MM-DD]
  *   node dist/cli/subscription.js cancelar email@x.com
  *
  * `ativar` without `--ate` pays one period from today (1 or 12 months).
@@ -15,10 +15,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 
 import { accessOf } from "../billing/access.ts";
-import { PLANS, type Plan } from "../billing/plans.ts";
+import { PLANS, planFor, type Offer, type Plan } from "../billing/plans.ts";
 import { subscriptions, users } from "../db/schema.ts";
 
-const PLAN_OF: Record<string, Plan> = { mensal: "cloud-monthly", anual: "cloud-yearly" };
+const INTERVAL_OF: Record<string, "month" | "year"> = { mensal: "month", anual: "year" };
+const OFFER_OF: Record<string, Offer> = { financas: "financas", investimentos: "investimentos", conjunto: "personal" };
 
 function fail(message: string): never {
   console.error(message);
@@ -40,7 +41,7 @@ async function main() {
   const [command, rawEmail, ...rest] = process.argv.slice(2);
   const email = rawEmail?.trim().toLowerCase();
   if (!command || !email || !["ver", "ativar", "cancelar"].includes(command)) {
-    fail("Uso: subscription.js ver|ativar|cancelar email@x.com [--plano mensal|anual] [--ate AAAA-MM-DD]");
+    fail("Uso: subscription.js ver|ativar|cancelar email@x.com [--oferta financas|investimentos|conjunto] [--plano mensal|anual] [--ate AAAA-MM-DD]");
   }
   if (!process.env.DATABASE_URL) fail("DATABASE_URL não definida. Rode dentro do container: docker compose exec api …");
 
@@ -52,7 +53,9 @@ async function main() {
     const [current] = await db.select().from(subscriptions).where(eq(subscriptions.userId, user.id));
 
     if (command === "ativar") {
-      const plan = PLAN_OF[option(rest, "--plano") ?? "mensal"] ?? fail("--plano deve ser mensal ou anual.");
+      const interval = INTERVAL_OF[option(rest, "--plano") ?? "mensal"] ?? fail("--plano deve ser mensal ou anual.");
+      const offer = OFFER_OF[option(rest, "--oferta") ?? "conjunto"] ?? fail("--oferta deve ser financas, investimentos ou conjunto.");
+      const plan: Plan = planFor(offer, interval);
       const until = option(rest, "--ate");
       if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) fail("--ate deve ser AAAA-MM-DD.");
       const currentPeriodEnd = until ? new Date(`${until}T23:59:59-03:00`) : addMonths(new Date(), PLANS[plan].months);

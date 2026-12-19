@@ -66,7 +66,7 @@ function Step({
 }
 
 /**
- * Os passos depois da instalação, com o estado lido da conta: 2FA ligado,
+ * Os primeiros passos da conta, com o estado lido dela: 2FA ligado,
  * carteira com posição, meta gravada.
  */
 export function FirstSteps() {
@@ -94,12 +94,12 @@ export function FirstSteps() {
         <Step
           number={2}
           title="Traga sua carteira"
-          description="Importe o extrato de negociações da B3 (CSV), lance as operações uma a uma, ou restaure um backup de outra instalação."
+          description="Importe o extrato de negociações da B3 (CSV), lance as operações uma a uma, ou restaure um backup da edição local do Hynor."
           done={hasWallet}
           loading={wallet.isPending}
           actions={[
-            { label: "Importar CSV", href: "/historico", icon: FileUp },
-            { label: "Lançar operação", href: "/historico", icon: PenLine },
+            { label: "Importar CSV", href: "/investimentos/historico", icon: FileUp },
+            { label: "Lançar operação", href: "/investimentos/historico", icon: PenLine },
             { label: "Restaurar backup", href: "/perfil#backup", icon: HardDriveUpload },
           ]}
         />
@@ -109,7 +109,7 @@ export function FirstSteps() {
           description="A distribuição-alvo por classe e as metas de renda, patrimônio e aporte. O painel passa a medir a distância até elas."
           done={hasPlan}
           loading={plan.isPending}
-          actions={[{ label: "Distribuição e metas", href: "/carteira/distribuicao", icon: Target }]}
+          actions={[{ label: "Distribuição e metas", href: "/investimentos/carteira/distribuicao", icon: Target }]}
         />
       </ol>
       <div className="mt-6 flex justify-end">

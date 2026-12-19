@@ -14,7 +14,7 @@
  */
 
 import { b3IsinMatches, dividendSource, MARKET, type DividendKind } from "../market/sources.ts";
-import { divRound, formatFixed, formatTrimmed, MONEY, percent } from "./decimal.ts";
+import { divRound, formatFixed, formatTrimmed, MONEY, percent } from "../common/decimal.ts";
 import { daysBetween, openLots, taxRateBps } from "./fixed-income.ts";
 import { chronological, replay } from "./ledger.ts";
 import { lastIndexOnOrBefore, type SeriesPoints } from "./performance.ts";
