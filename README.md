@@ -19,6 +19,7 @@
   <img src="https://img.shields.io/badge/NestJS-12-002E36?logo=nestjs&logoColor=white" alt="NestJS 12" />
   <img src="https://img.shields.io/badge/PostgreSQL-17-002E36?logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
   <img src="https://img.shields.io/badge/idioma-pt--BR-4FD76A" alt="Interface em português" />
+  <a href="https://buymeacoffee.com/usehynor"><img src="https://img.shields.io/badge/apoie-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Apoie no Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
@@ -114,6 +115,15 @@ npm run check && (cd api && npm run typecheck && npm test)
 
 Web (Next.js) na raiz, API (NestJS, Drizzle, Postgres com RLS por conta) em `api/`. A conferência está descrita em
 [`docs/conferencia.md`](./docs/conferencia.md).
+
+## Apoie
+
+Usa a edição grátis e quer ajudar? Assine o [Hynor Cloud](https://usehynor.com/precos/), conte para quem pode gostar, abra
+issues, ou pague um café:
+
+<a href="https://buymeacoffee.com/usehynor"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-usehynor-FFDD00?logo=buymeacoffee&logoColor=black&style=for-the-badge" alt="Apoie a Hynor no Buy Me a Coffee" /></a>
+
+Os cafés ajudam a pagar hospedagem, dados de mercado e as horas de desenvolvimento.
 
 ## Segurança e suporte
 
