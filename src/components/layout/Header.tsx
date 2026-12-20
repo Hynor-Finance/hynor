@@ -2,6 +2,7 @@ import { CommandPalette } from "@/components/layout/CommandPalette";
 import { Logo } from "@/components/layout/Logo";
 import { ProductNotifications } from "@/components/layout/ProductNotifications";
 import { PrivacyToggle } from "@/components/layout/PrivacyToggle";
+import { ProductSwitch } from "@/components/layout/ProductSwitch";
 import { cn } from "@/lib/cn";
 
 /**
@@ -44,7 +45,7 @@ export function Header({
     // centraliza sobre ela. Colunas laterais iguais mantêm o meio no centro.
     <header
       className={cn(
-        "flex flex-wrap items-center gap-x-6 gap-y-4 xl:grid xl:grid-cols-[1fr_var(--nav-reserve)_1fr]",
+        "flex flex-wrap items-center gap-x-3 gap-y-4 sm:gap-x-6 xl:grid xl:grid-cols-[1fr_var(--nav-reserve)_1fr]",
         className,
       )}
     >
@@ -67,6 +68,7 @@ export function Header({
         {/* So um dos dois fica no fluxo: `display:none` tambem o remove da
             arvore de acessibilidade, entao nao ha rotulo duplicado. */}
         <Logo variant="symbol" className="h-9 w-auto shrink-0 sm:hidden" />
+        <ProductSwitch className="ms-2 shrink-0 sm:ms-5" />
       </div>
 
       {/*

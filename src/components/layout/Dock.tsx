@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowLeftRight,
   CalendarDays,
   ChartColumn,
   ChartCandlestick,
@@ -50,7 +49,6 @@ const ITEMS: Record<Product, NavItem[]> = {
     { label: "Fluxo de caixa", href: "/financas/fluxo", icon: TrendingUp },
     { label: "Planejamento", href: "/financas/planejamento", icon: Target, compactHidden: true },
     { label: "Relatórios", href: "/financas/relatorios", icon: ChartColumn, compactHidden: true },
-    { label: "Investimentos", href: "/investimentos", icon: ArrowLeftRight, compactHidden: true },
     PROFILE,
   ],
   investimentos: [
@@ -60,7 +58,6 @@ const ITEMS: Record<Product, NavItem[]> = {
     { label: "Proventos", href: "/investimentos/proventos", icon: HandCoins },
     { label: "Relatórios", href: "/investimentos/relatorios", icon: Zap, compactHidden: true },
     { label: "Terminal", href: "/investimentos/terminal", icon: ChartCandlestick },
-    { label: "Finanças", href: "/financas", icon: ArrowLeftRight, compactHidden: true },
     PROFILE,
   ],
 };

@@ -5,8 +5,8 @@ import { Shell } from "@/components/layout/Shell";
 import { VinculoCard } from "@/components/vinculo/VinculoCard";
 
 /**
- * Início (REV05 p. 28): primeiro a margem, com o dia crítico e a data da
- * fonte, e até três pendências; depois os cards de sempre. A margem é o
+ * Início: primeiro os números do mês e os cards de sempre; no fim (a pedido),
+ * a margem com o dia crítico, as pendências da conferência e o aporte do mês. A margem é o
  * único "quanto sobra" da tela: o antigo "Livre para investir" contava a
  * mesma coisa por outro caminho e podia mostrar outro número.
  */
@@ -15,11 +15,6 @@ export default function DashboardPage() {
     <Shell action={<NewTransactionAction />}>
       <div className="gap-gutter flex flex-col">
         <Onboarding />
-        <div className="gap-gutter grid grid-cols-1 lg:grid-cols-10">
-          <MarginCard className="lg:col-span-4" />
-          <IssueQueueCard className="lg:col-span-6" />
-        </div>
-        <VinculoCard />
         <Kpis />
         <div className="gap-gutter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-10">
           <FlowHistoryCard className="sm:col-span-2 lg:col-span-6" />
@@ -29,6 +24,11 @@ export default function DashboardPage() {
           <AlertsCard className="sm:col-span-2 lg:col-span-4" />
           <RecentCard className="sm:col-span-2 lg:col-span-10" />
         </div>
+        <div className="gap-gutter grid grid-cols-1 lg:grid-cols-10">
+          <MarginCard className="lg:col-span-4" />
+          <IssueQueueCard className="lg:col-span-6" />
+        </div>
+        <VinculoCard />
       </div>
     </Shell>
   );
