@@ -18,6 +18,9 @@ import type { Subscription, User } from "../db/schema.ts";
 import { SUBSCRIPTION_PLANS, planFor, type Offer, type Plan } from "./plans.ts";
 import type { BillingEvent, BillingProvider } from "./provider.ts";
 
+/** The founder promotion code, typed at checkout (`cli/stripe-setup.ts`). */
+export const FOUNDER_CODE = "FUNDADOR";
+
 /** `financas-monthly` → `hynor_financas_monthly`. One Stripe price per plan. */
 export const STRIPE_LOOKUP_KEYS = Object.fromEntries(
   SUBSCRIPTION_PLANS.map((plan) => [plan, `hynor_${plan.replace("-", "_")}`]),
@@ -171,6 +174,8 @@ export class StripeBillingProvider implements BillingProvider {
       customer,
       client_reference_id: user.id,
       line_items: [{ price: await this.priceOf(plan), quantity: 1 }],
+      // The founder code (and any later one) is typed on Stripe's page.
+      allow_promotion_codes: true,
       locale: "pt-BR",
       integration_identifier: INTEGRATION_IDENTIFIER,
       success_url: `${this.options.appOrigin}/assinatura?pagamento=confirmando`,

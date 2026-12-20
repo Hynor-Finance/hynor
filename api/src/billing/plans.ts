@@ -5,8 +5,9 @@
  * yearly. One subscription per account: switching offer is a plan change in
  * the provider's portal, never a second subscription.
  *
- * Amounts are strings, never floats. They are provisional until the prices are
- * decided (`docs/plano.md`, F8); the Stripe setup CLI reads them from here.
+ * Amounts are strings, never floats. Launch prices, decided on 2026-12-19;
+ * the Stripe setup CLI reads them from here. Changing one here and running
+ * the CLI creates a new price that takes over the lookup key.
  */
 
 export const MODULES = ["financas", "investimentos"] as const;
@@ -48,14 +49,14 @@ export const OFFER_INFO: Record<Offer, { label: string; modules: readonly Module
 
 type PlanInfo = { offer: Offer; label: string; amount: string; interval: "month" | "year"; months: number };
 
-// Yearly = ten months' price for twelve.
+// Yearly ≈ ten months' price for twelve.
 export const PLANS: Record<Plan, PlanInfo> = {
-  "financas-monthly": { offer: "financas", label: "Finanças mensal", amount: "29.90", interval: "month", months: 1 },
-  "financas-yearly": { offer: "financas", label: "Finanças anual", amount: "299.00", interval: "year", months: 12 },
-  "investimentos-monthly": { offer: "investimentos", label: "Investimentos mensal", amount: "24.90", interval: "month", months: 1 },
-  "investimentos-yearly": { offer: "investimentos", label: "Investimentos anual", amount: "249.00", interval: "year", months: 12 },
-  "personal-monthly": { offer: "personal", label: "Conjunto mensal", amount: "44.90", interval: "month", months: 1 },
-  "personal-yearly": { offer: "personal", label: "Conjunto anual", amount: "449.00", interval: "year", months: 12 },
+  "financas-monthly": { offer: "financas", label: "Finanças mensal", amount: "14.90", interval: "month", months: 1 },
+  "financas-yearly": { offer: "financas", label: "Finanças anual", amount: "149.00", interval: "year", months: 12 },
+  "investimentos-monthly": { offer: "investimentos", label: "Investimentos mensal", amount: "14.90", interval: "month", months: 1 },
+  "investimentos-yearly": { offer: "investimentos", label: "Investimentos anual", amount: "149.00", interval: "year", months: 12 },
+  "personal-monthly": { offer: "personal", label: "Conjunto mensal", amount: "24.90", interval: "month", months: 1 },
+  "personal-yearly": { offer: "personal", label: "Conjunto anual", amount: "249.00", interval: "year", months: 12 },
 };
 
 export function isPlan(value: string): value is Plan {

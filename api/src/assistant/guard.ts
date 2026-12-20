@@ -103,12 +103,16 @@ export function formatFact(fact: Fact): string {
  * It is what the person gets when there is no model, when the model refused,
  * and when the guard blocked its text.
  */
-export function standardAnswer(facts: Fact[], reason: "no-model" | "blocked" | "refused" | "error"): string {
+/** Model answers per account in the Cloud, in any 30 days. Each costs a call. */
+export const CLOUD_LIMIT = 30;
+
+export function standardAnswer(facts: Fact[], reason: "no-model" | "blocked" | "refused" | "error" | "limit", until?: string): string {
   const lead = {
     "no-model": "Os números conferidos da sua conta agora:",
     blocked: "A explicação gerada trazia um valor diferente do cálculo conferido e foi descartada. Os números conferidos são:",
     refused: "Não consegui explicar isso agora. Os números conferidos são:",
     error: "O assistente não respondeu agora. Os números conferidos são:",
+    limit: `Você usou as ${CLOUD_LIMIT} explicações dos últimos 30 dias${until ? `; a próxima libera em ${until}` : ""}. Os números conferidos são:`,
   }[reason];
   const lines = facts.filter((f) => f.unit !== "text").map((f) => `• ${f.label}: ${formatFact(f)}`);
   return [lead, ...lines].join("\n");

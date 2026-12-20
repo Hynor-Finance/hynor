@@ -91,7 +91,7 @@ Atualizar, fazer backup, abrir na rede local, redefinir senha: [guia da edição
 | Conferência, vínculo e relatório  | Incluídos                            | Incluídos                                   |
 | Assistente e resumo por e-mail    | Opcionais, com as suas chaves        | Incluídos                                   |
 | Hospedagem, backup e atualizações | Por sua conta                        | Por nossa conta, em São Paulo               |
-| Preço                             | R$ 0, sob AGPL-3.0                   | Assinatura (preços no lançamento)           |
+| Preço                             | R$ 0, sob AGPL-3.0                   | A partir de R$ 14,90/mês (Conjunto: R$ 24,90) |
 
 ## Privacidade
 

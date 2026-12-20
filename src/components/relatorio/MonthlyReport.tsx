@@ -246,7 +246,9 @@ export function AssistantCard() {
                     ? "A explicação gerada trazia um valor diferente do cálculo e foi descartada."
                     : ask.data.reason === "no-model"
                       ? "O texto explicativo ainda não está ativo; estes são os números conferidos."
-                      : "Estes são os números conferidos."}
+                      : ask.data.reason === "limit"
+                        ? "No Cloud, o assistente explica até 30 perguntas a cada 30 dias. Os números continuam aqui."
+                        : "Estes são os números conferidos."}
                 </span>
               )}
             </div>

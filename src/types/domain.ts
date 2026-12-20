@@ -1125,5 +1125,5 @@ export type Authorization = {
 export type AssistantAnswer = {
   text: string;
   source: "model" | "standard";
-  reason: "no-model" | "blocked" | "refused" | "error" | null;
+  reason: "no-model" | "blocked" | "refused" | "error" | "limit" | null;
 };

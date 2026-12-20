@@ -5,7 +5,7 @@
  *   STRIPE_API_KEY=sk_test_… node dist/cli/stripe-setup.js [--webhook https://app.usehynor.com/api/billing/webhook]
  *
  * Creates one product per offer (Finanças, Investimentos, Conjunto), the monthly and yearly prices in BRL
- * (lookup keys in `billing/stripe.ts`), the Customer Portal configuration and,
+ * (lookup keys in `billing/stripe.ts`), the Customer Portal configuration, the founder code and,
  * with `--webhook`, the webhook endpoint with exactly the events the API reads.
  *
  * Run it with a key that may write products, prices, portal settings and
@@ -15,7 +15,7 @@
 import Stripe from "stripe";
 
 import { OFFERS, OFFER_INFO, PLANS, SUBSCRIPTION_PLANS, type Offer, type Plan } from "../billing/plans.ts";
-import { STRIPE_LOOKUP_KEYS, STRIPE_PORTAL_METADATA, STRIPE_PRODUCT_IDS, STRIPE_WEBHOOK_EVENTS } from "../billing/stripe.ts";
+import { FOUNDER_CODE, STRIPE_LOOKUP_KEYS, STRIPE_PORTAL_METADATA, STRIPE_PRODUCT_IDS, STRIPE_WEBHOOK_EVENTS } from "../billing/stripe.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -143,6 +143,36 @@ async function webhook(stripe: Stripe, url: string): Promise<void> {
   console.log("  Guarde agora: a Stripe só mostra o segredo completo nesta resposta e no painel.");
 }
 
+/**
+ * The founder offer: 20% off the Conjunto for as long as the subscription
+ * lasts, for the first 100 who use the code at checkout.
+ */
+async function founder(stripe: Stripe): Promise<void> {
+  const coupon = "hynor_fundador";
+  try {
+    await stripe.coupons.retrieve(coupon);
+    console.log(`✓ Cupom ${coupon} já existe.`);
+  } catch (error) {
+    if (!(error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing")) throw error;
+    await stripe.coupons.create({
+      id: coupon,
+      name: "Fundador: 20% para sempre",
+      percent_off: 20,
+      duration: "forever",
+      max_redemptions: 100,
+      applies_to: { products: [STRIPE_PRODUCT_IDS.personal] },
+    });
+    console.log(`+ Cupom ${coupon} criado: 20% para sempre no Conjunto, até 100 usos.`);
+  }
+  const { data } = await stripe.promotionCodes.list({ code: FOUNDER_CODE, limit: 1 });
+  if (data[0]) {
+    console.log(`✓ Código ${FOUNDER_CODE} já existe.`);
+    return;
+  }
+  await stripe.promotionCodes.create({ promotion: { type: "coupon", coupon }, code: FOUNDER_CODE });
+  console.log(`+ Código ${FOUNDER_CODE} criado.`);
+}
+
 async function main() {
   const key = process.env.STRIPE_API_KEY;
   if (!key || !/^(sk|rk)_(test|live)_/.test(key)) fail("Defina STRIPE_API_KEY (sk_test_… ou sk_live_…).");
@@ -164,6 +194,7 @@ async function main() {
     products.push({ product: productId, prices });
   }
   await portal(stripe, products, appUrl);
+  await founder(stripe);
   if (webhookUrl) await webhook(stripe, webhookUrl);
   else console.log("\nSem --webhook: em desenvolvimento use `stripe listen --forward-to localhost:3000/api/billing/webhook`.");
 }

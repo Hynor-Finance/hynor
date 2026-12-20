@@ -44,3 +44,12 @@ describe("S02: texto da IA contra o cálculo conferido", () => {
     assert.equal(checkText(text, facts).ok, true);
   });
 });
+
+describe("Limite do assistente no Cloud", () => {
+  it("passado o limite, devolve os números conferidos e a data em que libera", () => {
+    const facts: Fact[] = [{ key: "margem.valor", label: "Margem até 31/01", value: "1942.49", unit: "brl" }];
+    const text = standardAnswer(facts, "limit", "18/01");
+    assert.match(text, /30 explicações dos últimos 30 dias; a próxima libera em 18\/01/);
+    assert.match(text, /Margem até 31\/01: R\$ 1\.942,49/);
+  });
+});

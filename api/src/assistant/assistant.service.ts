@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
-import { and, count, eq, gte, inArray } from "drizzle-orm";
+import { and, count, eq, gte, inArray, min } from "drizzle-orm";
 
 import { BillingService } from "../billing/billing.service.ts";
 import { ConferenceService } from "../conference/conference.service.ts";
@@ -13,9 +13,11 @@ import { PortfolioService } from "../portfolio/portfolio.service.ts";
 import { reportFacts } from "../report/report.ts";
 import { ReportService } from "../report/report.service.ts";
 import { VinculoService } from "../vinculo/vinculo.service.ts";
-import { checkText, standardAnswer, type Fact } from "./guard.ts";
+import { CLOUD_LIMIT, checkText, standardAnswer, type Fact } from "./guard.ts";
 
+/** Local edition: the install's own key, a guard against a runaway loop. */
 const DAILY_LIMIT = 30;
+const DAY = 24 * 3600_000;
 
 /**
  * Fixed, so the prompt cache can reuse it. The facts and the question go in
@@ -94,20 +96,28 @@ export class AssistantService {
     if (!(await this.consent.granted(userId, "assistant"))) {
       throw new ForbiddenException("Autorize o assistente em Perfil › Autorizações para usar.");
     }
-    const since = new Date(Date.now() - 24 * 3600_000);
-    const [used] = await this.db
-      .select({ n: count() })
-      .from(auditEvents)
-      .where(and(eq(auditEvents.workspaceId, userId), inArray(auditEvents.action, ["assistant.answered", "assistant.blocked", "assistant.standard"]), gte(auditEvents.createdAt, since)));
-    if (Number(used?.n ?? 0) >= DAILY_LIMIT) {
-      throw new HttpException(`O assistente responde até ${DAILY_LIMIT} perguntas por dia. Tente de novo amanhã.`, HttpStatus.TOO_MANY_REQUESTS);
-    }
-
     const facts = await this.facts(userId);
     const by = { actor: "hynor" as const };
     // The question itself is not stored: only its size.
     const record = (action: string, after: Record<string, unknown>) =>
       this.conference.audit(userId, by, { action, subject: "assistente", after: { questionLength: question.length, ...after }, ruleVersion: "assistente/1" });
+
+    // Only answers that called the model count: the standard answer is free.
+    const cloud = !this.billing.selfHosted;
+    const since = new Date(Date.now() - (cloud ? 30 : 1) * DAY);
+    const [used] = await this.db
+      .select({ n: count(), first: min(auditEvents.createdAt) })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.workspaceId, userId), inArray(auditEvents.action, ["assistant.answered", "assistant.blocked"]), gte(auditEvents.createdAt, since)));
+    if (cloud && Number(used?.n ?? 0) >= CLOUD_LIMIT) {
+      // Past the allowance the person still gets the checked numbers.
+      const until = used?.first ? brDay(new Date(new Date(used.first).getTime() + 30 * DAY), this.config.APP_TIMEZONE) : undefined;
+      await record("assistant.standard", { reason: "limit" });
+      return { text: standardAnswer(facts, "limit", until), source: "standard" as const, reason: "limit" as const, facts };
+    }
+    if (!cloud && Number(used?.n ?? 0) >= DAILY_LIMIT) {
+      throw new HttpException(`O assistente responde até ${DAILY_LIMIT} perguntas por dia. Tente de novo amanhã.`, HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     if (!this.client) {
       await record("assistant.standard", { reason: "no-model" });
@@ -164,4 +174,9 @@ function describe(fact: Fact): string {
   if (fact.unit === "percent") return `${fact.value.replace(".", ",")}%`;
   if (fact.unit === "date") return `${fact.value.slice(8, 10)}/${fact.value.slice(5, 7)}/${fact.value.slice(0, 4)}`;
   return fact.value;
+}
+
+/** `DD/MM` in the install's zone. */
+function brDay(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone, day: "2-digit", month: "2-digit" }).format(date);
 }
