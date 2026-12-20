@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuthStatus, useSignup } from "@/hooks/auth";
+import { planFromQuery } from "@/lib/plan-query";
 
 import { ACCESS_BUTTON, Field, FormError } from "./form";
 
@@ -16,6 +17,12 @@ const LEGAL = {
 } as const;
 
 const MIN_PASSWORD = 12;
+
+/** O plano escolhido no site segue para a tela de assinatura. */
+function next(): string {
+  const plan = planFromQuery(window.location.search);
+  return plan ? `/assinatura?plano=${plan}` : "/assinatura";
+}
 
 /**
  * Cadastro aberto. A conta nasce com a assinatura pendente e o espaço
@@ -33,7 +40,7 @@ export function SignupForm() {
 
   useEffect(() => {
     if (!status.data || !signup.isIdle) return;
-    if (status.data.authenticated) router.replace("/");
+    if (status.data.authenticated) router.replace(planFromQuery(window.location.search) ? next() : "/");
   }, [status.data, router, signup.isIdle]);
 
   const mismatch = confirmation.length > 0 && confirmation !== password;
@@ -42,7 +49,7 @@ export function SignupForm() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!valid) return;
-    signup.mutate({ name: name.trim(), email, password }, { onSuccess: () => router.replace("/assinatura") });
+    signup.mutate({ name: name.trim(), email, password }, { onSuccess: () => router.replace(next()) });
   }
 
   return (

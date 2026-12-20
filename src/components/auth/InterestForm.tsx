@@ -15,8 +15,8 @@ const PRIVACY = "https://usehynor.com/privacidade/";
 const COPY = {
   personal: {
     title: "Lista do Hynor Cloud",
-    text: "O Cloud abre primeiro para um grupo pequeno. Deixe o e-mail para saber os preços antes e ser chamado no beta.",
-    purpose: "avisar sobre o lançamento e o beta do Hynor Cloud",
+    text: "Ainda não quer assinar? Deixe o e-mail para receber as novidades do Hynor Cloud.",
+    purpose: "avisar sobre novidades do Hynor Cloud",
     note: "Quer usar Finanças, Investimentos ou os dois? (opcional)",
   },
   business: {

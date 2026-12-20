@@ -12,6 +12,7 @@ import { useLogout } from "@/hooks/auth";
 import { useBilling, useBillingPortal, useCheckout } from "@/hooks/billing";
 import { useDownloadBackup } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
+import { planFromQuery } from "@/lib/plan-query";
 import { centsToDecimal, formatCurrency, toCents } from "@/lib/format";
 import type { Billing, CloudPlan, Offer } from "@/types/domain";
 
@@ -84,8 +85,10 @@ export function SubscriptionGate() {
   const portal = useBillingPortal();
   const logout = useLogout();
   const download = useDownloadBackup();
-  const [offer, setOffer] = useState<Offer>("personal");
-  const [interval, setInterval] = useState<"monthly" | "yearly">("yearly");
+  // `?plano=` do site: abre com o plano escolhido lá.
+  const [chosen] = useState(() => (typeof window !== "undefined" ? planFromQuery(window.location.search) : null));
+  const [offer, setOffer] = useState<Offer>(() => (chosen ? (chosen.split("-")[0] as Offer) : "personal"));
+  const [interval, setInterval] = useState<"monthly" | "yearly">(() => (chosen?.endsWith("-monthly") ? "monthly" : "yearly"));
   const plan: CloudPlan = `${offer}-${interval}`;
 
   useEffect(() => {

@@ -96,7 +96,8 @@ export class BillingService {
 
   async portal(user: User) {
     const subscription = await this.get(user.id);
-    if (!subscription?.providerCustomerId) return this.checkout(user, subscription?.plan ?? DEFAULT_PLAN);
+    // Nothing bought yet: choose the plan first, never a checkout of a plan nobody picked.
+    if (!subscription?.providerCustomerId) return { url: "/assinatura" };
     return this.provider.portal(user, subscription);
   }
 
