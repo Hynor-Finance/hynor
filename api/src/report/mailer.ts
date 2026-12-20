@@ -9,7 +9,7 @@ export type MailResult = { ok: true; id: string | null } | { ok: false; error: s
  */
 export async function sendMail(
   config: Pick<Config, "RESEND_API_KEY" | "MAIL_FROM" | "MAIL_API_URL">,
-  mail: { to: string; subject: string; text: string; idempotencyKey: string },
+  mail: { to: string; subject: string; text: string; html?: string; idempotencyKey: string },
 ): Promise<MailResult> {
   if (!config.RESEND_API_KEY || !config.MAIL_FROM) return { ok: false, error: "Envio de e-mail não configurado." };
   try {
@@ -20,7 +20,7 @@ export async function sendMail(
         "Content-Type": "application/json",
         "Idempotency-Key": mail.idempotencyKey,
       },
-      body: JSON.stringify({ from: config.MAIL_FROM, to: [mail.to], subject: mail.subject, text: mail.text }),
+      body: JSON.stringify({ from: config.MAIL_FROM, to: [mail.to], subject: mail.subject, text: mail.text, ...(mail.html ? { html: mail.html } : {}) }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) return { ok: false, error: `Resend respondeu ${response.status}.` };

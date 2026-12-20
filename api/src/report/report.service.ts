@@ -27,6 +27,7 @@ import { FinanceService } from "../finance/finance.service.ts";
 import { classifyLine } from "../portfolio/checks.ts";
 import { InvestimentosConferencia } from "../portfolio/conferencia.service.ts";
 import { PortfolioService } from "../portfolio/portfolio.service.ts";
+import { reportHtml } from "./email.ts";
 import { sendMail } from "./mailer.ts";
 import { buildReport, reportText, type MonthlyReport, type ReportInput } from "./report.ts";
 
@@ -348,7 +349,10 @@ export class ReportService {
         to: user.email,
         subject: `Hynor · ${content.title}`,
         text: reportText(content, this.config.APP_URL),
-        idempotencyKey: `report-${claimed.userId}-${claimed.period}-email`,
+        html: reportHtml(content, this.config.APP_URL),
+        // One key per delivery row: its retries collapse into one e-mail; a new
+        // delivery (the person authorised again) is a new e-mail.
+        idempotencyKey: `report-delivery-${id}`,
       });
       if (result.ok) {
         await this.db
